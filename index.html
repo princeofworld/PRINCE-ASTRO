@@ -28,6 +28,9 @@
 </main>
 <footer class="footer"><div class="wrap foot"><span>© 2026 PRINCE ASTRO. All rights reserved.</span><span>Vedic Astrology Calculations · Lahiri Ayanamsha</span></div></footer>
 <script>
+function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:"en",autoDisplay:false,multilanguagePage:true},"google_translate_element");}
+(function(){const t=document.createElement("script");t.src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";t.async=true;document.head.appendChild(t)})();
+function addPdfButton(target){if(!target||target.querySelector(".pdf-report-btn"))return;const b=document.createElement("button");b.type="button";b.className="secondary pdf-report-btn";b.textContent="Download PDF / Save as PDF";b.style.cssText="margin-top:14px";b.addEventListener("click",()=>{document.querySelectorAll(".print-report").forEach(x=>x.classList.remove("print-report"));target.classList.add("print-report");window.print();});target.appendChild(b);}
 const signs=[["Aries","♈"],["Taurus","♉"],["Gemini","♊"],["Cancer","♋"],["Leo","♌"],["Virgo","♍"],["Libra","♎"],["Scorpio","♏"],["Sagittarius","♐"],["Capricorn","♑"],["Aquarius","♒"],["Pisces","♓"]];
 const zodiac=document.getElementById("zodiac");
 let dailyData=null;
