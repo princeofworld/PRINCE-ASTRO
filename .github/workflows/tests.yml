@@ -2,7 +2,7 @@ name: PRINCE ASTRO tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/astrology-accuracy-audit]
   pull_request:
     branches: [main]
 
