@@ -504,8 +504,8 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "house_cusps": [sign_info(float(cusp)) for cusp in cusps],
             "navamsa": {
                 "ascendant": navamsa_info(ascendant),
-                "planets": [{ "name": planet["name"], **navamsa_info(longitudes[planet["name"]]) }
-                            for planet in planets if planet["name"] in longitudes],
+                "planets": [{ "name": planet["name"], **navamsa_info(planet["longitude"]) }
+                            for planet in planets],
                 "house_method": "D9 whole-sign houses from Navamsa Lagna",
             },
             "vimshottari_dasha": build_vimshottari_dasha(longitudes["चंद्र"], utc_dt),
