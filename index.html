@@ -24,6 +24,7 @@
 
 <section class="section" id="matching"><div class="wrap"><div class="section-head"><div class="eyebrow">TRADITIONAL COMPATIBILITY</div><h2>Kundli Matching</h2><p>Enter both adults’ birth details for a preliminary Vedic compatibility overview.</p></div><form class="form-card" id="matchingForm"><div class="fields"><div class="field"><label for="maleName">Person 1 Name</label><input id="maleName" required placeholder="Full name"></div><div class="field"><label for="femaleName">Person 2 Name</label><input id="femaleName" required placeholder="Full name"></div><div class="field"><label for="maleDob">Person 1 Date of Birth</label><input id="maleDob" type="date" required></div><div class="field"><label for="femaleDob">Person 2 Date of Birth</label><input id="femaleDob" type="date" required></div><div class="field"><label for="maleTob">Person 1 Time of Birth</label><input id="maleTob" type="time" required></div><div class="field"><label for="femaleTob">Person 2 Time of Birth</label><input id="femaleTob" type="time" required></div><div class="field"><label for="malePlace">Person 1 Birthplace</label><input id="malePlace" required placeholder="City, State, Country"></div><div class="field"><label for="femalePlace">Person 2 Birthplace</label><input id="femalePlace" required placeholder="City, State, Country"></div></div><label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:var(--muted);font-size:13px"><input id="bothAdults" type="checkbox" required style="width:auto;margin-top:4px"> I confirm both people are adults and are voluntarily requesting this compatibility report.</label><button class="primary" type="submit">Generate Compatibility Report →</button><div class="result" id="matchingResult" aria-live="polite"></div></form><p class="notice">This is a traditional astrology overview, not a scientific prediction, legal assessment or instruction to marry. It cannot determine whether a marriage will succeed. Consent, safety, shared values and practical compatibility matter more than a score.</p></div></section>
 <section class="section" id="choghadiya"><div class="wrap"><div class="section-head"><div class="eyebrow">BASED ON LOCAL SOLAR TIME</div><h2>Today’s Choghadiya</h2><p>Eight daytime and eight nighttime Choghadiya periods for your current location.</p></div><div class="form-card"><div id="choghadiyaStatus" aria-live="polite">Requesting location permission…</div><div id="choghadiyaContent"></div><button class="primary" id="refreshChoghadiya" type="button" style="width:100%;margin-top:16px">Use My Location</button></div></div></section>
+<section class="section" id="numerology"><div class="wrap"><div class="section-head"><div class="eyebrow">TRADITIONAL NUMBER SYSTEMS</div><h2>अंक ज्योतिष</h2><p>मूलांक, भाग्यांक और दो प्रचलित नामांक पद्धतियों की गणना।</p></div><form class="form-card" id="numerologyForm"><div class="fields"><div class="field"><label for="numerologyName">नाम (English spelling)</label><input id="numerologyName" maxlength="80" required placeholder="e.g. Prakash Choudhary"></div><div class="field"><label for="numerologyDob">जन्म तारीख</label><input id="numerologyDob" type="date" required></div></div><button class="primary" type="submit">अंक ज्योतिष रिपोर्ट देखें →</button><div class="result" id="numerologyResult" aria-live="polite"></div></form><p class="notice">नामांक दी गई English spelling पर निर्भर करता है। Chaldean और Pythagorean अलग परंपरागत पद्धतियाँ हैं; अंक ज्योतिष वैज्ञानिक भविष्यवाणी नहीं है।</p></div></section>
 <section class="section" id="rashifal"><div class="wrap"><div class="section-head"><div class="eyebrow">DAILY HOROSCOPE</div><h2>Today’s Daily Horoscope</h2><p id="rashifalDate">A general horoscope for all 12 zodiac signs based on today’s planetary positions.</p></div><div class="zodiac" id="zodiac"></div><div class="result" id="signResult" style="max-width:760px;margin:18px auto 0" aria-live="polite"></div><p class="notice" id="rashifalNote"></p></div></section>
 <section class="section" id="about"><div class="wrap"><div class="section-head"><div class="eyebrow">PRINCE ASTRO</div><h2>Where Tradition Meets Technology</h2><p>This platform presents traditional astrological concepts in a clear and accessible way.</p></div></div></section>
 </main>
@@ -175,6 +176,28 @@ function showDaily(sign){
  out.className="result show";
  addPdfButton(out);
 }
+document.getElementById("numerologyForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const out=document.getElementById("numerologyResult");out.className="result show";out.textContent="गणना हो रही है…";
+ const payload={name:document.getElementById("numerologyName").value.trim(),birth_date:document.getElementById("numerologyDob").value};
+ try{
+  const response=await fetch("/api/numerology",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||"अंक ज्योतिष गणना नहीं हो पाई।");
+  out.replaceChildren();
+  const add=(tag,value)=>{const el=document.createElement(tag);el.textContent=value;out.appendChild(el);return el;};
+  add("h3",data.name+" — अंक ज्योतिष रिपोर्ट");
+  add("p","मूलांक: "+data.mulank.number+" · "+data.mulank.method);
+  add("p","भाग्यांक: "+data.bhagyank.number+" · अंकों का कुल योग: "+data.bhagyank.digit_sum);
+  add("h4","नामांक — Chaldean पद्धति");
+  add("p","कुल: "+data.nameank.chaldean.compound_number+" · मूल अंक: "+data.nameank.chaldean.root_number);
+  add("p",data.nameank.chaldean.method);
+  add("h4","नामांक — Pythagorean पद्धति");
+  add("p","कुल: "+data.nameank.pythagorean.compound_number+" · मूल अंक: "+data.nameank.pythagorean.root_number);
+  add("p",data.nameank.pythagorean.method);
+  add("p",data.note);addPdfButton(out);
+ }catch(error){out.textContent="रिपोर्ट नहीं बन सकी: "+error.message;}
+});
+
 async function loadDaily(){const out=document.getElementById("signResult");out.className="result show";out.textContent="Loading today’s horoscope…";try{const res=await fetch("/api/daily-rashifal",{cache:"no-store"});const body=await res.json().catch(()=>({}));if(!res.ok)throw new Error(body.detail||"Daily horoscope service returned HTTP "+res.status);dailyData=body;document.getElementById("rashifalDate").textContent="Date: "+dailyData.date+" · Moon Sign: "+(EN[dailyData.moon_sign]||dailyData.moon_sign)+" · Sun Sign: "+(EN[dailyData.sun_sign]||dailyData.sun_sign);document.getElementById("rashifalNote").textContent=dailyData.calculation_note;out.textContent="Select your zodiac sign to read today’s horoscope.";addPdfButton(out);zodiac.replaceChildren();signs.forEach(([name,symbol])=>{const b=document.createElement("button");b.className="sign";b.type="button";b.innerHTML="<b>"+symbol+"</b><span>"+name+"</span>";b.addEventListener("click",()=>showDaily(name));zodiac.appendChild(b)});}catch(err){out.textContent="Daily horoscope could not load: "+err.message;const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.textContent="Retry Daily Horoscope";retry.addEventListener("click",loadDaily);out.appendChild(retry);}}
 loadDaily();
 
