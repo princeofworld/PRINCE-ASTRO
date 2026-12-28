@@ -111,26 +111,43 @@ async function resolveLivePlace(here){
 }
 async function updateChoghadiya(pos,force=false){
  const here={latitude:pos.coords.latitude,longitude:pos.coords.longitude};
+ if(!Number.isFinite(here.latitude)||!Number.isFinite(here.longitude)){chStatus.textContent="GPS returned invalid coordinates. Please retry.";return;}
  if(chRequestBusy)return;
  if(!force&&lastChLocation&&distanceMeters(lastChLocation,here)<500&&Date.now()-chLastFetchAt<300000)return;
- chRequestBusy=true;chStatus.textContent="GPS detected. Finding your live location and updating Choghadiya…";
+ chRequestBusy=true;
+ chStatus.textContent="GPS detected. Calculating Choghadiya for your exact coordinates…";
  try{
-  const placeLabel=await resolveLivePlace(here);
-  const q=new URLSearchParams({latitude:here.latitude,longitude:here.longitude});
-  const res=await fetch("/api/choghadiya?"+q.toString(),{cache:"no-store"});const data=await res.json();
+  // Fetch the Choghadiya result first; reverse-geocoding must never block the calculation.
+  const q=new URLSearchParams({latitude:String(here.latitude),longitude:String(here.longitude)});
+  const res=await fetch("/api/choghadiya?"+q.toString(),{cache:"no-store"});
+  const data=await res.json();
   if(!res.ok)throw new Error(data.detail||"Could not load Choghadiya");
-  lastChLocation=here;chLastFetchAt=Date.now();renderChoghadiya(data,placeLabel);
- }catch(e){chStatus.textContent="Location/Choghadiya update failed: "+e.message+". Check GPS and internet, then tap Use My Location.";}
- finally{chRequestBusy=false;}
+  lastChLocation=here;chLastFetchAt=Date.now();
+  const coordinateLabel="GPS "+here.latitude.toFixed(5)+", "+here.longitude.toFixed(5);
+  renderChoghadiya(data,coordinateLabel);
+  // Resolve a readable place name in the background, without delaying the result.
+  resolveLivePlace(here).then(placeLabel=>{
+   if(lastChLocation===here)chStatus.textContent="Live location: "+placeLabel+" · "+data.date+" · "+data.timezone;
+  }).catch(()=>{});
+ }catch(e){
+  chStatus.textContent="Location/Choghadiya update failed: "+(e&&e.message?e.message:String(e))+". Check GPS and internet, then tap Use My Location.";
+ }finally{chRequestBusy=false;}
 }
 function requestCurrentLocation(){
- if(!navigator.geolocation){chStatus.textContent="Location is not available in this browser. Open the website in Chrome.";return;}
- chStatus.textContent="Getting your current GPS location… Please allow location access if asked.";
- navigator.geolocation.getCurrentPosition(pos=>updateChoghadiya(pos,true),err=>{
-  if(err.code===1)chStatus.textContent="Location permission denied. Open browser site settings, allow Location for prince-astro.onrender.com, then tap Use My Location again.";
-  else if(err.code===2)chStatus.textContent="GPS location unavailable. Turn on Location/GPS on your phone and try again.";
-  else chStatus.textContent="GPS request timed out. Turn on phone Location, choose Precise location for your browser, and tap Retry.";
- },{enableHighAccuracy:true,timeout:30000,maximumAge:0});
+ if(!window.isSecureContext){chStatus.textContent="GPS needs a secure HTTPS page. Open https://prince-astro.onrender.com in Chrome.";return;}
+ if(!navigator.geolocation){chStatus.textContent="This browser does not provide GPS access. Open the website in Chrome and allow Location permission.";return;}
+ chStatus.textContent="Requesting your phone's current GPS location… Allow the location permission if prompted.";
+ try{
+  navigator.geolocation.getCurrentPosition(
+   pos=>{updateChoghadiya(pos,true);},
+   err=>{
+    if(err.code===1)chStatus.textContent="Location permission is blocked. In Chrome, open Site settings → Location → Allow for prince-astro.onrender.com, then retry.";
+    else if(err.code===2)chStatus.textContent="Phone GPS location is unavailable. Turn on Location and Precise location, then retry.";
+    else chStatus.textContent="GPS request timed out. Move to an area with a clear GPS signal, keep Location on, and retry.";
+   },
+   {enableHighAccuracy:true,timeout:45000,maximumAge:0}
+  );
+ }catch(e){chStatus.textContent="Could not start GPS: "+(e&&e.message?e.message:String(e))+". Open the site in Chrome and retry.";}
 }
 function initChoghadiyaLocation(){
  if(!navigator.geolocation){chStatus.textContent="Open this page in Chrome to use GPS location.";return;}
