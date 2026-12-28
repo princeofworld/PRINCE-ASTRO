@@ -67,18 +67,52 @@ Object.assign(EN,{"इस तारीख और लोकेशन के ल�
 const houseOrdinal={1:"First",2:"Second",3:"Third",4:"Fourth",5:"Fifth",6:"Sixth",7:"Seventh",8:"Eighth",9:"Ninth",10:"Tenth",11:"Eleventh",12:"Twelfth"};
 function houseLabel(value){const n=Number(value);return (houseOrdinal[n]||String(n))+" House";}
 function showDaily(sign){
- if(!dailyData)return;const item=dailyData.rashifal.find(x=>(EN[x.sign]||x.sign)===sign);if(!item)return;
- const symbol=signs.find(x=>(EN[x[0]]||x[0])===sign)?.[1]||"✦",out=document.getElementById("signResult");out.replaceChildren();
- const add=(tag,txt)=>{const el=document.createElement(tag);el.textContent=txt;out.appendChild(el);return el;};
+ if(!dailyData)return;
+ const item=dailyData.rashifal.find(x=>(EN[x.sign]||x.sign)===sign);
+ if(!item)return;
+ const symbol=signs.find(x=>(EN[x[0]]||x[0])===sign)?.[1]||"✦";
+ const out=document.getElementById("signResult");
+ out.replaceChildren();
+ const add=(tag,txt,parent=out)=>{const el=document.createElement(tag);el.textContent=txt;parent.appendChild(el);return el;};
  add("h3",symbol+" "+sign+" — "+dailyData.date);
- add("p","Panchang Snapshot (12:00 IST): "+(EN[dailyData.weekday]||dailyData.weekday)+" · "+(EN[dailyData.tithi.paksha]||dailyData.tithi.paksha)+" "+(EN[dailyData.tithi.name]||dailyData.tithi.name)+" · Moon Nakshatra: "+(EN[dailyData.moon_nakshatra.name]||dailyData.moon_nakshatra.name)+" (Pada "+dailyData.moon_nakshatra.pada+")");
- add("h4","Today’s Main Theme");add("p",EN[item.theme]||item.theme);add("p",EN[item.forecast]||item.forecast);add("h4","Today’s Focus Areas Based on Planetary Positions");
- const ul=document.createElement("ul");item.focus.forEach(f=>{const li=document.createElement("li");li.textContent=(EN[f.area]||f.area)+": "+(EN[f.advice]||f.advice);ul.appendChild(li)});out.appendChild(ul);
- add("p","Moon Transit: "+houseLabel(item.transit_moon_house)+" · Sun Transit: "+houseLabel(item.transit_sun_house));
- add("h4","Traditional Planetary Aspects");add("p",Object.entries(item.aspects).filter(([h,ps])=>ps.length).map(([h,ps])=>houseLabel(h)+": "+ps.map(p=>EN[p]||p).join(", ")).join(" · "));
- add("h4","Sidereal Planetary Degrees (Swiss Ephemeris)");add("p",dailyData.transits.map(p=>(EN[p.name]||p.name)+" — "+(EN[p.sign]||p.sign)+" "+p.degree.toFixed(4)+"°"+(p.retrograde?" (Retrograde)":"")).join(" · "));
-
- out.className="result show";addPdfButton(out);
+ add("p","पंचांग: "+dailyData.weekday+" · "+dailyData.tithi.paksha+" "+dailyData.tithi.name+" · चंद्र नक्षत्र: "+dailyData.moon_nakshatra.name+" (चरण "+dailyData.moon_nakshatra.pada+")");
+ add("h4","आज का मुख्य संकेत");
+ add("p",item.theme+" — "+item.forecast);
+ add("h4","आज के जीवन के अलग-अलग पहलू");
+ const grid=document.createElement("div");
+ grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0 18px";
+ const categories=[
+  ["love","❤️"],["career","💼"],["business","🏪"],
+  ["money","💰"],["family","🏡"],["wellbeing","🌿"]
+ ];
+ categories.forEach(([key,icon])=>{
+  const data=item.guidance?.[key];
+  if(!data)return;
+  const card=document.createElement("article");
+  card.style.cssText="background:linear-gradient(145deg,#241d35,#191526);border:1px solid var(--line);border-radius:14px;padding:15px";
+  const title=document.createElement("h4");
+  title.style.cssText="margin:0 0 8px;color:var(--gold2)";
+  title.textContent=data.title;
+  const body=document.createElement("p");
+  body.style.cssText="margin:0;color:var(--text);font-size:14px;line-height:1.65";
+  body.textContent=data.text;
+  card.append(title,body);
+  grid.appendChild(card);
+ });
+ out.appendChild(grid);
+ add("p","यह सामान्य राशिफल आज के ग्रह-गोचर पर आधारित है। इसे पक्का परिणाम न मानें; अपने फैसले जानकारी और परिस्थिति देखकर लें।");
+ const details=document.createElement("details");
+ details.style.cssText="margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#171324";
+ const summary=document.createElement("summary");
+ summary.style.cssText="cursor:pointer;color:var(--gold2);font-weight:700";
+ summary.textContent="ज्योतिषीय गणना देखें (वैकल्पिक)";
+ details.appendChild(summary);
+ add("p","चंद्रमा: "+item.transit_moon_house+"वाँ भाव · सूर्य: "+item.transit_sun_house+"वाँ भाव",details);
+ add("p","ग्रहों की पारंपरिक दृष्टि: "+Object.entries(item.aspects).filter(([h,ps])=>ps.length).map(([h,ps])=>"भाव "+h+": "+ps.map(p=>EN[p]||p).join(", ")).join(" · "),details);
+ add("p","निरयन ग्रह स्थिति: "+dailyData.transits.map(p=>(EN[p.name]||p.name)+" — "+(EN[p.sign]||p.sign)+" "+p.degree.toFixed(4)+"°"+(p.retrograde?" (वक्री)":"")).join(" · "),details);
+ out.appendChild(details);
+ out.className="result show";
+ addPdfButton(out);
 }
 async function loadDaily(){const out=document.getElementById("signResult");out.className="result show";out.textContent="Loading today’s horoscope…";try{const res=await fetch("/api/daily-rashifal",{cache:"no-store"});const body=await res.json().catch(()=>({}));if(!res.ok)throw new Error(body.detail||"Daily horoscope service returned HTTP "+res.status);dailyData=body;document.getElementById("rashifalDate").textContent="Date: "+dailyData.date+" · Moon Sign: "+(EN[dailyData.moon_sign]||dailyData.moon_sign)+" · Sun Sign: "+(EN[dailyData.sun_sign]||dailyData.sun_sign);document.getElementById("rashifalNote").textContent=dailyData.calculation_note;out.textContent="Select your zodiac sign to read today’s horoscope.";addPdfButton(out);zodiac.replaceChildren();signs.forEach(([name,symbol])=>{const b=document.createElement("button");b.className="sign";b.type="button";b.innerHTML="<b>"+symbol+"</b><span>"+name+"</span>";b.addEventListener("click",()=>showDaily(name));zodiac.appendChild(b)});}catch(err){out.textContent="Daily horoscope could not load: "+err.message;const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.textContent="Retry Daily Horoscope";retry.addEventListener("click",loadDaily);out.appendChild(retry);}}
 loadDaily();
