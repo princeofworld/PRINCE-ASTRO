@@ -48,6 +48,28 @@ class KundliRequest(BaseModel):
     gender: str | None = Field(default=None, max_length=20)
 
 
+def manglik_assessment(planets: list[dict[str, Any]], asc_sign_index: int) -> dict[str, Any]:
+    """Traditional Mars-house screening from Lagna, Moon and Venus; interpretations vary."""
+    mars = next(p for p in planets if p["name"] == "मंगल")
+    mars_sign = mars["sign_index"]
+    references = {
+        "लग्न / Ascendant": asc_sign_index,
+        "चंद्र / Moon": next(p["sign_index"] for p in planets if p["name"] == "चंद्र"),
+        "शुक्र / Venus": next(p["sign_index"] for p in planets if p["name"] == "शुक्र"),
+    }
+    considered = {1, 2, 4, 7, 8, 12}
+    placements = {label: ((mars_sign - sign_index) % 12) + 1
+                  for label, sign_index in references.items()}
+    flags = {label: house in considered for label, house in placements.items()}
+    return {
+        "mars_house_from_lagna": placements["लग्न / Ascendant"],
+        "placements": placements,
+        "flags": flags,
+        "traditional_indicator": any(flags.values()),
+        "method_note": "मंगल के 1, 2, 4, 7, 8 या 12वें भाव में होने की पारंपरिक जाँच; लग्न, चंद्र और शुक्र से अलग-अलग मत प्रचलित हैं। यह सरलीकृत संकेत है, अंतिम दोष-निर्णय नहीं।"
+    }
+
+
 def norm(degrees: float) -> float:
     return degrees % 360.0
 
@@ -166,8 +188,23 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "moon_nakshatra": nakshatra_info(longitudes["चंद्र"]),
             "tithi": {"name": tithi_label, "paksha": paksha, "number": tithi_paksha_number,
                       "lunar_day_number": tithi_number},
-            "planets": planets,
+            "planets": [
+                {**planet, "house": ((planet["sign_index"] - int(ascendant // 30)) % 12) + 1}
+                for planet in planets
+            ],
             "house_cusps": [sign_info(float(cusp)) for cusp in cusps],
+            "house_signs": [
+                {"house": house, "sign": SIGNS[(int(ascendant // 30) + house - 1) % 12]}
+                for house in range(1, 13)
+            ],
+            "house_planets": [
+                {"house": house, "sign": SIGNS[(int(ascendant // 30) + house - 1) % 12],
+                 "planets": [p["name"] for p in planets
+                             if ((p["sign_index"] - int(ascendant // 30)) % 12) + 1 == house]}
+                for house in range(1, 13)
+            ],
+            "manglik": manglik_assessment(planets, int(ascendant // 30)),
+            "chart_method": "D1 whole-sign house mapping from sidereal Lagna; Placidus cusps are separately included for reference.",
             "calculation_note": "गणना निरयन राशि-पद्धति और लाहिड़ी अयनांश पर आधारित है। परिणाम जन्म समय, जन्मस्थान के निर्देशांक और स्थानीय समय-क्षेत्र की शुद्धता पर निर्भर करते हैं।"
         }
     except Exception as exc:
@@ -286,9 +323,26 @@ def kundli_match(payload: KundliMatchRequest) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail="यह मिलान केवल 18 वर्ष या उससे अधिक आयु के वयस्कों के लिए उपलब्ध है।")
     male_chart = create_kundli(payload.male)
     female_chart = create_kundli(payload.female)
-    return {"male":male_chart,"female":female_chart,
-            "matching":ashtakoota_match(male_chart,female_chart),
-            "method":"Lahiri sidereal / Swiss Ephemeris; traditional Ashtakoota overview"}
+    matching = ashtakoota_match(male_chart, female_chart)
+    return {
+        "male": male_chart,
+        "female": female_chart,
+        "matching": matching,
+        "manglik_comparison": {
+            "male": male_chart["manglik"],
+            "female": female_chart["manglik"],
+            "both_have_traditional_indicator": (
+                male_chart["manglik"]["traditional_indicator"]
+                and female_chart["manglik"]["traditional_indicator"]
+            ),
+            "either_has_traditional_indicator": (
+                male_chart["manglik"]["traditional_indicator"]
+                or female_chart["manglik"]["traditional_indicator"]
+            ),
+            "note": "मंगल दोष के नियम, अपवाद और निरस्तीकरण परंपरा/ज्योतिषी के अनुसार बदलते हैं; यह केवल प्रारंभिक संकेत है।"
+        },
+        "method": "Lahiri sidereal / Swiss Ephemeris; whole-sign D1 houses; traditional approximate Ashtakoota"
+    }
 
 
 HOUSE_THEMES = {
