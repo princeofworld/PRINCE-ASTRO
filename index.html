@@ -107,19 +107,38 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   const r=await fetch("/api/kundli-match",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({male:payload("male"),female:payload("female")})});
   const data=await r.json();if(!r.ok)throw new Error(data.detail||"Kundli matching failed");
   const a=data.male,b=data.female,m=data.matching;out.replaceChildren();out.setAttribute("translate","no");out.classList.add("notranslate");
-  const title=document.createElement("h3");title.textContent="अष्टकूट कुंडली मिलान / Ashtakoota Matching";out.appendChild(title);
-  const total=document.createElement("p");total.innerHTML="<strong>गुण मिलान / Guna Milan: "+m.total+" / 36</strong>";out.appendChild(total);
-  const summary=document.createElement("p");summary.textContent=a.name+": Moon sign "+(EN[m.moon_signs.male]||m.moon_signs.male)+", Nakshatra "+(EN[m.nakshatras.male]||m.nakshatras.male)+" · "+b.name+": Moon sign "+(EN[m.moon_signs.female]||m.moon_signs.female)+", Nakshatra "+(EN[m.nakshatras.female]||m.nakshatras.female);out.appendChild(summary);
+  const addHeading=(text,level="h3")=>{const el=document.createElement(level);el.textContent=text;out.appendChild(el);return el;};
+  const addText=(text)=>{const el=document.createElement("p");el.textContent=text;out.appendChild(el);return el;};
+  const addPersonReport=(person,label,manglik)=>{
+   addHeading(label+" — "+person.name,"h3");
+   addText("Date of birth: "+person.birth_date+" · Time: "+person.birth_time+" · Birth place: "+person.resolved_place+" · Time zone: "+person.timezone);
+   addText("Ascendant: "+(EN[person.ascendant.sign]||person.ascendant.sign)+" "+person.ascendant.degree.toFixed(2)+"° · Moon sign: "+(EN[person.moon_sign]||person.moon_sign)+" · Nakshatra: "+(EN[person.moon_nakshatra.name]||person.moon_nakshatra.name)+" (Pada "+person.moon_nakshatra.pada+") · Tithi: "+(EN[person.tithi.paksha]||person.tithi.paksha)+" "+(EN[person.tithi.name]||person.tithi.name));
+   addHeading("Planetary Positions","h4");
+   const pt=document.createElement("table");pt.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
+   const ph=document.createElement("tr");["Planet","Sign","Degree","Nakshatra","Retrograde"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";ph.appendChild(th)});pt.appendChild(ph);
+   person.planets.forEach(p=>{const tr=document.createElement("tr");[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree.toFixed(2)+"°",EN[p.nakshatra.name]||p.nakshatra.name,p.retrograde?"Yes":"No"].forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.cssText="padding:8px;border-bottom:1px solid #51445e";tr.appendChild(td)});pt.appendChild(tr)});out.appendChild(pt);
+   addHeading("12 Houses — D1 Whole-Sign Chart","h4");
+   const ht=document.createElement("table");ht.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
+   const hh=document.createElement("tr");["House","Sign","Planets"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";hh.appendChild(th)});ht.appendChild(hh);
+   person.house_planets.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign,h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e";tr.appendChild(td)});ht.appendChild(tr)});out.appendChild(ht);
+   addHeading("Manglik Screening","h4");
+   addText((manglik.traditional_indicator?"Traditional Mars placement indicated":"No listed traditional Mars placement in this simplified check")+" · Mars house from Ascendant: "+manglik.mars_house_from_lagna+". "+manglik.method_note);
+   addText("Calculation system: "+person.system+" · "+person.calculation_note);
+  };
+  addPersonReport(a,"MALE BIRTH CHART",data.manglik_comparison.male);
+  const sep=document.createElement("hr");sep.style.cssText="border:0;border-top:1px solid #80643c;margin:24px 0";out.appendChild(sep);
+  addPersonReport(b,"FEMALE BIRTH CHART",data.manglik_comparison.female);
+  const sep2=document.createElement("hr");sep2.style.cssText="border:0;border-top:1px solid #80643c;margin:24px 0";out.appendChild(sep2);
+  addHeading("ASHTAKOOTA MATCHING SUMMARY","h3");
+  const total=document.createElement("p");total.innerHTML="<strong>Guna Milan: "+m.total+" / 36</strong>";out.appendChild(total);
+  addText(a.name+": "+(EN[m.moon_signs.male]||m.moon_signs.male)+" · "+(EN[m.nakshatras.male]||m.nakshatras.male)+"  |  "+b.name+": "+(EN[m.moon_signs.female]||m.moon_signs.female)+" · "+(EN[m.nakshatras.female]||m.nakshatras.female));
   const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse;margin-top:12px";
-  const head=document.createElement("tr");["कूट / Koota","प्राप्त / Score","अधिकतम / Max","विवरण / Detail"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});table.appendChild(head);
+  const head=document.createElement("tr");["Koota","Score","Maximum","Details"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});table.appendChild(head);
   m.kootas.forEach(k=>{const tr=document.createElement("tr");[k.name,k.score,k.maximum,k.detail].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});table.appendChild(tr)});out.appendChild(table);
-  const flags=document.createElement("p");flags.textContent="नाड़ी दोष / Nadi Dosha: "+(m.nadi_dosha?"संकेत मिला":"नहीं")+". भकूट दोष / Bhakoot Dosha: "+(m.bhakoot_dosha?"संकेत मिला":"नहीं")+".";out.appendChild(flags);
-const manglikHeading=document.createElement("h4");manglikHeading.textContent="मंगल स्थिति / Manglik Screening";out.appendChild(manglikHeading);
-const manglikInfo=document.createElement("p");manglikInfo.textContent="Person 1: "+(data.manglik_comparison.male.traditional_indicator?"पारंपरिक संकेत मिला":"इस सरल जाँच में संकेत नहीं")+" (Lagna house "+data.manglik_comparison.male.mars_house_from_lagna+") · Person 2: "+(data.manglik_comparison.female.traditional_indicator?"पारंपरिक संकेत मिला":"इस सरल जाँच में संकेत नहीं")+" (Lagna house "+data.manglik_comparison.female.mars_house_from_lagna+"). "+data.manglik_comparison.note;out.appendChild(manglikInfo);
-const chartHeading=document.createElement("h4");chartHeading.textContent="दोनों के 12 भाव / Twelve Houses";out.appendChild(chartHeading);
-[a,b].forEach(person=>{const label=document.createElement("p");label.textContent=person.name+" — "+person.house_planets.map(h=>"House "+h.house+" "+(EN[h.sign]||h.sign)+": "+(h.planets.map(x=>EN[x]||x).join(", ")||"—")).join(" · ");out.appendChild(label)});
-  const note=document.createElement("p");note.textContent=m.interpretation+" जन्म समय या स्थान गलत होने पर परिणाम बदल सकता है। 36 में से अंक विवाह की गारंटी नहीं हैं; आपसी सहमति, सुरक्षा और वास्तविक अनुकूलता सबसे महत्वपूर्ण हैं.";note.style.cssText="color:#b9afc6;font-size:12px";out.appendChild(note);addPdfButton(out);
+  addText("Nadi Dosha: "+(m.nadi_dosha?"Indication found":"No indication")+". Bhakoot Dosha: "+(m.bhakoot_dosha?"Indication found":"No indication")+".");
+  addText(m.interpretation+" Results depend on accurate birth time and place. Traditional matching is not a guarantee of relationship or marriage outcomes.");
+  addPdfButton(out);
  }catch(err){out.textContent="Matching could not be completed: "+err.message+". Check both birth details and retry.";}
-});;
+});
 </script>
 </body></html>
