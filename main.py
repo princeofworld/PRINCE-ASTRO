@@ -271,6 +271,7 @@ def daily_rashifal() -> dict[str, Any]:
     today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
     jd = swe.julday(today.year, today.month, today.day, 6.5, swe.GREG_CAL)
     swe.set_sid_mode(swe.SIDM_LAHIRI)
+    ayanamsha = swe.get_ayanamsa_ut(jd)
     transit_specs = [
         ("सूर्य", swe.SUN), ("चंद्र", swe.MOON), ("मंगल", swe.MARS),
         ("बुध", swe.MERCURY), ("गुरु", swe.JUPITER), ("शुक्र", swe.VENUS),
@@ -278,21 +279,46 @@ def daily_rashifal() -> dict[str, Any]:
     ]
     transit_longitudes: dict[str, float] = {}
     transits: list[dict[str, Any]] = []
+    verification_differences: list[float] = []
+    tropical_flags = swe.FLG_SWIEPH | swe.FLG_SPEED
     for name, planet_id in transit_specs:
+        # Primary path: Swiss Ephemeris sidereal calculation with Lahiri mode.
         values, _ = swe.calc_ut(jd, planet_id, FLAGS)
         longitude = norm(values[0])
+        # Independent cross-check path: tropical Swiss Ephemeris longitude minus
+        # Lahiri ayanamsha. This uses a separate calculation path, same ephemeris.
+        tropical_values, _ = swe.calc_ut(jd, planet_id, tropical_flags)
+        crosscheck_longitude = norm(tropical_values[0] - ayanamsha)
+        difference = abs((longitude - crosscheck_longitude + 180.0) % 360.0 - 180.0)
+        difference_arcsec = difference * 3600.0
+        verification_differences.append(difference_arcsec)
         transit_longitudes[name] = longitude
         transits.append({
             "name": name,
             **sign_info(longitude),
             "nakshatra": nakshatra_info(longitude),
-            "retrograde": values[3] < 0
+            "retrograde": values[3] < 0,
+            "verification": {
+                "method": "Swiss Ephemeris tropical longitude − Lahiri ayanamsha",
+                "longitude": round(crosscheck_longitude, 8),
+                "difference_arcseconds": round(difference_arcsec, 6),
+                "matched": difference_arcsec < 1.0
+            }
         })
     rahu_longitude = transit_longitudes["राहु"]
     ketu_longitude = norm(rahu_longitude + 180.0)
+    ketu_crosscheck = norm(transits[-1]["verification"]["longitude"] + 180.0)
+    ketu_difference = abs((ketu_longitude - ketu_crosscheck + 180.0) % 360.0 - 180.0) * 3600.0
+    verification_differences.append(ketu_difference)
     transits.append({
         "name": "केतु", **sign_info(ketu_longitude),
-        "nakshatra": nakshatra_info(ketu_longitude), "retrograde": True
+        "nakshatra": nakshatra_info(ketu_longitude), "retrograde": True,
+        "verification": {
+            "method": "Rahu antipode (180°)",
+            "longitude": round(ketu_crosscheck, 8),
+            "difference_arcseconds": round(ketu_difference, 6),
+            "matched": ketu_difference < 1.0
+        }
     })
 
     moon_longitude = transit_longitudes["चंद्र"]
@@ -333,8 +359,15 @@ def daily_rashifal() -> dict[str, Any]:
                   "paksha": paksha, "number": tithi_paksha_number},
         "snapshot_time": "12:00 Asia/Kolkata",
         "transits": transits,
+        "verification": {
+            "engine": "Swiss Ephemeris",
+            "primary_method": "Sidereal calculation with Lahiri ayanamsha",
+            "crosscheck_method": "Tropical calculation minus Lahiri ayanamsha; Ketu checked as Rahu antipode",
+            "all_planets_matched": all(p["verification"]["matched"] for p in transits),
+            "maximum_difference_arcseconds": round(max(verification_differences, default=0.0), 6)
+        },
         "rashifal": items,
-        "calculation_note": "यह सामान्य दैनिक राशिफल दिन के 12:00 बजे IST के निरयन गोचर (लाहिड़ी अयनांश) और प्रत्येक राशि से ग्रहों के भाव-स्थान पर आधारित है। यह पारंपरिक ज्योतिषीय व्याख्या है, वैज्ञानिक रूप से प्रमाणित भविष्यवाणी नहीं। व्यक्तिगत फल के लिए जन्मकुंडली, दशा और जन्मस्थान सहित विस्तृत गणना आवश्यक होती है।"
+        "calculation_note": "यह सामान्य दैनिक राशिफल दिन के 12:00 बजे IST के निरयन गोचर (लाहिड़ी अयनांश) और प्रत्येक राशि से ग्रहों के भाव-स्थान पर आधारित है। ग्रहों के अंशों का उसी Swiss Ephemeris से अलग tropical-minus-ayanamsha गणना-पथ द्वारा क्रॉस-चेक किया जाता है; यह अलग खगोलीय इंजन की पुष्टि नहीं है। यह पारंपरिक ज्योतिषीय व्याख्या है, वैज्ञानिक रूप से प्रमाणित भविष्यवाणी नहीं। व्यक्तिगत फल के लिए जन्मकुंडली, दशा और जन्मस्थान सहित विस्तृत गणना आवश्यक होती है।"
     }
 
 @app.get("/")
