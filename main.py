@@ -143,7 +143,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "tithi": {"name": tithi_label, "paksha": paksha, "number": tithi_number},
             "planets": planets,
             "house_cusps": [sign_info(float(cusp)) for cusp in cusps],
-            "disclaimer": "यह पारंपरिक ज्योतिषीय गणना पर आधारित सांस्कृतिक/मनोरंजन जानकारी है; इसे निश्चित भविष्यवाणी या पेशेवर सलाह न मानें। गणना की सटीकता जन्म समय, स्थान और समय-क्षेत्र की शुद्धता पर निर्भर करती है।"
+            "calculation_note": "गणना निरयन राशि-पद्धति और लाहिड़ी अयनांश पर आधारित है। परिणाम जन्म समय, जन्मस्थान के निर्देशांक और स्थानीय समय-क्षेत्र की शुद्धता पर निर्भर करते हैं।"
         }
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Kundli calculation failed: {exc}") from exc
@@ -194,7 +194,7 @@ def daily_rashifal() -> dict[str, Any]:
         "moon_sign": SIGNS[moon_sign],
         "sun_sign": SIGNS[sun_sign],
         "rashifal": items,
-        "disclaimer": "यह सामान्य पारंपरिक ज्योतिषीय/मनोरंजन सामग्री है, निश्चित भविष्यवाणी नहीं। महत्वपूर्ण फैसले केवल राशिफल के आधार पर न लें।"
+        "calculation_note": "यह दैनिक फल निरयन राशि-पद्धति, लाहिड़ी अयनांश और दिन के चंद्र-सूर्य गोचर से तैयार किया गया है। व्यक्तिगत फल के लिए जन्मकुंडली, दशा और जन्मस्थान सहित विस्तृत गणना आवश्यक होती है।"
     }
 
 @app.get("/")
