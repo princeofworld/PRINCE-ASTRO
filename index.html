@@ -149,6 +149,18 @@ function showDaily(sign){
   renderRemedyLevels(out,item.daily_caution.remedy_levels);
   add("p","आधार: "+(item.daily_caution.basis||"")+" यह जन्मकुंडली का दोष-निर्णय नहीं है।");
  }
+ if(item.transit_doshas){
+  add("h4","आज के ग्रह-गोचर के विशेष योग");
+  if(item.transit_doshas.items&&item.transit_doshas.items.length){
+   item.transit_doshas.items.forEach(d=>{
+    add("p",d.name+" — "+d.reason+" "+d.note);
+    renderRemedyLevels(out,d.remedy_levels);
+   });
+  }else{
+   add("p","आज की सीमित गोचर-जाँच में इन विशेष युतियों का संकेत नहीं मिला।");
+  }
+  add("p",item.transit_doshas.note||"यह सीमित गोचर-जाँच है।");
+ }
  add("p","यह सामान्य राशिफल आज के ग्रह-गोचर पर आधारित है। इसे पक्का परिणाम न मानें; अपने फैसले जानकारी और परिस्थिति देखकर लें।");
  const details=document.createElement("details");
  details.style.cssText="margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#171324";
