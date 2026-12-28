@@ -205,8 +205,8 @@ def daily_rashifal() -> dict[str, Any]:
             "theme": theme,
             "forecast": advice,
             "focus": f"आज का अतिरिक्त ध्यान: {sun_theme}।",
-            "lucky_color": ["लाल", "सफेद", "हरा", "पीला", "गुलाबी", "नीला"][(index + today.day) % 6],
-            "lucky_number": ((index + today.day) % 9) + 1
+            "transit_moon_house": moon_house,
+            "transit_sun_house": sun_house
         })
     return {
         "date": today.isoformat(),
