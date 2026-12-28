@@ -85,8 +85,8 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
         if not matches:
             raise ValueError("जन्मस्थान नहीं मिला। कृपया शहर, राज्य और देश लिखें।")
         latitude = float(matches[0]["lat"])
-        longitude = float(matches[0]["lon"])
-        timezone_name = TZ_FINDER.timezone_at(lat=latitude, lng=longitude)
+        birth_longitude = float(matches[0]["lon"])
+        timezone_name = TZ_FINDER.timezone_at(lat=latitude, lng=birth_longitude)
         if not timezone_name:
             raise ValueError("इस जन्मस्थान का समय-क्षेत्र निर्धारित नहीं हो पाया।")
         local_dt = datetime.combine(payload.birth_date, payload.birth_time).replace(tzinfo=ZoneInfo(timezone_name))
@@ -101,12 +101,12 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
 
         for label, planet_id in PLANETS:
             values, returned_flags = swe.calc_ut(jd, planet_id, FLAGS)
-            longitude = norm(values[0])
-            longitudes[label] = longitude
+            planet_longitude = norm(values[0])
+            longitudes[label] = planet_longitude
             item = {
                 "name": label,
-                **sign_info(longitude),
-                "nakshatra": nakshatra_info(longitude),
+                **sign_info(planet_longitude),
+                "nakshatra": nakshatra_info(planet_longitude),
                 "retrograde": values[3] < 0,
             }
             planets.append(item)
@@ -117,7 +117,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             {"name": "केतु", **sign_info(ketu), "nakshatra": nakshatra_info(ketu), "retrograde": True}
         ])
 
-        cusps, angles = swe.houses_ex(jd, latitude, longitude, b"P", swe.FLG_SIDEREAL)
+        cusps, angles = swe.houses_ex(jd, latitude, birth_longitude, b"P", swe.FLG_SIDEREAL)
         ascendant = norm(angles[0])
         mc = norm(angles[1])
         sun_moon_gap = norm(longitudes["चंद्र"] - longitudes["सूर्य"])
@@ -132,7 +132,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "name": payload.name,
             "system": "निरयन (Lahiri ayanamsha)",
             "birthplace": payload.place,
-            "resolved_coordinates": {"latitude": latitude, "longitude": longitude},
+            "resolved_coordinates": {"latitude": latitude, "longitude": birth_longitude},
             "timezone": timezone_name,
             "utc_datetime": utc_dt.isoformat(),
             "ayanamsha_degrees": round(ayanamsha, 6),
