@@ -99,6 +99,44 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "PRINCE ASTRO API"}
 
 
+def geocode_birthplace(place: str) -> dict[str, Any]:
+    """Use a secondary free geocoder when the primary service is unavailable or rate-limited."""
+    query = quote(place.strip())
+    nominatim = Request(
+        "https://nominatim.openstreetmap.org/search?q=" + query + "&format=jsonv2&addressdetails=1&limit=5",
+        headers={"User-Agent": "PrinceAstro/1.0 (birth chart location lookup)", "Accept": "application/json"}
+    )
+    try:
+        with urlopen(nominatim, timeout=12) as response:
+            matches = json.loads(response.read().decode("utf-8"))
+        if matches:
+            return matches[0]
+    except Exception:
+        pass
+
+    photon = Request(
+        "https://photon.komoot.io/api/?q=" + query + "&limit=5",
+        headers={"User-Agent": "PrinceAstro/1.0 (birth chart location lookup)", "Accept": "application/json"}
+    )
+    try:
+        with urlopen(photon, timeout=12) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        features = result.get("features") or []
+        if features:
+            feature = features[0]
+            coordinates = feature.get("geometry", {}).get("coordinates", [])
+            if len(coordinates) >= 2:
+                properties = feature.get("properties", {})
+                label = ", ".join(str(properties[k]) for k in
+                                  ("name", "city", "state", "country")
+                                  if properties.get(k))
+                return {"lat": str(coordinates[1]), "lon": str(coordinates[0]),
+                        "display_name": label or place.strip()}
+    except Exception:
+        pass
+    raise ValueError("जन्मस्थान नहीं मिला या लोकेशन सेवा उपलब्ध नहीं है। शहर, राज्य और देश लिखकर दोबारा प्रयास करें।")
+
+
 @app.post("/api/kundli")
 def create_kundli(payload: KundliRequest) -> dict[str, Any]:
     try:
@@ -112,17 +150,8 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
         if payload.gender and payload.gender not in {"पुरुष", "महिला", "अन्य"}:
             raise ValueError("लिंग का विकल्प मान्य नहीं है।")
 
-        # Resolve the entered birthplace to coordinates using OpenStreetMap Nominatim.
-        query = quote(payload.place.strip())
-        request = Request(
-            f"https://nominatim.openstreetmap.org/search?q={query}&format=jsonv2&addressdetails=1&limit=5",
-            headers={"User-Agent": "PrinceAstro/1.0 (birth chart location lookup)"}
-        )
-        with urlopen(request, timeout=12) as response:
-            matches = json.loads(response.read().decode("utf-8"))
-        if not matches:
-            raise ValueError("जन्मस्थान नहीं मिला। कृपया शहर, जिला, राज्य और देश लिखें।")
-        selected_place = matches[0]
+        # Resolve birthplace; fall back if the primary geocoder is unavailable or rate-limited.
+        selected_place = geocode_birthplace(payload.place)
         latitude = float(selected_place["lat"])
         birth_longitude = float(selected_place["lon"])
         if not (-90 <= latitude <= 90 and -180 <= birth_longitude <= 180):
