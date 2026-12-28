@@ -184,37 +184,82 @@ HOUSE_THEMES = {
     11: ("मित्र और योजनाएँ", "सहयोगियों से संपर्क करें और लंबी अवधि की योजना बनाएं।"),
     12: ("आराम और आत्मचिंतन", "अनावश्यक व्यस्तता कम रखें और अगले दिन की तैयारी करें।"),
 }
+WEEKDAYS_HI = ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"]
+TITHI_NAMES = ["प्रतिपदा", "द्वितीया", "तृतीया", "चतुर्थी", "पंचमी", "षष्ठी", "सप्तमी",
+               "अष्टमी", "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी",
+               "पूर्णिमा/अमावस्या"]
 
 @app.get("/api/daily-rashifal")
 def daily_rashifal() -> dict[str, Any]:
+    # Use a consistent local-noon snapshot (12:00 IST = 06:30 UTC) for the date.
     today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
-    jd = swe.julday(today.year, today.month, today.day, 6.0, swe.GREG_CAL)
+    jd = swe.julday(today.year, today.month, today.day, 6.5, swe.GREG_CAL)
     swe.set_sid_mode(swe.SIDM_LAHIRI)
-    moon_values, _ = swe.calc_ut(jd, swe.MOON, swe.FLG_SIDEREAL)
-    sun_values, _ = swe.calc_ut(jd, swe.SUN, swe.FLG_SIDEREAL)
-    moon_sign = int(norm(moon_values[0]) // 30)
-    sun_sign = int(norm(sun_values[0]) // 30)
+    transit_specs = [
+        ("सूर्य", swe.SUN), ("चंद्र", swe.MOON), ("मंगल", swe.MARS),
+        ("बुध", swe.MERCURY), ("गुरु", swe.JUPITER), ("शुक्र", swe.VENUS),
+        ("शनि", swe.SATURN), ("राहु", swe.MEAN_NODE)
+    ]
+    transit_longitudes: dict[str, float] = {}
+    transits: list[dict[str, Any]] = []
+    for name, planet_id in transit_specs:
+        values, _ = swe.calc_ut(jd, planet_id, FLAGS)
+        longitude = norm(values[0])
+        transit_longitudes[name] = longitude
+        transits.append({
+            "name": name,
+            **sign_info(longitude),
+            "nakshatra": nakshatra_info(longitude),
+            "retrograde": values[3] < 0
+        })
+    rahu_longitude = transit_longitudes["राहु"]
+    ketu_longitude = norm(rahu_longitude + 180.0)
+    transits.append({
+        "name": "केतु", **sign_info(ketu_longitude),
+        "nakshatra": nakshatra_info(ketu_longitude), "retrograde": True
+    })
+
+    moon_longitude = transit_longitudes["चंद्र"]
+    sun_moon_gap = norm(moon_longitude - transit_longitudes["सूर्य"])
+    tithi_number = int(sun_moon_gap // 12) + 1
+    tithi_paksha_number = ((tithi_number - 1) % 15) + 1
+    paksha = "शुक्ल पक्ष" if sun_moon_gap < 180 else "कृष्ण पक्ष"
+    moon_sign = int(moon_longitude // 30)
+    sun_sign = int(transit_longitudes["सूर्य"] // 30)
+
     items = []
     for index, sign in enumerate(SIGNS):
         moon_house = ((moon_sign - index) % 12) + 1
         sun_house = ((sun_sign - index) % 12) + 1
         theme, advice = HOUSE_THEMES[moon_house]
         sun_theme, _ = HOUSE_THEMES[sun_house]
+        planet_houses = {
+            planet["name"]: ((planet["sign_index"] - index) % 12) + 1
+            for planet in transits
+        }
         items.append({
             "sign": sign,
             "theme": theme,
             "forecast": advice,
-            "focus": f"आज का अतिरिक्त ध्यान: {sun_theme}।",
+            "focus": f"सूर्य गोचर का क्षेत्र: {sun_theme}।",
             "transit_moon_house": moon_house,
-            "transit_sun_house": sun_house
+            "transit_sun_house": sun_house,
+            "planet_houses": planet_houses
         })
+    weekday_index = today.weekday()
     return {
         "date": today.isoformat(),
         "date_hi": today.strftime("%d/%m/%Y"),
+        "weekday": WEEKDAYS_HI[weekday_index],
         "moon_sign": SIGNS[moon_sign],
         "sun_sign": SIGNS[sun_sign],
+        "moon_nakshatra": nakshatra_info(moon_longitude),
+        "tithi": {"name": TITHI_NAMES[tithi_paksha_number - 1],
+                  "paksha": paksha, "number": tithi_paksha_number},
+        "snapshot_time": "12:00 Asia/Kolkata",
+        "transits": transits,
         "rashifal": items,
-        "calculation_note": "यह दैनिक फल निरयन राशि-पद्धति, लाहिड़ी अयनांश और दिन के चंद्र-सूर्य गोचर से तैयार किया गया है। व्यक्तिगत फल के लिए जन्मकुंडली, दशा और जन्मस्थान सहित विस्तृत गणना आवश्यक होती है।"
+        "calculation_note": "यह सामान्य दैनिक राशिफल दिन के 12:00 बजे IST के निरयन गोचर (लाहिड़ी अयनांश) और प्रत्येक राशि से ग्रहों के भाव-स्थान पर आधारित है। यह पारंपरिक ज्योतिषीय व्याख्या है, वैज्ञानिक रूप से प्रमाणित भविष्यवाणी नहीं। व्यक्तिगत फल के लिए जन्मकुंडली, दशा और जन्मस्थान सहित विस्तृत गणना आवश्यक होती है।"
     }
 
 @app.get("/")
