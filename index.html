@@ -232,6 +232,7 @@ addReportHeading("रिपोर्ट पढ़ने का सही तर�
 addReportText("ग्रहों की तालिका गणना बताती है, जबकि ऊपर की व्याख्या पारंपरिक अर्थ बताती है। विस्तृत फलादेश में ग्रहों की दृष्टि और युति, ग्रह-बल, दशा-अंतर्दशा, नवांश (D9), जन्म समय की सटीकता और चुनी गई ज्योतिषीय परंपरा भी महत्त्वपूर्ण होती है।");
 const manglik=document.createElement("p");manglik.textContent="मंगल दोष की पारंपरिक जाँच: "+(data.manglik.traditional_indicator?"मंगल की स्थिति पारंपरिक जाँच में आती है":"इस सरल जाँच में सूचीबद्ध मंगल स्थिति नहीं मिली")+" · लग्न से मंगल: "+hindiOrdinal(data.manglik.mars_house_from_lagna)+" भाव। "+data.manglik.method_note;out.appendChild(manglik);const note=document.createElement("p");note.textContent=data.calculation_note;note.style.color="#b9afc6";note.style.fontSize="12px";out.appendChild(note);addPdfButton(out)}catch(err){out.textContent="Error: "+err.message+". Check the place name or enter more detail (such as city, state and country)."}});
 
+function hindiOrdinalForReport(n){return ({1:"पहले",2:"दूसरे",3:"तीसरे",4:"चौथे",5:"पाँचवें",6:"छठे",7:"सातवें",8:"आठवें",9:"नौवें",10:"दसवें",11:"ग्यारहवें",12:"बारहवें"}[Number(n)]||String(n)+"वें");}
 document.getElementById("matchingForm").addEventListener("submit",async e=>{
  e.preventDefault();const out=document.getElementById("matchingResult");out.className="result show";out.textContent="Calculating both adult birth charts and Ashtakoota matching…";
  const get=(id)=>document.getElementById(id).value;
@@ -255,7 +256,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
    const hh=document.createElement("tr");["भाव","राशि","ग्रह"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";hh.appendChild(th)});ht.appendChild(hh);
    person.house_planets.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign,h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e";tr.appendChild(td)});ht.appendChild(tr)});out.appendChild(ht);
    addHeading("मंगल दोष की पारंपरिक जाँच","h4");
-   addText("पारंपरिक मंगल स्थिति: "+(manglik.traditional_indicator?"मंगल की स्थिति जाँच के अंतर्गत आती है":"इस सरल सूची में मंगल की स्थिति शामिल नहीं है")+" · लग्न से मंगल: "+hindiOrdinal(manglik.mars_house_from_lagna)+" भाव। "+manglik.method_note);
+   addText("पारंपरिक मंगल स्थिति: "+(manglik.traditional_indicator?"मंगल की स्थिति जाँच के अंतर्गत आती है":"इस सरल सूची में मंगल की स्थिति शामिल नहीं है")+" · लग्न से मंगल: "+hindiOrdinalForReport(manglik.mars_house_from_lagna)+" भाव। "+manglik.method_note);
    addText("गणना-पद्धति: "+person.system+" · "+person.calculation_note);
   };
   addPersonReport(a,"MALE BIRTH CHART",data.manglik_comparison.male);
