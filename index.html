@@ -49,7 +49,7 @@ function addPdfButton(target){
    clone.style.cssText="display:block;width:720px;max-width:720px;padding:24px;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:12px;line-height:1.5";
    clone.querySelectorAll("h1,h2,h3,h4,strong").forEach(x=>x.style.color="#111");
    clone.querySelectorAll("p,li,td,th").forEach(x=>x.style.color="#111");
-   clone.querySelectorAll("table").forEach(t=>{t.style.width="100%";t.style.borderCollapse="collapse";t.querySelectorAll("td,th").forEach(c=>{c.style.border="1px solid #aaa";c.style.padding="6px";c.style.color="#111";});});});
+   clone.querySelectorAll("table").forEach(t=>{t.style.width="100%";t.style.borderCollapse="collapse";t.querySelectorAll("td,th").forEach(c=>{c.style.border="1px solid #aaa";c.style.padding="6px";c.style.color="#111";});});
    const holder=document.createElement("div");holder.style.cssText="position:fixed;left:-10000px;top:0;width:760px;background:#fff;z-index:-1";holder.appendChild(clone);document.body.appendChild(holder);
    const safeName=(target.querySelector("h3")?.textContent||"PRINCE-ASTRO-Report").replace(/[^a-z0-9-]+/gi,"-").replace(/-+/g,"-").slice(0,55);
    await html2pdf().set({margin:[10,10,12,10],filename:safeName+"-Kundli-Report.pdf",image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",scrollY:0},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"]}}).from(clone).save();
