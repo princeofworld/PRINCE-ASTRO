@@ -158,10 +158,10 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&lastChLoc
 initChoghadiyaLocation();
 
 
-document.getElementById("birthForm").addEventListener("submit",async e=>{e.preventDefault();const out=document.getElementById("result");const dobText=document.getElementById("dob").value.trim();const match=dobText.match(/^([0-9]{2})\/([0-9]{2})\/([0-9]{4})$/);if(!match){out.className="result show";out.textContent="Enter your date of birth as DD/MM/YYYY, for example 28/12/2000.";return;}const day=Number(match[1]),month=Number(match[2]),year=Number(match[3]);const checkDate=new Date(Date.UTC(year,month-1,day));if(checkDate.getUTCFullYear()!==year||checkDate.getUTCMonth()!==month-1||checkDate.getUTCDate()!==day||year<1800||new Date(Date.UTC(year,month-1,day))>new Date()){out.className="result show";out.textContent="Please enter a valid date of birth in DD/MM/YYYY format.";return;}out.className="result show";out.textContent="Calculating your birth chart…";const payload={name:document.getElementById("fullname").value.trim(),gender:({"Male":"पुरुष","Female":"महिला","Other":"अन्य"})[document.getElementById("gender").value]||null,birth_date:year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"),birth_time:document.getElementById("tob").value,place:document.getElementById("place").value.trim()};try{const response=await fetch("/api/kundli",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not generate birth chart");out.replaceChildren();out.setAttribute("translate","no");out.classList.add("notranslate");const heading=document.createElement("h3");heading.textContent=payload.name+" — Birth Chart";out.appendChild(heading);const summary=document.createElement("p");summary.textContent="Ascendant: "+(EN[data.ascendant.sign]||data.ascendant.sign)+" "+data.ascendant.degree.toFixed(2)+"° · Moon sign: "+(EN[data.moon_sign]||data.moon_sign)+" · Nakshatra: "+(EN[data.moon_nakshatra.name]||data.moon_nakshatra.name)+" (Pada "+data.moon_nakshatra.pada+") · Tithi: "+(EN[data.tithi.paksha]||data.tithi.paksha)+" "+(EN[data.tithi.name]||data.tithi.name);out.appendChild(summary);const birthInfo=document.createElement("p");birthInfo.textContent="Born: "+data.birth_date+" · Time: "+data.birth_time+" · Resolved place: "+data.resolved_place+" · Coordinates: "+data.resolved_coordinates.latitude.toFixed(5)+", "+data.resolved_coordinates.longitude.toFixed(5)+" · Time zone: "+data.timezone;out.appendChild(birthInfo);const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";const header=document.createElement("tr");["ग्रह","राशि","अंश","नक्षत्र","वक्री"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.textAlign="left";th.style.padding="8px";header.appendChild(th)});table.appendChild(header);data.planets.forEach(p=>{const tr=document.createElement("tr");[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree.toFixed(2)+"°",EN[p.nakshatra.name]||p.nakshatra.name,p.retrograde?"Yes":"No"].forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.padding="8px";td.style.borderTop="1px solid #51445e";tr.appendChild(td)});table.appendChild(tr)});out.appendChild(table);
+document.getElementById("birthForm").addEventListener("submit",async e=>{e.preventDefault();const out=document.getElementById("result");const dobText=document.getElementById("dob").value.trim();const match=dobText.match(/^([0-9]{2})\/([0-9]{2})\/([0-9]{4})$/);if(!match){out.className="result show";out.textContent="Enter your date of birth as DD/MM/YYYY, for example 28/12/2000.";return;}const day=Number(match[1]),month=Number(match[2]),year=Number(match[3]);const checkDate=new Date(Date.UTC(year,month-1,day));if(checkDate.getUTCFullYear()!==year||checkDate.getUTCMonth()!==month-1||checkDate.getUTCDate()!==day||year<1800||new Date(Date.UTC(year,month-1,day))>new Date()){out.className="result show";out.textContent="Please enter a valid date of birth in DD/MM/YYYY format.";return;}out.className="result show";out.textContent="Calculating your birth chart…";const payload={name:document.getElementById("fullname").value.trim(),gender:({"Male":"पुरुष","Female":"महिला","Other":"अन्य"})[document.getElementById("gender").value]||null,birth_date:year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"),birth_time:document.getElementById("tob").value,place:document.getElementById("place").value.trim()};try{const response=await fetch("/api/kundli",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not generate birth chart");out.replaceChildren();out.setAttribute("translate","no");out.classList.add("notranslate");const heading=document.createElement("h3");heading.textContent=payload.name+" — Birth Chart";out.appendChild(heading);const summary=document.createElement("p");summary.textContent="Ascendant: "+(EN[data.ascendant.sign]||data.ascendant.sign)+" "+data.ascendant.degree.toFixed(2)+"° · Moon sign: "+(EN[data.moon_sign]||data.moon_sign)+" · Nakshatra: "+(EN[data.moon_nakshatra.name]||data.moon_nakshatra.name)+" (Pada "+data.moon_nakshatra.pada+") · Tithi: "+(EN[data.tithi.paksha]||data.tithi.paksha)+" "+(EN[data.tithi.name]||data.tithi.name);out.appendChild(summary);const birthInfo=document.createElement("p");birthInfo.textContent="Born: "+data.birth_date+" · Time: "+data.birth_time+" · Resolved place: "+data.resolved_place+" · Coordinates: "+data.resolved_coordinates.latitude.toFixed(5)+", "+data.resolved_coordinates.longitude.toFixed(5)+" · Time zone: "+data.timezone;out.appendChild(birthInfo);const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";const header=document.createElement("tr");["ग्रह","राशि","अंश","नक्षत्र","वक्री"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.textAlign="left";th.style.padding="8px";header.appendChild(th)});table.appendChild(header);data.planets.forEach(p=>{const tr=document.createElement("tr");[p.name,p.sign,p.degree.toFixed(2)+"°",p.nakshatra.name,p.retrograde?"हाँ":"नहीं"].forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.padding="8px";td.style.borderTop="1px solid #51445e";tr.appendChild(td)});table.appendChild(tr)});out.appendChild(table);
 const houseHeading=document.createElement("h4");houseHeading.textContent="12 भाव / Twelve Houses (D1 Whole-Sign Chart)";out.appendChild(houseHeading);
 const houseTable=document.createElement("table");houseTable.style.cssText="width:100%;border-collapse:collapse";
-data.house_planets.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign,h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:7px;border-top:1px solid #51445e";tr.appendChild(td)});houseTable.appendChild(tr)});out.appendChild(houseTable);
+data.house_planets.forEach(h=>{const tr=document.createElement("tr");[h.house,h.sign,h.planets.length?h.planets.join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:7px;border-top:1px solid #51445e";tr.appendChild(td)});houseTable.appendChild(tr)});out.appendChild(houseTable);
 
 // Plain-language interpretation layer: traditional meanings, not fixed predictions.
 const houseMeanings = [
@@ -197,6 +197,7 @@ const signMeanings = {
 };
 const addReportHeading=(text,level="h4")=>{const el=document.createElement(level);el.textContent=text;el.style.color="#ffdf9a";out.appendChild(el);return el;};
 const addReportText=(text)=>{const el=document.createElement("p");el.textContent=text;el.style.lineHeight="1.65";out.appendChild(el);return el;};
+const hindiOrdinal=(n)=>({1:"पहले",2:"दूसरे",3:"तीसरे",4:"चौथे",5:"पाँचवें",6:"छठे",7:"सातवें",8:"आठवें",9:"नौवें",10:"दसवें",11:"ग्यारहवें",12:"बारहवें"}[Number(n)]||String(n)+"वें");
 addReportHeading("आपकी कुंडली को आसान भाषा में समझें","h4");
 addReportText("यह भाग ग्रहों और भावों के पारंपरिक वैदिक ज्योतिषीय अर्थ समझाता है। इसे निश्चित भविष्यवाणी, वैज्ञानिक निष्कर्ष या जीवन के बड़े फैसलों का अकेला आधार न मानें।");
 addReportHeading("तीन मुख्य बातें");
@@ -208,7 +209,7 @@ data.planets.forEach(p=>{
  const meaning=planetMeanings[p.name]||"जीवन के एक विशेष क्षेत्र का पारंपरिक संकेत";
  const signMeaning=signMeanings[p.sign]||"विशेष राशि-शैली";
  const houseText=houseMeanings[p.house-1]||"जीवन का एक क्षेत्र";
- addReportText(p.name+" — "+p.sign+" राशि, "+p.house+"वें भाव में: "+meaning+"। "+p.sign+" राशि इस ग्रह को "+signMeaning+" की शैली देती है। "+p.house+"वाँ भाव "+houseText+" से जुड़ा है। यह पारंपरिक संकेत है; फलादेश के लिए दृष्टि, युति, बल, दशा और पूरी कुंडली देखी जाती है।");
+ addReportText(p.name+" — "+p.sign+" राशि, "+hindiOrdinal(p.house)+" भाव में: "+meaning+"। "+p.sign+" राशि इस ग्रह को "+signMeaning+" की शैली देती है। "+hindiOrdinal(p.house)+" भाव "+houseText+" से जुड़ा है। यह पारंपरिक संकेत है; फलादेश के लिए दृष्टि, युति, बल, दशा और पूरी कुंडली देखी जाती है।");
 });
 addReportHeading("12 भावों का अर्थ और आपकी कुंडली में उनकी स्थिति");
 data.house_planets.forEach(h=>{
@@ -217,13 +218,13 @@ data.house_planets.forEach(h=>{
  const line=h.planets.length
   ? "इस भाव में "+placed+" हैं। "+h.planets.map(p=>(planetMeanings[p]||p)+" का संकेत").join(" और ")+" इस जीवन-क्षेत्र के साथ जुड़ता है।"
   : "इस भाव में ग्रह नहीं है। इसका अर्थ यह नहीं कि यह क्षेत्र खाली या निष्क्रिय है; इसका स्वामी ग्रह, उसकी स्थिति और दृष्टियाँ भी देखी जाती हैं।";
- addReportText(h.house+"वाँ भाव ("+h.sign+"): "+meaning+"। "+line);
+ addReportText(hindiOrdinal(h.house)+" भाव ("+h.sign+"): "+meaning+"। "+line);
 });
 addReportHeading("मंगल स्थिति को कैसे समझें");
 const marsHouse=data.manglik.mars_house_from_lagna;
-addReportText("मंगल लग्न से "+marsHouse+"वें भाव में है। इस पारंपरिक जाँच में लग्न, चंद्र और शुक्र—तीनों से मंगल का भाव देखा जाता है।");
+addReportText("मंगल लग्न से "+hindiOrdinal(marsHouse)+" भाव में है। इस पारंपरिक जाँच में लग्न, चंद्र और शुक्र—तीनों से मंगल का भाव देखा जाता है।");
 if(data.manglik.placements){
- Object.entries(data.manglik.placements).forEach(([label,house])=>addReportText(label+" से मंगल: "+house+"वाँ भाव — "+([1,2,4,7,8,12].includes(house)?"कुछ परंपराओं में इसे मंगल दोष की जाँच में गिना जाता है।":"इस सरलीकृत सूची में शामिल भाव नहीं है।")));
+ Object.entries(data.manglik.placements).forEach(([label,house])=>addReportText(label+" से मंगल: "+hindiOrdinal(house)+" भाव — "+([1,2,4,7,8,12].includes(house)?"कुछ परंपराओं में इसे मंगल दोष की जाँच में गिना जाता है।":"इस सरलीकृत सूची में शामिल भाव नहीं है।")));
 }
 addReportText("मंगल दोष का अंतिम निर्णय केवल एक भाव देखकर नहीं किया जाता। अलग-अलग ज्योतिषीय परंपराओं में नियम और अपवाद अलग हैं; इसे विवाह या रिश्ते के बारे में डर या निश्चित निष्कर्ष न मानें।");
 addReportHeading("रिपोर्ट पढ़ने का सही तरीका");
@@ -241,30 +242,30 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   const addHeading=(text,level="h3")=>{const el=document.createElement(level);el.textContent=text;out.appendChild(el);return el;};
   const addText=(text)=>{const el=document.createElement("p");el.textContent=text;out.appendChild(el);return el;};
   const addPersonReport=(person,label,manglik)=>{
-   addHeading(label+" — "+person.name,"h3");
-   addText("Date of birth: "+person.birth_date+" · Time: "+person.birth_time+" · Birth place: "+person.resolved_place+" · Time zone: "+person.timezone);
-   addText("Ascendant: "+(EN[person.ascendant.sign]||person.ascendant.sign)+" "+person.ascendant.degree.toFixed(2)+"° · Moon sign: "+(EN[person.moon_sign]||person.moon_sign)+" · Nakshatra: "+(EN[person.moon_nakshatra.name]||person.moon_nakshatra.name)+" (Pada "+person.moon_nakshatra.pada+") · Tithi: "+(EN[person.tithi.paksha]||person.tithi.paksha)+" "+(EN[person.tithi.name]||person.tithi.name));
-   addHeading("Planetary Positions","h4");
+   addHeading((label.includes("MALE")?"पुरुष की जन्म-कुंडली":"महिला की जन्म-कुंडली")+" — "+person.name,"h3");
+   addText("जन्म तिथि: "+person.birth_date+" · समय: "+person.birth_time+" · जन्म स्थान: "+person.resolved_place+" · समय क्षेत्र: "+person.timezone);
+   addText("लग्न: "+person.ascendant.sign+" "+person.ascendant.degree.toFixed(2)+"° · चंद्र राशि: "+person.moon_sign+" · नक्षत्र: "+person.moon_nakshatra.name+" (चरण "+person.moon_nakshatra.pada+") · तिथि: "+person.tithi.paksha+" "+person.tithi.name);
+   addHeading("ग्रहों की स्थिति","h4");
    const pt=document.createElement("table");pt.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
-   const ph=document.createElement("tr");["Planet","Sign","Degree","Nakshatra","Retrograde"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";ph.appendChild(th)});pt.appendChild(ph);
+   const ph=document.createElement("tr");["ग्रह","राशि","अंश","नक्षत्र","वक्री"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";ph.appendChild(th)});pt.appendChild(ph);
    person.planets.forEach(p=>{const tr=document.createElement("tr");[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree.toFixed(2)+"°",EN[p.nakshatra.name]||p.nakshatra.name,p.retrograde?"Yes":"No"].forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.cssText="padding:8px;border-bottom:1px solid #51445e";tr.appendChild(td)});pt.appendChild(tr)});out.appendChild(pt);
-   addHeading("12 Houses — D1 Whole-Sign Chart","h4");
+   addHeading("12 भाव — राशि आधारित जन्म-कुंडली","h4");
    const ht=document.createElement("table");ht.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
-   const hh=document.createElement("tr");["House","Sign","Planets"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";hh.appendChild(th)});ht.appendChild(hh);
+   const hh=document.createElement("tr");["भाव","राशि","ग्रह"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";hh.appendChild(th)});ht.appendChild(hh);
    person.house_planets.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign,h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e";tr.appendChild(td)});ht.appendChild(tr)});out.appendChild(ht);
-   addHeading("Manglik Screening","h4");
-   addText((manglik.traditional_indicator?"Traditional Mars placement indicated":"No listed traditional Mars placement in this simplified check")+" · Mars house from Ascendant: "+manglik.mars_house_from_lagna+". "+manglik.method_note);
-   addText("Calculation system: "+person.system+" · "+person.calculation_note);
+   addHeading("मंगल दोष की पारंपरिक जाँच","h4");
+   addText("पारंपरिक मंगल स्थिति: "+(manglik.traditional_indicator?"मंगल की स्थिति जाँच के अंतर्गत आती है":"इस सरल सूची में मंगल की स्थिति शामिल नहीं है")+" · लग्न से मंगल: "+hindiOrdinal(manglik.mars_house_from_lagna)+" भाव। "+manglik.method_note);
+   addText("गणना-पद्धति: "+person.system+" · "+person.calculation_note);
   };
   addPersonReport(a,"MALE BIRTH CHART",data.manglik_comparison.male);
   const sep=document.createElement("hr");sep.style.cssText="border:0;border-top:1px solid #80643c;margin:24px 0";out.appendChild(sep);
   addPersonReport(b,"FEMALE BIRTH CHART",data.manglik_comparison.female);
   const sep2=document.createElement("hr");sep2.style.cssText="border:0;border-top:1px solid #80643c;margin:24px 0";out.appendChild(sep2);
-  addHeading("ASHTAKOOTA MATCHING SUMMARY","h3");
+  addHeading("अष्टकूट गुण-मिलान का सार","h3");
   const total=document.createElement("p");total.innerHTML="<strong>Guna Milan: "+m.total+" / 36</strong>";out.appendChild(total);
-  addText(a.name+": "+(EN[m.moon_signs.male]||m.moon_signs.male)+" · "+(EN[m.nakshatras.male]||m.nakshatras.male)+"  |  "+b.name+": "+(EN[m.moon_signs.female]||m.moon_signs.female)+" · "+(EN[m.nakshatras.female]||m.nakshatras.female));
+  addText(a.name+": "+m.moon_signs.male+" राशि · "+m.nakshatras.male+" नक्षत्र | "+b.name+": "+m.moon_signs.female+" राशि · "+m.nakshatras.female+" नक्षत्र");
   const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse;margin-top:12px";
-  const head=document.createElement("tr");["Koota","Score","Maximum","Details"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});table.appendChild(head);
+  const head=document.createElement("tr");["कूट","प्राप्त अंक","अधिकतम अंक","विवरण"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});table.appendChild(head);
   m.kootas.forEach(k=>{const tr=document.createElement("tr");[k.name,k.score,k.maximum,k.detail].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});table.appendChild(tr)});out.appendChild(table);
   addHeading("गुण-मिलान के 8 अंकों का आसान अर्थ","h4");
   const kootaMeanings=[
@@ -279,8 +280,8 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   ];
   kootaMeanings.forEach(([en,hi,meaning])=>{const found=m.kootas.find(k=>String(k.name).toLowerCase().includes(en.toLowerCase())||String(k.name).includes(hi));if(found)addText(found.name+" ("+found.score+"/"+found.maximum+") — "+meaning);});
   addText("कुल स्कोर "+m.total+"/36 केवल इस वेबसाइट में लागू की गई पारंपरिक अष्टकूट तालिका का योग है। अलग-अलग परंपराओं और गणना-पद्धतियों में नियम या परिणाम बदल सकते हैं। कम या अधिक स्कोर किसी रिश्ते की सफलता, असफलता या विवाह का निश्चित निर्णय नहीं करता। बातचीत, सम्मान, सहमति, साझा मूल्य और वास्तविक जीवन की अनुकूलता अधिक महत्त्वपूर्ण हैं।");
-  addText("Nadi Dosha: "+(m.nadi_dosha?"Indication found":"No indication")+". Bhakoot Dosha: "+(m.bhakoot_dosha?"Indication found":"No indication")+".");
-  addText(m.interpretation+" Results depend on accurate birth time and place. Traditional matching is not a guarantee of relationship or marriage outcomes.");
+  addText("नाड़ी दोष: "+(m.nadi_dosha?"पारंपरिक संकेत मिला":"कोई पारंपरिक संकेत नहीं")+". भकूट दोष: "+(m.bhakoot_dosha?"पारंपरिक संकेत मिला":"कोई पारंपरिक संकेत नहीं")+".");
+  addText(m.interpretation+" परिणाम जन्म समय और स्थान की शुद्धता पर निर्भर करते हैं। पारंपरिक गुण-मिलान रिश्ते या विवाह के परिणाम की गारंटी नहीं देता।");
   addPdfButton(out);
  }catch(err){out.textContent="Matching could not be completed: "+err.message+". Check both birth details and retry.";}
 });
