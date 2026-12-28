@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Avoid the synthetic 64-character event SHA supplied by the GitHub connector.
+          ref: ${{ github.event.pull_request.head.sha || github.ref_name }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
