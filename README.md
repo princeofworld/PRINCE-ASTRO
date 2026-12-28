@@ -1,22 +1,41 @@
 # PRINCE ASTRO 👑
 
-A responsive Hindi-first astrology website starter with an original dark-and-gold visual identity.
+A Hindi-first astrology website starter with an original dark-and-gold visual identity.
 
-## Current starter features
+## Features
 
-- Responsive landing page and navigation
-- Birth-details demo form (no data is transmitted or stored)
-- 12 zodiac sign selector with introductory placeholder content
-- Service sections for birth charts, horoscope, and kundli matching
-- Clear notice that demo content is not a calculated horoscope
+- Responsive landing page and Hindi-first UI
+- Birth-chart form connected to a FastAPI endpoint
+- Sidereal planetary longitudes using Swiss Ephemeris with Lahiri ayanamsha
+- Ascendant, Moon sign, nakshatra/pada, tithi, planetary positions and house cusps
+- 12-sign selector (introductory placeholder content)
 
 ## Run locally
 
-Open `index.html` in a modern browser. No build step is required for this static starter.
+Use Python 3.11 or newer:
 
-## Important
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload
+```
 
-The current page is a front-end starter only. It does not calculate planetary positions, ascendant, houses, dasha, or compatibility. A reliable astronomy/ephemeris calculation engine and a backend are required before presenting personalized chart results. Do not enter sensitive personal details into this demo.
+Open http://127.0.0.1:8000. API health check: `/api/health`.
+
+## Birth location inputs
+
+The chart endpoint requires latitude, longitude and the local UTC offset in minutes. The form defaults the offset to India Standard Time (+330 minutes). Enter coordinates for the actual birthplace; the city text is currently descriptive and is not geocoded automatically.
+
+## Deploy on Render
+
+Create a Python web service connected to this repository. The included `Procfile` starts Uvicorn. Render will install packages from `requirements.txt`.
+
+## Important limitations
+
+This is an initial calculation-backed release, not a complete Clickastro replacement. It does not yet provide PDF reports, user accounts, saved charts, dasha/bhukti, compatibility scoring or daily transit forecasts. Planetary positions and house cusps depend on accurate birth time, coordinates and timezone. Verify results against a trusted ephemeris before relying on them.
+
+Astrology content is cultural/entertainment information and is not a substitute for professional advice or a guarantee of future events. The current API does not persist submitted birth details as user profiles.
 
 ## License
 
