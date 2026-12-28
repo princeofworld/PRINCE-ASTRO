@@ -70,6 +70,35 @@ def manglik_assessment(planets: list[dict[str, Any]], asc_sign_index: int) -> di
     }
 
 
+def build_kundli_dosha_assessment(manglik: dict[str, Any]) -> dict[str, Any]:
+    """Report only the dosha this version actually screens; do not infer uncomputed doshas."""
+    items = []
+    if manglik["traditional_indicator"]:
+        placements = ", ".join(
+            f"{label}: {house}वाँ भाव" for label, house in manglik["placements"].items()
+            if house in {1, 2, 4, 7, 8, 12}
+        )
+        items.append({
+            "name": "मंगल दोष का पारंपरिक संकेत",
+            "status": "संकेत मिला",
+            "reason": placements,
+            "remedy": "परंपरा मानते हों तो मंगलवार को हनुमान जी का स्मरण/हनुमान चालीसा या सेवा कर सकते हैं। इसे वैकल्पिक आध्यात्मिक अभ्यास समझें; महँगे रत्न या अनुष्ठान जरूरी नहीं।",
+        })
+    else:
+        items.append({
+            "name": "मंगल दोष की प्रारंभिक जाँच",
+            "status": "इस सरल जाँच में संकेत नहीं मिला",
+            "reason": "लग्न, चंद्र और शुक्र से मंगल की स्थिति में सूचीबद्ध भावों का संकेत नहीं मिला।",
+            "remedy": "कोई विशेष उपाय आवश्यक नहीं बताया जा रहा है।",
+        })
+    return {
+        "checked": ["मंगल दोष (सरल पारंपरिक भाव-जाँच)"],
+        "items": items,
+        "not_assessed": ["कालसर्प दोष", "पितृ दोष", "ग्रहण दोष", "अन्य योग/दोष"],
+        "note": "दोष के नियम, अपवाद और भंग अलग-अलग परंपराओं में बदलते हैं। यह पूरी कुंडली के सभी दोषों का अंतिम निर्णय नहीं है।",
+    }
+
+
 def norm(degrees: float) -> float:
     return degrees % 360.0
 
@@ -198,6 +227,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
                        "त्रयोदशी", "चतुर्दशी", "पूर्णिमा/अमावस्या"]
         tithi_paksha_number = ((tithi_number - 1) % 15) + 1
         tithi_label = tithi_names[tithi_paksha_number - 1]
+        manglik = manglik_assessment(planets, int(ascendant // 30))
 
         return {
             "name": payload.name.strip(),
@@ -232,7 +262,8 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
                              if ((p["sign_index"] - int(ascendant // 30)) % 12) + 1 == house]}
                 for house in range(1, 13)
             ],
-            "manglik": manglik_assessment(planets, int(ascendant // 30)),
+            "manglik": manglik,
+            "dosha_assessment": build_kundli_dosha_assessment(manglik),
             "chart_method": "D1 whole-sign house mapping from sidereal Lagna; Placidus cusps are separately included for reference.",
             "calculation_note": "गणना निरयन राशि-पद्धति और लाहिड़ी अयनांश पर आधारित है। परिणाम जन्म समय, जन्मस्थान के निर्देशांक और स्थानीय समय-क्षेत्र की शुद्धता पर निर्भर करते हैं।"
         }
@@ -338,7 +369,20 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
         _koota("नाड़ी / Nadi",nadi,8,"नक्षत्र की आदि, मध्य या अंत्य नाड़ी से।"),
     ]
     total = round(sum(x["score"] for x in items), 1)
-    return {"total":total,"maximum":36,"kootas":items,
+    dosha_findings = []
+    if _NADI[mi] == _NADI[fi]:
+        dosha_findings.append({
+            "name": "नाड़ी दोष का पारंपरिक संकेत",
+            "reason": "दोनों नक्षत्र एक ही नाड़ी वर्ग में हैं।",
+            "remedy": "अलग-अलग परंपराओं में नाड़ी दोष-भंग और उपाय के नियम अलग हैं। जरूरत हो तो पूरी कुंडली की समीक्षा कराएँ; कोई महँगी पूजा अनिवार्य न मानें।",
+        })
+    if bhakoot_bad:
+        dosha_findings.append({
+            "name": "भकूट दोष का पारंपरिक संकेत",
+            "reason": "चंद्र राशियों का संबंध पारंपरिक 2/12, 5/9 या 6/8 वर्ग में आया है।",
+            "remedy": "परंपरा मानते हों तो शिव-पार्वती का स्मरण/प्रार्थना कर सकते हैं। पहले पूरी कुंडली में दोष-भंग की जाँच जरूरी है; इसे रिश्ते के असफल होने का फैसला न मानें।",
+        })
+    return {"total":total,"maximum":36,"kootas":items,"dosha_findings":dosha_findings,
             "interpretation":"यह पारंपरिक अष्टकूट गुण-मिलान का अनुमानित स्कोर है; योनि और वश्य में सरलीकृत तालिकाएँ प्रयुक्त हैं। इसे विवाह होने/न होने की गारंटी न मानें।",
             "moon_signs":{"male":SIGNS[mmoon],"female":SIGNS[fmoon]},
             "nakshatras":{"male":male["moon_nakshatra"]["name"],"female":female["moon_nakshatra"]["name"]},
@@ -547,6 +591,41 @@ def daily_house_aspects(transits: list[dict[str, Any]], sign_index: int) -> dict
             result[str(target_house)].append(planet["name"])
     return result
 
+
+def build_daily_caution(planet_houses: dict[str, int],
+                        aspects: dict[str, list[str]]) -> dict[str, str]:
+    """Give a mild transit-based caution, never label a daily transit as a birth dosha."""
+    challenging_houses = {8, 12}
+    candidates = []
+    for planet in ("मंगल", "शनि", "राहु", "केतु"):
+        house = planet_houses.get(planet)
+        affected = house in challenging_houses or any(
+            planet in aspects.get(str(target), []) for target in challenging_houses
+        )
+        if affected:
+            candidates.append(planet)
+    remedies = {
+        "मंगल": "आज जल्दबाजी और तीखी प्रतिक्रिया से बचें; काम सोचकर करें। चाहें तो मंगलवार को हनुमान जी का स्मरण करें।",
+        "शनि": "काम को छोटे हिस्सों में बाँटें, धैर्य रखें और जरूरतमंद की व्यावहारिक मदद करें।",
+        "राहु": "अफवाह या अधूरी जानकारी पर फैसला न लें; तथ्य दोबारा जाँचें।",
+        "केतु": "ध्यान भटकने पर जरूरी कामों की छोटी सूची बनाएँ और शांत मन से आगे बढ़ें।",
+    }
+    if candidates:
+        lead = candidates[0]
+        return {
+            "title": "आज की सावधानी (गोचर संकेत)",
+            "message": "आज " + " और ".join(candidates) + " के गोचर-संबंधी संकेतों के कारण धैर्य और जाँच-पड़ताल पर ध्यान दें। यह जन्मकुंडली का दोष नहीं है।",
+            "remedy": remedies[lead],
+            "basis": "आज के गोचर में 8वें/12वें भाव की पारंपरिक स्थिति या दृष्टि।",
+        }
+    return {
+        "title": "आज की सावधानी और सरल उपाय",
+        "message": "आज कोई प्रमुख चुनौतीपूर्ण 8वें/12वें भाव का गोचर-संकेत इस सरल जाँच में नहीं मिला।",
+        "remedy": "अपने जरूरी काम व्यवस्थित रखें, विनम्रता से बात करें और अपनी परिस्थिति के अनुसार निर्णय लें।",
+        "basis": "आज के गोचर की सीमित पारंपरिक जाँच; यह सभी योगों/दोषों की जाँच नहीं है।",
+    }
+
+
 def build_daily_interpretation(sign: str, planet_houses: dict[str, int],
                                aspects: dict[str, list[str]]) -> dict[str, Any]:
     """Create a restrained, transparent traditional-astrology summary from transit houses."""
@@ -579,6 +658,7 @@ def build_daily_interpretation(sign: str, planet_houses: dict[str, int],
         "forecast": HOUSE_ADVICE[moon_house],
         "focus": focus[:3],
         "guidance": build_daily_category_guidance(planet_houses, aspects),
+        "daily_caution": build_daily_caution(planet_houses, aspects),
         "planet_houses": planet_houses,
         "aspects": aspects,
         "planetary_summary": themes,
