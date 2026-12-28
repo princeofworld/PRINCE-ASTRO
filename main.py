@@ -32,7 +32,7 @@ PLANETS = [
 FLAGS = swe.FLG_SIDEREAL | swe.FLG_SPEED
 TZ_FINDER = TimezoneFinder()
 
-app = FastAPI(title="PRINCE ASTRO API", version="0.2.0",
+app = FastAPI(title="PRINCE ASTRO API", version="0.3.0",
               description="Sidereal birth-chart calculations using Swiss Ephemeris.")
 
 class KundliRequest(BaseModel):
