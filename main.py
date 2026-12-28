@@ -417,6 +417,123 @@ HOUSE_ADVICE = {
     12: "आराम, आत्मचिंतन और अधूरे काम समेटने के लिए समय रखें।",
 }
 
+DAILY_GUIDANCE_RULES = {
+    "love": {
+        "title": "❤️ प्रेम और रिश्ते",
+        "houses": [5, 7, 11, 12, 2],
+        "planets": ["शुक्र", "चंद्र", "गुरु", "मंगल", "शनि"],
+        "house_text": {
+            5: "प्यार और अपनापन जताने के लिए समय निकालें। मन की बात सम्मान से कहें।",
+            7: "रिश्ते में सामने वाले की बात भी सुनें। किसी गलतफहमी को बातचीत से सुलझाएँ।",
+            11: "दोस्तों और जान-पहचान के जरिए मेलजोल बढ़ाएँ, लेकिन नए जुड़ाव में जल्दबाजी न करें।",
+            12: "निजी समय और भावनात्मक सीमाओं का सम्मान करें। शांत होकर बात करना बेहतर रहेगा।",
+            2: "परिवार या साथी से बात करते समय शब्दों का ध्यान रखें। छोटी बात को बढ़ने न दें।",
+        },
+    },
+    "career": {
+        "title": "💼 नौकरी और करियर",
+        "houses": [10, 6, 3, 9, 11, 2],
+        "planets": ["सूर्य", "शनि", "बुध", "गुरु", "मंगल"],
+        "house_text": {
+            10: "काम की जिम्मेदारी और नतीजों पर ध्यान दें। एक जरूरी काम पहले पूरा करें।",
+            6: "रोजमर्रा के काम व्यवस्थित रखें और सहकर्मियों के साथ तालमेल बनाएँ।",
+            3: "बातचीत, लिखने, सीखने और छोटे प्रयासों से काम आगे बढ़ाएँ।",
+            9: "नई skill, training या अनुभवी व्यक्ति की सलाह से आगे की दिशा साफ करें।",
+            11: "टीम और professional contacts से उपयोगी बातचीत करें।",
+            2: "अपनी बात, काम की शर्तें और जरूरी कागज़ात स्पष्ट रखें।",
+        },
+    },
+    "business": {
+        "title": "🏪 व्यापार और कारोबार",
+        "houses": [7, 10, 2, 11, 3, 6],
+        "planets": ["बुध", "गुरु", "शनि", "मंगल", "शुक्र"],
+        "house_text": {
+            7: "ग्राहकों और साझेदारों से साफ बात करें। किसी समझौते की शर्तें पढ़कर ही तय करें।",
+            10: "काम की योजना, गुणवत्ता और समय पर डिलीवरी पर ध्यान दें।",
+            2: "दाम, भुगतान और नकदी के हिसाब को ध्यान से जाँचें।",
+            11: "पुराने ग्राहकों से संपर्क और नए उपयोगी संपर्क बनाने पर ध्यान दें।",
+            3: "प्रचार, फोन और follow-up से जुड़े छोटे काम पूरे करें।",
+            6: "स्टॉक, कर्मचारियों और रोज के संचालन की सूची जाँचें।",
+        },
+    },
+    "money": {
+        "title": "💰 धन और खर्च",
+        "houses": [2, 11, 8, 12, 5],
+        "planets": ["गुरु", "शुक्र", "बुध", "शनि", "मंगल"],
+        "house_text": {
+            2: "आज खर्च और बचत का हिसाब देखें। जरूरी भुगतान को पहले रखें।",
+            11: "आय, बकाया रकम और मिलने वाले भुगतान का रिकॉर्ड अपडेट करें।",
+            8: "साझा धन, उधार, टैक्स या किसी आर्थिक कागज़ पर अतिरिक्त जाँच करें।",
+            12: "बिना जरूरत खरीदारी से बचें और छोटे खर्चों पर नजर रखें।",
+            5: "बड़ा आर्थिक जोखिम लेने से पहले पूरी जानकारी और अपना बजट देखें।",
+        },
+    },
+    "family": {
+        "title": "🏡 परिवार और घर",
+        "houses": [4, 2, 9, 7, 12],
+        "planets": ["चंद्र", "शुक्र", "गुरु", "शनि", "सूर्य"],
+        "house_text": {
+            4: "घर के जरूरी काम निपटाएँ और परिवार के साथ कुछ शांत समय बिताएँ।",
+            2: "परिवार की बातचीत और साझा खर्चों में धैर्य और स्पष्टता रखें।",
+            9: "बुजुर्गों की बात सुनें और परिवार की किसी योजना पर सलाह लें।",
+            7: "घर के फैसले मिल-बैठकर करें। सबकी जरूरतों को जगह दें।",
+            12: "व्यस्तता के बीच परिवार और अपने आराम के लिए समय निकालें।",
+        },
+    },
+    "wellbeing": {
+        "title": "🌿 स्वास्थ्य और दिनचर्या",
+        "houses": [1, 6, 12, 8, 3],
+        "planets": ["चंद्र", "सूर्य", "शनि", "मंगल", "शुक्र"],
+        "house_text": {
+            1: "दिन की शुरुआत व्यवस्थित रखें और अपनी ऊर्जा के अनुसार काम बाँटें।",
+            6: "खाने, पानी, नींद और रोज की दिनचर्या में नियमितता बनाए रखें।",
+            12: "आराम और पर्याप्त नींद के लिए समय रखें। जरूरत से ज्यादा काम न लें।",
+            8: "थकान महसूस हो तो विराम लें और काम धीरे-धीरे करें।",
+            3: "लंबे समय तक बैठे रहने के बीच छोटे विराम और हलचल रखें।",
+        },
+    },
+}
+PLANET_PLAIN_ADVICE = {
+    "सूर्य": "अपनी जिम्मेदारी लें और बात साफ रखें।",
+    "चंद्र": "भावना में तुरंत प्रतिक्रिया देने के बजाय थोड़ा ठहरें।",
+    "मंगल": "जल्दबाजी और तीखी भाषा से बचें; ऊर्जा को काम में लगाएँ।",
+    "बुध": "बातचीत, संदेश और कागज़ात ध्यान से जाँचें।",
+    "गुरु": "जरूरत हो तो अनुभवी व्यक्ति से सलाह लें।",
+    "शुक्र": "नरमी, सहयोग और आपसी सम्मान बनाए रखें।",
+    "शनि": "धीरे और नियमित तरीके से आगे बढ़ें।",
+    "राहु": "नई जानकारी को परखें; बिना जाँच भरोसा न करें।",
+    "केतु": "फालतू उलझन छोड़कर जरूरी बात पर ध्यान दें।",
+}
+
+def build_daily_category_guidance(planet_houses: dict[str, int],
+                                  aspects: dict[str, list[str]]) -> dict[str, dict[str, Any]]:
+    """Create plain-language daily topics from each sign's transit houses and aspects."""
+    guidance: dict[str, dict[str, Any]] = {}
+    for key, rule in DAILY_GUIDANCE_RULES.items():
+        ranked = []
+        for order, house in enumerate(rule["houses"]):
+            occupants = [planet for planet, placed_house in planet_houses.items()
+                         if placed_house == house]
+            aspectors = aspects.get(str(house), [])
+            score = len(occupants) * 3 + len(aspectors)
+            if house == planet_houses.get("चंद्र"):
+                score += 1
+            relevant = [p for p in rule["planets"] if p in occupants + aspectors]
+            ranked.append((score, len(relevant), -order, house, occupants, aspectors, relevant))
+        _, _, _, house, occupants, aspectors, relevant = max(ranked, key=lambda item: item[:3])
+        influencers = occupants + [p for p in aspectors if p not in occupants]
+        lead_planet = next((p for p in rule["planets"] if p in influencers), None)
+        text = rule["house_text"][house]
+        if lead_planet:
+            text += " " + PLANET_PLAIN_ADVICE[lead_planet]
+        guidance[key] = {
+            "title": rule["title"],
+            "text": text,
+            "house": house,
+            "influencing_planets": influencers,
+        }
+    return guidance
+
 def daily_house_aspects(transits: list[dict[str, Any]], sign_index: int) -> dict[str, list[str]]:
     """Return traditional aspecting planets for each house from a sign-based chart."""
     result = {str(house): [] for house in range(1, 13)}
@@ -459,6 +576,7 @@ def build_daily_interpretation(sign: str, planet_houses: dict[str, int],
         "theme": HOUSE_THEMES[moon_house][0],
         "forecast": HOUSE_ADVICE[moon_house],
         "focus": focus[:3],
+        "guidance": build_daily_category_guidance(planet_houses, aspects),
         "planet_houses": planet_houses,
         "aspects": aspects,
         "planetary_summary": themes,
