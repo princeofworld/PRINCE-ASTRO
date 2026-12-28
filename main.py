@@ -29,7 +29,7 @@ PLANETS = [
     ("बुध", swe.MERCURY), ("गुरु", swe.JUPITER), ("शुक्र", swe.VENUS),
     ("शनि", swe.SATURN), ("राहु", swe.MEAN_NODE)
 ]
-FLAGS = swe.FLG_SIDEREAL | swe.FLG_SPEED
+FLAGS = swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
 TZ_FINDER = TimezoneFinder()
 
 app = FastAPI(title="PRINCE ASTRO API", version="0.3.0",
@@ -40,6 +40,7 @@ class KundliRequest(BaseModel):
     birth_date: date
     birth_time: time
     place: str = Field(min_length=2, max_length=180)
+    gender: str | None = Field(default=None, max_length=20)
 
 
 def norm(degrees: float) -> float:
@@ -74,18 +75,31 @@ def health() -> dict[str, str]:
 @app.post("/api/kundli")
 def create_kundli(payload: KundliRequest) -> dict[str, Any]:
     try:
+        # Validate independently for every person; name/gender never alter astronomy.
+        if not payload.name.strip():
+            raise ValueError("कृपया नाम भरें।")
+        if payload.birth_date > date.today():
+            raise ValueError("जन्म तारीख भविष्य की नहीं हो सकती।")
+        if payload.birth_date.year < 1800:
+            raise ValueError("इस संस्करण में 1800 से पहले की तारीख समर्थित नहीं है।")
+        if payload.gender and payload.gender not in {"पुरुष", "महिला", "अन्य"}:
+            raise ValueError("लिंग का विकल्प मान्य नहीं है।")
+
         # Resolve the entered birthplace to coordinates using OpenStreetMap Nominatim.
         query = quote(payload.place.strip())
         request = Request(
-            f"https://nominatim.openstreetmap.org/search?q={query}&format=jsonv2&limit=1",
+            f"https://nominatim.openstreetmap.org/search?q={query}&format=jsonv2&addressdetails=1&limit=5",
             headers={"User-Agent": "PrinceAstro/1.0 (birth chart location lookup)"}
         )
         with urlopen(request, timeout=12) as response:
             matches = json.loads(response.read().decode("utf-8"))
         if not matches:
-            raise ValueError("जन्मस्थान नहीं मिला। कृपया शहर, राज्य और देश लिखें।")
-        latitude = float(matches[0]["lat"])
-        birth_longitude = float(matches[0]["lon"])
+            raise ValueError("जन्मस्थान नहीं मिला। कृपया शहर, जिला, राज्य और देश लिखें।")
+        selected_place = matches[0]
+        latitude = float(selected_place["lat"])
+        birth_longitude = float(selected_place["lon"])
+        if not (-90 <= latitude <= 90 and -180 <= birth_longitude <= 180):
+            raise ValueError("जन्मस्थान के निर्देशांक मान्य नहीं हैं।")
         timezone_name = TZ_FINDER.timezone_at(lat=latitude, lng=birth_longitude)
         if not timezone_name:
             raise ValueError("इस जन्मस्थान का समय-क्षेत्र निर्धारित नहीं हो पाया।")
@@ -126,12 +140,17 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
         tithi_names = ["प्रतिपदा", "द्वितीया", "तृतीया", "चतुर्थी", "पंचमी", "षष्ठी",
                        "सप्तमी", "अष्टमी", "नवमी", "दशमी", "एकादशी", "द्वादशी",
                        "त्रयोदशी", "चतुर्दशी", "पूर्णिमा/अमावस्या"]
-        tithi_label = tithi_names[min(14, (tithi_number - 1) % 15)]
+        tithi_paksha_number = ((tithi_number - 1) % 15) + 1
+        tithi_label = tithi_names[tithi_paksha_number - 1]
 
         return {
-            "name": payload.name,
+            "name": payload.name.strip(),
+            "gender": payload.gender,
+            "birth_date": payload.birth_date.isoformat(),
+            "birth_time": payload.birth_time.isoformat(),
             "system": "निरयन (Lahiri ayanamsha)",
-            "birthplace": payload.place,
+            "birthplace": payload.place.strip(),
+            "resolved_place": selected_place.get("display_name", payload.place.strip()),
             "resolved_coordinates": {"latitude": latitude, "longitude": birth_longitude},
             "timezone": timezone_name,
             "utc_datetime": utc_dt.isoformat(),
@@ -140,7 +159,8 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "midheaven": sign_info(mc),
             "moon_sign": sign_info(longitudes["चंद्र"])["sign"],
             "moon_nakshatra": nakshatra_info(longitudes["चंद्र"]),
-            "tithi": {"name": tithi_label, "paksha": paksha, "number": tithi_number},
+            "tithi": {"name": tithi_label, "paksha": paksha, "number": tithi_paksha_number,
+                      "lunar_day_number": tithi_number},
             "planets": planets,
             "house_cusps": [sign_info(float(cusp)) for cusp in cusps],
             "calculation_note": "गणना निरयन राशि-पद्धति और लाहिड़ी अयनांश पर आधारित है। परिणाम जन्म समय, जन्मस्थान के निर्देशांक और स्थानीय समय-क्षेत्र की शुद्धता पर निर्भर करते हैं।"
