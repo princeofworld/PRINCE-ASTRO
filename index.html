@@ -101,6 +101,12 @@ function showDaily(sign){
   grid.appendChild(card);
  });
  out.appendChild(grid);
+ if(item.daily_caution){
+  add("h4",item.daily_caution.title||"आज की सावधानी");
+  add("p",item.daily_caution.message||"");
+  add("p","सरल उपाय: "+(item.daily_caution.remedy||""));
+  add("p","आधार: "+(item.daily_caution.basis||"")+" यह जन्मकुंडली का दोष-निर्णय नहीं है।");
+ }
  add("p","यह सामान्य राशिफल आज के ग्रह-गोचर पर आधारित है। इसे पक्का परिणाम न मानें; अपने फैसले जानकारी और परिस्थिति देखकर लें।");
  const details=document.createElement("details");
  details.style.cssText="margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#171324";
@@ -282,6 +288,14 @@ if(data.manglik.placements){
  Object.entries(data.manglik.placements).forEach(([label,house])=>addReportText(({"Ascendant":"लग्न","लग्न / Ascendant":"लग्न","Moon":"चंद्रमा","चंद्र / Moon":"चंद्रमा","Venus":"शुक्र","शुक्र / Venus":"शुक्र"}[label]||label)+" से मंगल: "+hindiOrdinal(house)+" भाव — "+([1,2,4,7,8,12].includes(house)?"कुछ परंपराओं में इसे मंगल दोष की जाँच में गिना जाता है।":"इस सरलीकृत सूची में शामिल भाव नहीं है।")));
 }
 addReportText("मंगल दोष का अंतिम निर्णय केवल एक भाव देखकर नहीं किया जाता। अलग-अलग ज्योतिषीय परंपराओं में नियम और अपवाद अलग हैं; इसे विवाह या रिश्ते के बारे में डर या निश्चित निष्कर्ष न मानें।");
+if(data.dosha_assessment){
+ addReportHeading("दोष की जाँच और पारंपरिक सरल उपाय");
+ data.dosha_assessment.items.forEach(item=>{
+  addReportText(item.name+" — "+item.status+"। "+item.reason);
+  addReportText("सरल उपाय: "+item.remedy);
+ });
+ addReportText("इस रिपोर्ट में जाँचे गए विषय: "+data.dosha_assessment.checked.join(", ")+". अभी जिनकी गणना नहीं होती: "+data.dosha_assessment.not_assessed.join(", ")+". "+data.dosha_assessment.note);
+}
 addReportHeading("रिपोर्ट पढ़ने का सही तरीका");
 addReportText("ग्रहों की तालिका गणना बताती है, जबकि ऊपर की व्याख्या पारंपरिक अर्थ बताती है। विस्तृत फलादेश में ग्रहों की दृष्टि और युति, ग्रह-बल, दशा-अंतर्दशा, नवांश (D9), जन्म समय की सटीकता और चुनी गई ज्योतिषीय परंपरा भी महत्त्वपूर्ण होती है।");
 const manglik=document.createElement("p");manglik.textContent="मंगल दोष की पारंपरिक जाँच: "+(data.manglik.traditional_indicator?"मंगल की स्थिति पारंपरिक जाँच में आती है":"इस सरल जाँच में सूचीबद्ध मंगल स्थिति नहीं मिली")+" · लग्न से मंगल: "+hindiOrdinal(data.manglik.mars_house_from_lagna)+" भाव। "+data.manglik.method_note;out.appendChild(manglik);const note=document.createElement("p");note.textContent=data.calculation_note;note.style.color="#b9afc6";note.style.fontSize="12px";out.appendChild(note);addPdfButton(out)}catch(err){out.textContent="Error: "+err.message+". Check the place name or enter more detail (such as city, state and country)."}});
@@ -337,6 +351,15 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   kootaMeanings.forEach(([en,hi,meaning])=>{const found=m.kootas.find(k=>String(k.name).toLowerCase().includes(en.toLowerCase())||String(k.name).includes(hi));if(found)addText(found.name+" ("+found.score+"/"+found.maximum+") — "+meaning);});
   addText("कुल स्कोर "+m.total+"/36 केवल इस वेबसाइट में लागू की गई पारंपरिक अष्टकूट तालिका का योग है। अलग-अलग परंपराओं और गणना-पद्धतियों में नियम या परिणाम बदल सकते हैं। कम या अधिक स्कोर किसी रिश्ते की सफलता, असफलता या विवाह का निश्चित निर्णय नहीं करता। बातचीत, सम्मान, सहमति, साझा मूल्य और वास्तविक जीवन की अनुकूलता अधिक महत्त्वपूर्ण हैं।");
   addText("नाड़ी दोष: "+(m.nadi_dosha?"पारंपरिक संकेत मिला":"कोई पारंपरिक संकेत नहीं")+". भकूट दोष: "+(m.bhakoot_dosha?"पारंपरिक संकेत मिला":"कोई पारंपरिक संकेत नहीं")+".");
+  if(m.dosha_findings&&m.dosha_findings.length){
+   addHeading("दोष के संकेत और पारंपरिक उपाय","h4");
+   m.dosha_findings.forEach(d=>{addText(d.name+" — "+d.reason);addText("सरल उपाय: "+d.remedy);});
+  }else{
+   addText("इस अष्टकूट जाँच में नाड़ी या भकूट दोष का पारंपरिक संकेत नहीं मिला।");
+  }
+  if(data.manglik_comparison.either_has_traditional_indicator){
+   addText("मंगल स्थिति: एक या दोनों कुंडलियों में मंगल की पारंपरिक जाँच का संकेत है। उपाय: परंपरा मानते हों तो मंगलवार को हनुमान जी का स्मरण/सेवा कर सकते हैं। पहले दोनों की पूरी कुंडली में मंगल दोष-भंग के नियम जाँचना जरूरी है; यह अंतिम निर्णय नहीं है।");
+  }
   addText(m.interpretation+" परिणाम जन्म समय और स्थान की शुद्धता पर निर्भर करते हैं। पारंपरिक गुण-मिलान रिश्ते या विवाह के परिणाम की गारंटी नहीं देता।");
   addPdfButton(out);
  }catch(err){out.textContent="Matching could not be completed: "+err.message+". Check both birth details and retry.";}
