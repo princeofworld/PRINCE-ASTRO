@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timezone, timedelta
 from zoneinfo import ZoneInfo
 import json
 from urllib.parse import quote
@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import swisseph as swe
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from timezonefinder import TimezoneFinder
@@ -374,6 +374,91 @@ def build_daily_rashifal_for_date(today: date) -> dict[str, Any]:
         "rashifal": items,
         "calculation_note": "यह सामान्य दैनिक राशिफल दिन के 12:00 बजे IST के निरयन गोचर (लाहिड़ी अयनांश) और प्रत्येक राशि से ग्रहों के भाव-स्थान पर आधारित है। ग्रहों के अंशों का उसी Swiss Ephemeris के tropical longitude और matching flags वाले extended Lahiri ayanamsha से क्रॉस-चेक किया जाता है; यह अलग खगोलीय इंजन की पुष्टि नहीं है। यह पारंपरिक ज्योतिषीय व्याख्या है, वैज्ञानिक रूप से प्रमाणित भविष्यवाणी नहीं। व्यक्तिगत फल के लिए जन्मकुंडली, दशा और जन्मस्थान सहित विस्तृत गणना आवश्यक होती है।"
     }
+
+
+CHOGHADIYA_NAMES = {"uday":"उद्वेग","amrit":"अमृत","rog":"रोग","labh":"लाभ","shubh":"शुभ","char":"चर","kaal":"काल"}
+CHOGHADIYA_DAY = [
+ ["uday","amrit","rog","labh","shubh","char","kaal"],
+ ["char","kaal","uday","amrit","rog","labh","shubh"],
+ ["labh","shubh","char","kaal","uday","amrit","rog"],
+ ["amrit","rog","labh","shubh","char","kaal","uday"],
+ ["kaal","uday","amrit","rog","labh","shubh","char"],
+ ["shubh","char","kaal","uday","amrit","rog","labh"],
+ ["rog","labh","shubh","char","kaal","uday","amrit"],
+ ["uday","amrit","rog","labh","shubh","char","kaal"],
+]
+CHOGHADIYA_NIGHT = [
+ ["shubh","char","kaal","uday","amrit","rog","labh"],
+ ["amrit","rog","labh","shubh","char","kaal","uday"],
+ ["char","kaal","uday","amrit","rog","labh","shubh"],
+ ["rog","labh","shubh","char","kaal","uday","amrit"],
+ ["kaal","uday","amrit","rog","labh","shubh","char"],
+ ["labh","shubh","char","kaal","uday","amrit","rog"],
+ ["uday","amrit","rog","labh","shubh","char","kaal"],
+ ["shubh","char","kaal","uday","amrit","rog","labh"],
+]
+
+def _sun_event(jd_ut: float, latitude: float, longitude: float, event: int) -> float:
+    result, times = swe.rise_trans(jd_ut, swe.SUN, event, (longitude, latitude, 0.0))
+    if result != 0:
+        raise ValueError("इस तारीख और लोकेशन के लिए सूर्योदय/सूर्यास्त नहीं मिल पाया।")
+    return float(times[0])
+
+def _local_julian_day(local_date: date, timezone_name: str) -> float:
+    local_midnight = datetime.combine(local_date, time.min, ZoneInfo(timezone_name))
+    utc_midnight = local_midnight.astimezone(timezone.utc)
+    return swe.julday(utc_midnight.year, utc_midnight.month, utc_midnight.day,
+                      utc_midnight.hour + utc_midnight.minute/60 + utc_midnight.second/3600,
+                      swe.GREG_CAL)
+
+def _jd_to_local(jd_value: float, timezone_name: str) -> datetime:
+    utc_value = datetime.fromtimestamp((jd_value - 2440587.5) * 86400, tz=timezone.utc)
+    return utc_value.astimezone(ZoneInfo(timezone_name))
+
+def build_choghadiya(local_day: date, latitude: float, longitude: float) -> dict[str, Any]:
+    timezone_name = resolve_timezone(latitude, longitude)
+    if not timezone_name:
+        raise ValueError("इस लोकेशन का समय क्षेत्र निर्धारित नहीं हो पाया।")
+    day_start = _local_julian_day(local_day, timezone_name)
+    sunrise_jd = _sun_event(day_start, latitude, longitude, swe.CALC_RISE)
+    sunset_jd = _sun_event(sunrise_jd + 0.0001, latitude, longitude, swe.CALC_SET)
+    next_day = local_day.fromordinal(local_day.toordinal() + 1)
+    next_start = _local_julian_day(next_day, timezone_name)
+    next_sunrise_jd = _sun_event(next_start, latitude, longitude, swe.CALC_RISE)
+    sunrise, sunset, next_sunrise = (_jd_to_local(x, timezone_name) for x in (sunrise_jd, sunset_jd, next_sunrise_jd))
+    # Supplied chart columns are Sunday through Saturday.
+    weekday_sunday_zero = (local_day.weekday() + 1) % 7
+    def periods(start: datetime, end: datetime, table: list[list[str]]) -> list[dict[str, Any]]:
+        span = (end - start).total_seconds() / 8
+        result = []
+        for i, row in enumerate(table):
+            begin = start + timedelta(seconds=span * i)
+            finish = start + timedelta(seconds=span * (i + 1))
+            result.append({"number": i+1, "name": CHOGHADIYA_NAMES[row[weekday_sunday_zero]],
+                           "start": begin.isoformat(), "end": finish.isoformat(),
+                           "time": begin.strftime("%I:%M %p") + " – " + finish.strftime("%I:%M %p")})
+        return result
+    return {"date": local_day.isoformat(), "weekday": WEEKDAYS_HI[local_day.weekday()],
+            "timezone": timezone_name, "latitude": round(latitude,5), "longitude": round(longitude,5),
+            "sunrise": sunrise.isoformat(), "sunset": sunset.isoformat(),
+            "next_sunrise": next_sunrise.isoformat(),
+            "day": periods(sunrise, sunset, CHOGHADIYA_DAY),
+            "night": periods(sunset, next_sunrise, CHOGHADIYA_NIGHT),
+            "note": "स्थानीय सूर्योदय से सूर्यास्त और सूर्यास्त से अगले सूर्योदय तक के समय को आठ बराबर भागों में बाँटा गया है। क्रम आपके भेजे हुए चौघड़िया चार्ट के अनुसार है।"}
+
+@app.get("/api/choghadiya")
+def choghadiya(latitude: float = Query(..., ge=-90, le=90),
+               longitude: float = Query(..., ge=-180, le=180),
+               target_date: date | None = None) -> dict[str, Any]:
+    timezone_name = resolve_timezone(latitude, longitude)
+    if not timezone_name:
+        raise HTTPException(status_code=422, detail="लोकेशन का समय क्षेत्र नहीं मिल पाया।")
+    local_day = target_date or datetime.now(ZoneInfo(timezone_name)).date()
+    try:
+        return build_choghadiya(local_day, latitude, longitude)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
 
 @app.get("/api/daily-rashifal")
 def daily_rashifal() -> dict[str, Any]:
