@@ -95,7 +95,7 @@ function renderChoghadiya(data,placeLabel=""){
  makeTable("☀ Daytime Choghadiya",data.day);makeTable("☾ Nighttime Choghadiya",data.night);
  const note=document.createElement("p");note.className="notice";note.textContent=data.note;chContent.appendChild(note);
 }
-let chWatchId=null,lastChLocation=null,chRequestBusy=false,chLastFetchAt=0,lastPlaceLabel="",lastPlaceAt=0;
+let lastChLocation=null,chRequestBusy=false,chLastFetchAt=0,lastPlaceLabel="",lastPlaceAt=0;
 function distanceMeters(a,b){const rad=x=>x*Math.PI/180,R=6371000;const dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude),x=Math.sin(dLat/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
 async function resolveLivePlace(here){
  if(lastPlaceLabel&&Date.now()-lastPlaceAt<300000&&lastChLocation&&distanceMeters(lastChLocation,here)<1000)return lastPlaceLabel;
@@ -123,19 +123,21 @@ async function updateChoghadiya(pos,force=false){
  }catch(e){chStatus.textContent="Location/Choghadiya update failed: "+e.message+". Check GPS and internet, then tap Use My Location.";}
  finally{chRequestBusy=false;}
 }
-function startChoghadiyaLocation(){
- if(!navigator.geolocation){chStatus.textContent="Location is not available in this browser.";return;}
- if(chWatchId!==null)return;
- chStatus.textContent="Waiting for your current location…";
- chWatchId=navigator.geolocation.watchPosition(pos=>updateChoghadiya(pos),err=>{chWatchId=null;chStatus.textContent=err.code===1?"Location permission denied. Enable it in browser site settings, then tap Retry.":"Could not read location. Check GPS and internet, then tap Retry.";},{enableHighAccuracy:true,timeout:20000,maximumAge:60000});
+function requestCurrentLocation(){
+ if(!navigator.geolocation){chStatus.textContent="Location is not available in this browser. Open the website in Chrome.";return;}
+ chStatus.textContent="Getting your current GPS location… Please allow location access if asked.";
+ navigator.geolocation.getCurrentPosition(pos=>updateChoghadiya(pos,true),err=>{
+  if(err.code===1)chStatus.textContent="Location permission denied. Open browser site settings, allow Location for prince-astro.onrender.com, then tap Use My Location again.";
+  else if(err.code===2)chStatus.textContent="GPS location unavailable. Turn on Location/GPS on your phone and try again.";
+  else chStatus.textContent="GPS request timed out. Turn on phone Location, choose Precise location for your browser, and tap Retry.";
+ },{enableHighAccuracy:true,timeout:30000,maximumAge:0});
 }
-async function initChoghadiyaLocation(){
- if(!navigator.geolocation){chStatus.textContent="Location is not available in this browser.";return;}
- if(navigator.permissions&&navigator.permissions.query){try{const permission=await navigator.permissions.query({name:"geolocation"});if(permission.state==="granted"){startChoghadiyaLocation();return;}if(permission.state==="denied"){chStatus.textContent="Location permission is blocked. Enable it in browser site settings, then tap Retry.";return;}}catch(e){}}
- chStatus.textContent="For automatic local Choghadiya, tap Use My Location once and allow access. Your browser can remember this permission.";
+function initChoghadiyaLocation(){
+ if(!navigator.geolocation){chStatus.textContent="Open this page in Chrome to use GPS location.";return;}
+ chStatus.textContent="Tap Use My Location to get Choghadiya for your current GPS location.";
 }
-document.getElementById("refreshChoghadiya").addEventListener("click",()=>{if(chWatchId!==null){chWatchId=null;startChoghadiyaLocation();}else startChoghadiyaLocation();});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&chWatchId!==null&&lastChLocation&&Date.now()-chLastFetchAt>300000){navigator.geolocation.getCurrentPosition(pos=>updateChoghadiya(pos,true),()=>{}, {enableHighAccuracy:true,timeout:15000,maximumAge:0});}});
+document.getElementById("refreshChoghadiya").addEventListener("click",requestCurrentLocation);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&lastChLocation&&Date.now()-chLastFetchAt>300000){navigator.geolocation.getCurrentPosition(pos=>updateChoghadiya(pos,true),()=>{}, {enableHighAccuracy:true,timeout:15000,maximumAge:0});}});
 initChoghadiyaLocation();
 
 
