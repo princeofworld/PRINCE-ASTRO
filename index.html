@@ -224,7 +224,7 @@ addReportHeading("मंगल स्थिति को कैसे समझ�
 const marsHouse=data.manglik.mars_house_from_lagna;
 addReportText("मंगल लग्न से "+hindiOrdinal(marsHouse)+" भाव में है। इस पारंपरिक जाँच में लग्न, चंद्र और शुक्र—तीनों से मंगल का भाव देखा जाता है।");
 if(data.manglik.placements){
- Object.entries(data.manglik.placements).forEach(([label,house])=>addReportText(label+" से मंगल: "+hindiOrdinal(house)+" भाव — "+([1,2,4,7,8,12].includes(house)?"कुछ परंपराओं में इसे मंगल दोष की जाँच में गिना जाता है।":"इस सरलीकृत सूची में शामिल भाव नहीं है।")));
+ Object.entries(data.manglik.placements).forEach(([label,house])=>addReportText(({"Ascendant":"लग्न","लग्न / Ascendant":"लग्न","Moon":"चंद्रमा","चंद्र / Moon":"चंद्रमा","Venus":"शुक्र","शुक्र / Venus":"शुक्र"}[label]||label)+" से मंगल: "+hindiOrdinal(house)+" भाव — +([1,2,4,7,8,12].includes(house)?"कुछ परंपराओं में इसे मंगल दोष की जाँच में गिना जाता है।":"इस सरलीकृत सूची में शामिल भाव नहीं है।")));
 }
 addReportText("मंगल दोष का अंतिम निर्णय केवल एक भाव देखकर नहीं किया जाता। अलग-अलग ज्योतिषीय परंपराओं में नियम और अपवाद अलग हैं; इसे विवाह या रिश्ते के बारे में डर या निश्चित निष्कर्ष न मानें।");
 addReportHeading("रिपोर्ट पढ़ने का सही तरीका");
