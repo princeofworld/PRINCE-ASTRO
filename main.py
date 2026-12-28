@@ -32,6 +32,11 @@ PLANETS = [
 FLAGS = swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
 TZ_FINDER = TimezoneFinder()
 
+
+def resolve_timezone(latitude: float, longitude: float) -> str | None:
+    """Resolve IANA timezone from validated geographic coordinates."""
+    return TZ_FINDER.timezone_at(lat=latitude, lng=longitude)
+
 app = FastAPI(title="PRINCE ASTRO API", version="0.3.0",
               description="Sidereal birth-chart calculations using Swiss Ephemeris.")
 
@@ -78,7 +83,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
         # Validate independently for every person; name/gender never alter astronomy.
         if not payload.name.strip():
             raise ValueError("कृपया नाम भरें।")
-        if payload.birth_date > date.today():
+        if payload.birth_date > datetime.now(ZoneInfo("Asia/Kolkata")).date():
             raise ValueError("जन्म तारीख भविष्य की नहीं हो सकती।")
         if payload.birth_date.year < 1800:
             raise ValueError("इस संस्करण में 1800 से पहले की तारीख समर्थित नहीं है।")
@@ -100,7 +105,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
         birth_longitude = float(selected_place["lon"])
         if not (-90 <= latitude <= 90 and -180 <= birth_longitude <= 180):
             raise ValueError("जन्मस्थान के निर्देशांक मान्य नहीं हैं।")
-        timezone_name = TZ_FINDER.timezone_at(lat=latitude, lng=birth_longitude)
+        timezone_name = resolve_timezone(latitude, birth_longitude)
         if not timezone_name:
             raise ValueError("इस जन्मस्थान का समय-क्षेत्र निर्धारित नहीं हो पाया।")
         local_dt = datetime.combine(payload.birth_date, payload.birth_time).replace(tzinfo=ZoneInfo(timezone_name))
@@ -109,7 +114,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
         jd = swe.julday(utc_dt.year, utc_dt.month, utc_dt.day, hour, swe.GREG_CAL)
 
         swe.set_sid_mode(swe.SIDM_LAHIRI)
-        ayanamsha = swe.get_ayanamsa_ut(jd)
+        _, ayanamsha = swe.get_ayanamsa_ex_ut(jd, swe.FLG_SWIEPH | swe.FLG_SPEED)
         planets: list[dict[str, Any]] = []
         longitudes: dict[str, float] = {}
 
@@ -265,10 +270,8 @@ TITHI_NAMES = ["प्रतिपदा", "द्वितीया", "तृ�
                "अष्टमी", "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी",
                "पूर्णिमा/अमावस्या"]
 
-@app.get("/api/daily-rashifal")
-def daily_rashifal() -> dict[str, Any]:
-    # Use a consistent local-noon snapshot (12:00 IST = 06:30 UTC) for the date.
-    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+def build_daily_rashifal_for_date(today: date) -> dict[str, Any]:
+    """Build all twelve sign reports from one fixed 12:00 IST transit snapshot."""
     jd = swe.julday(today.year, today.month, today.day, 6.5, swe.GREG_CAL)
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     tropical_flags = swe.FLG_SWIEPH | swe.FLG_SPEED
@@ -371,6 +374,12 @@ def daily_rashifal() -> dict[str, Any]:
         "rashifal": items,
         "calculation_note": "यह सामान्य दैनिक राशिफल दिन के 12:00 बजे IST के निरयन गोचर (लाहिड़ी अयनांश) और प्रत्येक राशि से ग्रहों के भाव-स्थान पर आधारित है। ग्रहों के अंशों का उसी Swiss Ephemeris के tropical longitude और matching flags वाले extended Lahiri ayanamsha से क्रॉस-चेक किया जाता है; यह अलग खगोलीय इंजन की पुष्टि नहीं है। यह पारंपरिक ज्योतिषीय व्याख्या है, वैज्ञानिक रूप से प्रमाणित भविष्यवाणी नहीं। व्यक्तिगत फल के लिए जन्मकुंडली, दशा और जन्मस्थान सहित विस्तृत गणना आवश्यक होती है।"
     }
+
+@app.get("/api/daily-rashifal")
+def daily_rashifal() -> dict[str, Any]:
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    return build_daily_rashifal_for_date(today)
+
 
 @app.get("/")
 def homepage() -> FileResponse:

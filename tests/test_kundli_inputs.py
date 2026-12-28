@@ -35,7 +35,7 @@ class KundliInputIsolationTests(unittest.TestCase):
             place="Test birthplace"
         )
         with patch("main.urlopen", return_value=FakeResponse(place_result)):
-            with patch.object(main.TZ_FINDER, "timezone_at", return_value="Asia/Kolkata"):
+            with patch("main.resolve_timezone", return_value="Asia/Kolkata"):
                 return main.create_kundli(payload)
 
     def test_name_and_gender_do_not_change_astronomical_positions(self):
@@ -69,3 +69,32 @@ class KundliInputIsolationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DailyRashifalRegressionTests(unittest.TestCase):
+    def test_all_twelve_signs_are_returned_for_fixed_date(self):
+        report = main.build_daily_rashifal_for_date(date(2026, 12, 28))
+        self.assertEqual(report["date"], "2026-12-28")
+        self.assertEqual([item["sign"] for item in report["rashifal"]], main.SIGNS)
+        self.assertEqual(report["snapshot_time"], "12:00 Asia/Kolkata")
+        self.assertEqual(len(report["transits"]), 9)
+
+    def test_house_positions_and_aspects_are_complete_for_all_signs(self):
+        report = main.build_daily_rashifal_for_date(date(2026, 12, 28))
+        for item in report["rashifal"]:
+            self.assertEqual(set(item["planet_houses"]), {name for name, _ in main.PLANETS} | {"केतु"})
+            self.assertEqual(set(item["aspects"]), {str(h) for h in range(1, 13)})
+            self.assertTrue(all(1 <= house <= 12 for house in item["planet_houses"].values()))
+
+    def test_makara_report_house_positions_for_known_transits(self):
+        report = main.build_daily_rashifal_for_date(date(2026, 12, 28))
+        item = next(x for x in report["rashifal"] if x["sign"] == "मकर")
+        expected = {"सूर्य": 12, "चंद्र": 8, "मंगल": 8, "बुध": 12, "गुरु": 8,
+                    "शुक्र": 10, "शनि": 3, "राहु": 1, "केतु": 7}
+        self.assertEqual(item["planet_houses"], expected)
+
+    def test_crosscheck_is_transparent_and_all_planets_are_reported(self):
+        report = main.build_daily_rashifal_for_date(date(2026, 12, 28))
+        self.assertEqual(len(report["transits"]), 9)
+        self.assertIn("अलग खगोलीय इंजन", report["calculation_note"])
+        self.assertIn("verification", report["transits"][0])
