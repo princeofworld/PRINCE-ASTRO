@@ -85,8 +85,8 @@ loadDaily();
 
 const chStatus=document.getElementById("choghadiyaStatus");
 const chContent=document.getElementById("choghadiyaContent");
-function renderChoghadiya(data){
- chStatus.textContent="Automatically updated for your current location · "+data.date+" · "+data.timezone;
+function renderChoghadiya(data,placeLabel=""){
+ chStatus.textContent=(placeLabel?"Live location: "+placeLabel+" · ":"Current GPS location · ")+data.date+" · "+data.timezone;
  chStatus.setAttribute("translate","no");chStatus.classList.add("notranslate");
  chContent.replaceChildren();chContent.setAttribute("translate","no");chContent.classList.add("notranslate");
  const names={"अमृत":"Amrit","काल":"Kaal","लाभ":"Labh","रोग":"Rog","शुभ":"Shubh","चर":"Char","उद्वेग":"Udveg"};
@@ -95,14 +95,33 @@ function renderChoghadiya(data){
  makeTable("☀ Daytime Choghadiya",data.day);makeTable("☾ Nighttime Choghadiya",data.night);
  const note=document.createElement("p");note.className="notice";note.textContent=data.note;chContent.appendChild(note);
 }
-let chWatchId=null,lastChLocation=null,chRequestBusy=false,chLastFetchAt=0;
+let chWatchId=null,lastChLocation=null,chRequestBusy=false,chLastFetchAt=0,lastPlaceLabel="",lastPlaceAt=0;
 function distanceMeters(a,b){const rad=x=>x*Math.PI/180,R=6371000;const dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude),x=Math.sin(dLat/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
+async function resolveLivePlace(here){
+ if(lastPlaceLabel&&Date.now()-lastPlaceAt<300000&&lastChLocation&&distanceMeters(lastChLocation,here)<1000)return lastPlaceLabel;
+ try{
+  const url="https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+encodeURIComponent(here.latitude)+"&lon="+encodeURIComponent(here.longitude);
+  const res=await fetch(url,{headers:{"Accept":"application/json"},cache:"no-store"});
+  if(!res.ok)throw new Error("Reverse geocoding unavailable");
+  const data=await res.json(),a=data.address||{};
+  const parts=[a.suburb||a.neighbourhood||a.village||a.town||a.city||a.county,a.city_district||a.state_district,a.state,a.country].filter((v,i,x)=>v&&x.indexOf(v)===i);
+  lastPlaceLabel=parts.join(", ")||data.display_name||"GPS coordinates "+here.latitude.toFixed(5)+", "+here.longitude.toFixed(5);
+  lastPlaceAt=Date.now();return lastPlaceLabel;
+ }catch(e){return "GPS coordinates "+here.latitude.toFixed(5)+", "+here.longitude.toFixed(5);}
+}
 async function updateChoghadiya(pos,force=false){
  const here={latitude:pos.coords.latitude,longitude:pos.coords.longitude};
  if(chRequestBusy)return;
  if(!force&&lastChLocation&&distanceMeters(lastChLocation,here)<500&&Date.now()-chLastFetchAt<300000)return;
- chRequestBusy=true;chStatus.textContent="Location detected. Updating Choghadiya for your current area…";
- try{const q=new URLSearchParams({latitude:here.latitude,longitude:here.longitude});const res=await fetch("/api/choghadiya?"+q.toString(),{cache:"no-store"});const data=await res.json();if(!res.ok)throw new Error(data.detail||"Could not load Choghadiya");lastChLocation=here;chLastFetchAt=Date.now();renderChoghadiya(data);chStatus.textContent="Automatically updated for your current location · "+data.date+" · "+data.timezone;}catch(e){chStatus.textContent="Choghadiya update failed: "+e.message+". Move to a network area and tap Retry.";}finally{chRequestBusy=false;}
+ chRequestBusy=true;chStatus.textContent="GPS detected. Finding your live location and updating Choghadiya…";
+ try{
+  const placeLabel=await resolveLivePlace(here);
+  const q=new URLSearchParams({latitude:here.latitude,longitude:here.longitude});
+  const res=await fetch("/api/choghadiya?"+q.toString(),{cache:"no-store"});const data=await res.json();
+  if(!res.ok)throw new Error(data.detail||"Could not load Choghadiya");
+  lastChLocation=here;chLastFetchAt=Date.now();renderChoghadiya(data,placeLabel);
+ }catch(e){chStatus.textContent="Location/Choghadiya update failed: "+e.message+". Check GPS and internet, then tap Use My Location.";}
+ finally{chRequestBusy=false;}
 }
 function startChoghadiyaLocation(){
  if(!navigator.geolocation){chStatus.textContent="Location is not available in this browser.";return;}
