@@ -1,0 +1,90 @@
+name: Choghadiya worldwide live API smoke test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/choghadiya-world-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worldwide-live-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Test live Choghadiya API across India and world
+        env:
+          BASE_URL: https://prince-astro.onrender.com
+        run: |
+          python - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          places = [
+            ("Delhi",28.6139,77.2090),("Mumbai",19.0760,72.8777),
+            ("Hyderabad",17.3850,78.4867),("Chennai",13.0827,80.2707),
+            ("Kolkata",22.5726,88.3639),("Leh",34.1526,77.5771),
+            ("Dubai",25.2048,55.2708),("Singapore",1.3521,103.8198),
+            ("Tokyo",35.6762,139.6503),("London",51.5072,-0.1276),
+            ("Paris",48.8566,2.3522),("Reykjavik",64.1466,-21.9426),
+            ("New York",40.7128,-74.0060),("Los Angeles",34.0522,-118.2437),
+            ("Sydney",-33.8688,151.2093),("Cape Town",-33.9249,18.4241),
+          ]
+          base=os.environ["BASE_URL"].rstrip("/")
+          failed=[]
+          for name,lat,lon in places:
+            url=f"{base}/api/choghadiya?latitude={lat}&longitude={lon}"
+            try:
+              req=urllib.request.Request(url,headers={"User-Agent":"PrinceAstro-Worldwide-SmokeTest/1.0"})
+              with urllib.request.urlopen(req,timeout=35) as response:
+                data=json.loads(response.read().decode())
+              assert data.get("timezone"), "timezone missing"
+              assert len(data.get("day",[]))==8, f"day periods={len(data.get('day',[]))}"
+              assert len(data.get("night",[]))==8, f"night periods={len(data.get('night',[]))}"
+              tz=ZoneInfo(data["timezone"])
+              rise=datetime.fromisoformat(data["sunrise"])
+              setting=datetime.fromisoformat(data["sunset"])
+              next_rise=datetime.fromisoformat(data["next_sunrise"])
+              assert rise.tzinfo and setting.tzinfo and next_rise.tzinfo, "timestamps missing timezone"
+              assert rise < setting < next_rise, "sunrise/sunset order invalid"
+              assert rise.astimezone(tz).date().isoformat()==data["date"], "local date mismatch"
+              for label,periods in (("day",data["day"]),("night",data["night"])):
+                starts=[datetime.fromisoformat(x["start"]) for x in periods]
+                ends=[datetime.fromisoformat(x["end"]) for x in periods]
+                assert all(a < b for a,b in zip(starts,ends)), f"{label} interval invalid"
+                assert all(ends[i] == starts[i+1] for i in range(7)), f"{label} intervals have gaps/overlaps"
+              assert datetime.fromisoformat(data["day"][0]["start"])==rise, "day does not start at sunrise"
+              assert datetime.fromisoformat(data["day"][-1]["end"])==setting, "day does not end at sunset"
+              assert datetime.fromisoformat(data["night"][0]["start"])==setting, "night does not start at sunset"
+              assert datetime.fromisoformat(data["night"][-1]["end"])==next_rise, "night does not end at next sunrise"
+              print(f"PASS {name:12} {data['timezone']:25} day=8 night=8 sunrise={rise.isoformat()} sunset={setting.isoformat()}")
+            except Exception as exc:
+              failed.append((name,str(exc)))
+              print(f"FAIL {name}: {exc}")
+          # Explicit polar/no-sunrise case should fail gracefully with a client error,
+          # not a server traceback or fabricated 16-period schedule.
+          polar_url=f"{base}/api/choghadiya?latitude=89&longitude=0"
+          try:
+            req=urllib.request.Request(polar_url,headers={"User-Agent":"PrinceAstro-Worldwide-SmokeTest/1.0"})
+            with urllib.request.urlopen(req,timeout=35) as response:
+              polar_code=response.status
+            failed.append(("Polar boundary",f"expected graceful 4xx; got HTTP {polar_code}"))
+            print(f"FAIL Polar boundary: unexpected HTTP {polar_code}")
+          except urllib.error.HTTPError as exc:
+            if 400 <= exc.code < 500:
+              print(f"PASS Polar boundary graceful HTTP {exc.code}")
+            else:
+              failed.append(("Polar boundary",f"unexpected HTTP {exc.code}"))
+          except Exception as exc:
+            failed.append(("Polar boundary",str(exc)))
+            print(f"FAIL Polar boundary: {exc}")
+          print(f"\nSUMMARY: {len(places)-len([x for x in failed if x[0] != 'Polar boundary'])}/{len(places)} city tests passed")
+          if failed:
+            print("FAILURES:")
+            for place,reason in failed: print(f" - {place}: {reason}")
+            sys.exit(1)
+          PY
