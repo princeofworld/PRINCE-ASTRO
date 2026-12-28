@@ -98,3 +98,13 @@ class DailyRashifalRegressionTests(unittest.TestCase):
         self.assertEqual(len(report["transits"]), 9)
         self.assertIn("अलग खगोलीय इंजन", report["calculation_note"])
         self.assertIn("verification", report["transits"][0])
+
+    def test_daily_snapshot_uses_requested_local_timezone(self):
+        report = main.build_daily_rashifal_for_date(date(2026, 12, 28), "America/New_York")
+        self.assertEqual(report["snapshot_time"], "12:00 America/New_York")
+
+    def test_daily_endpoint_rejects_unknown_timezone(self):
+        from fastapi import HTTPException
+        with self.assertRaises(HTTPException) as caught:
+            main.daily_rashifal("Not/A_Timezone")
+        self.assertEqual(caught.exception.status_code, 422)
