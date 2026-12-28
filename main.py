@@ -328,7 +328,7 @@ def navamsa_info(degrees: float) -> dict[str, Any]:
         "sign": SIGNS[navamsa_sign],
         "sign_index": navamsa_sign,
         "navamsa_number_in_sign": navamsa_part + 1,
-        "degree": round((within_sign % (30.0 / 9.0)) * 9.0, 4),
+        "degree": min(29.9999, round((within_sign % (30.0 / 9.0)) * 9.0, 4)),
     }
 
 
