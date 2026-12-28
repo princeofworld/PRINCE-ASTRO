@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timezone, timedelta
 from zoneinfo import ZoneInfo
 import json
+import re
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 from pathlib import Path
@@ -1089,6 +1090,80 @@ def choghadiya(latitude: float = Query(..., ge=-90, le=90),
     local_day = target_date or datetime.now(ZoneInfo(timezone_name)).date()
     try:
         return build_choghadiya(local_day, latitude, longitude)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+
+
+class NumerologyRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    birth_date: date
+
+
+def _reduce_numerology_number(value: int) -> int:
+    """Reduce a positive integer to a single digit using digit addition."""
+    if value < 0:
+        raise ValueError("Numerology values must be non-negative")
+    while value > 9:
+        value = sum(int(ch) for ch in str(value))
+    return value
+
+
+_CHALDEAN_VALUES = {
+    **{letter: 1 for letter in "AIJQY"},
+    **{letter: 2 for letter in "BKR"},
+    **{letter: 3 for letter in "CGLS"},
+    **{letter: 4 for letter in "DMT"},
+    **{letter: 5 for letter in "EHNX"},
+    **{letter: 6 for letter in "UVW"},
+    **{letter: 7 for letter in "OZ"},
+    **{letter: 8 for letter in "FP"},
+}
+_PYTHAGOREAN_VALUES = {
+    letter: ((ord(letter) - ord("A")) % 9) + 1 for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+}
+
+
+def build_numerology_report(name: str, birth_date: date) -> dict[str, Any]:
+    """Return transparent date numbers and two common Latin-spelling name systems."""
+    cleaned = name.strip()
+    if not cleaned:
+        raise ValueError("कृपया नाम भरें।")
+    if any(ch.isalpha() and not ch.isascii() for ch in cleaned):
+        raise ValueError("नामांक के लिए नाम की English spelling लिखें; हिंदी नाम का लिप्यंतरण अलग-अलग हो सकता है।")
+    letters = re.sub(r"[^A-Za-z]", "", cleaned).upper()
+    if not letters:
+        raise ValueError("नाम में A-Z के अक्षर होने चाहिए।")
+    day_number = _reduce_numerology_number(birth_date.day)
+    date_digit_sum = sum(int(ch) for ch in birth_date.strftime("%d%m%Y"))
+    destiny_number = _reduce_numerology_number(date_digit_sum)
+    chaldean_total = sum(_CHALDEAN_VALUES.get(letter, 0) for letter in letters)
+    pythagorean_total = sum(_PYTHAGOREAN_VALUES[letter] for letter in letters)
+    return {
+        "name": cleaned,
+        "birth_date": birth_date.isoformat(),
+        "mulank": {"number": day_number, "method": "जन्म दिन के अंकों का योग घटाकर 1–9।"},
+        "bhagyank": {"number": destiny_number, "digit_sum": date_digit_sum,
+                     "method": "पूरी जन्मतिथि DDMMYYYY के अंकों का योग घटाकर 1–9।"},
+        "nameank": {
+            "chaldean": {"compound_number": chaldean_total,
+                         "root_number": _reduce_numerology_number(chaldean_total),
+                         "method": "Chaldean अक्षर-मूल्य; केवल दी गई English spelling पर।"},
+            "pythagorean": {"compound_number": pythagorean_total,
+                            "root_number": _reduce_numerology_number(pythagorean_total),
+                            "method": "Pythagorean 1–9 अक्षर-मूल्य; केवल दी गई English spelling पर।"},
+        },
+        "note": "अंक ज्योतिष पारंपरिक/आस्थात्मक पद्धति है, वैज्ञानिक रूप से प्रमाणित व्यक्तित्व या भविष्यवाणी नहीं। अलग पद्धतियों में गणना और master numbers के नियम बदल सकते हैं। नाम की spelling बदलने से नामांक बदल सकता है।",
+    }
+
+
+@app.post("/api/numerology")
+def numerology(payload: NumerologyRequest) -> dict[str, Any]:
+    if payload.birth_date > datetime.now(ZoneInfo("Asia/Kolkata")).date():
+        raise HTTPException(status_code=422, detail="जन्म तारीख भविष्य की नहीं हो सकती।")
+    try:
+        return build_numerology_report(payload.name, payload.birth_date)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
