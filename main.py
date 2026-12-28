@@ -70,9 +70,97 @@ def manglik_assessment(planets: list[dict[str, Any]], asc_sign_index: int) -> di
     }
 
 
-def build_kundli_dosha_assessment(manglik: dict[str, Any]) -> dict[str, Any]:
-    """Report only the dosha this version actually screens; do not infer uncomputed doshas."""
+def _angle_distance(a: float, b: float) -> float:
+    return abs((a - b + 180.0) % 360.0 - 180.0)
+
+
+def _within_node_axis(planet_longitudes: list[float], rahu: float, ketu: float) -> bool:
+    """Check whether all seven classical planets lie on either single Rahu-Ketu arc."""
+    def forward_distance(start: float, end: float) -> float:
+        return (end - start) % 360.0
+    span = forward_distance(rahu, ketu)
+    distances = [forward_distance(rahu, value) for value in planet_longitudes]
+    return all(value <= span for value in distances) or all(value >= span for value in distances)
+
+
+def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[str, Any]],
+                                  asc_sign_index: int) -> dict[str, Any]:
+    """Screen selected widely-used traditional indicators; never present this as exhaustive."""
     items = []
+    by_name = {p["name"]: p for p in planets}
+    def add(name: str, reason: str, key: str, status: str = "संभावित पारंपरिक संकेत मिला") -> None:
+        items.append({"name": name, "status": status, "reason": reason,
+                      "remedy": "नीचे दिए गए उपाय वैकल्पिक पारंपरिक/आस्थात्मक सुझाव हैं।",
+                      "remedy_levels": remedy_levels_for(key)})
+
+    if manglik["traditional_indicator"]:
+        placements = ", ".join(
+            f"{label}: {house}वाँ भाव" for label, house in manglik["placements"].items()
+            if house in {1, 2, 4, 7, 8, 12}
+        )
+        add("मंगल दोष", placements, "manglik")
+    else:
+        add("मंगल दोष की प्रारंभिक जाँच",
+            "लग्न, चंद्र और शुक्र से सूचीबद्ध भावों में इस सरल जाँच को संकेत नहीं मिला।",
+            "manglik", "इस सरल जाँच में संकेत नहीं मिला")
+
+    rahu, ketu = by_name["राहु"]["longitude"], by_name["केतु"]["longitude"]
+    classical = ["सूर्य", "चंद्र", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"]
+    classical_longitudes = [by_name[n]["longitude"] for n in classical]
+    if _within_node_axis(classical_longitudes, rahu, ketu):
+        add("कालसर्प योग/दोष का संभावित संकेत",
+            "सात पारंपरिक ग्रह राहु-केतु के एक ही अर्ध-चाप में आते हैं। पूर्ण नियम और अपवाद परंपरा के अनुसार बदलते हैं।",
+            "kaalsarpa")
+    else:
+        items.append({"name":"कालसर्प योग/दोष", "status":"इस गणितीय जाँच में संकेत नहीं मिला",
+                      "reason":"सात पारंपरिक ग्रह राहु-केतु के एक ही अर्ध-चाप में नहीं हैं।",
+                      "remedy":"कोई विशेष उपाय आवश्यक नहीं बताया जा रहा।"})
+
+    for luminary in ("सूर्य", "चंद्र"):
+        for node in ("राहु", "केतु"):
+            gap = _angle_distance(by_name[luminary]["longitude"], by_name[node]["longitude"])
+            if gap <= 12:
+                add("ग्रहण योग का संभावित संकेत",
+                    f"{luminary} और {node} के बीच लगभग {gap:.1f}° का अंतर है; प्रयुक्त सीमा 12° है।",
+                    "grahan")
+                break
+
+    for title, first, second, key in [
+        ("गुरु-चांडाल योग", "गुरु", "राहु", "guru_chandal"),
+        ("गुरु-केतु युति का संकेत", "गुरु", "केतु", "guru_ketu"),
+        ("शrapित योग", "शनि", "राहु", "shrapit"),
+        ("अंगारक योग", "मंगल", "राहु", "angarak"),
+    ]:
+        gap = _angle_distance(by_name[first]["longitude"], by_name[second]["longitude"])
+        if gap <= 8:
+            add(title, f"{first} और {second} के बीच लगभग {gap:.1f}° की युति (सरल 8° सीमा)।", key)
+
+    moon_house = by_name["चंद्र"]["house"]
+    excluded = {"सूर्य", "चंद्र", "राहु", "केतु"}
+    adjacent_houses = {(moon_house % 12) + 1, ((moon_house - 2) % 12) + 1}
+    occupied_adjacent = [p["name"] for p in planets
+                         if p["name"] not in excluded and p["house"] in adjacent_houses]
+    kendras_from_moon = {moon_house, ((moon_house + 2) % 12) + 1,
+                         ((moon_house + 5) % 12) + 1, ((moon_house + 8) % 12) + 1}
+    occupied_kendras = [p["name"] for p in planets
+                        if p["name"] not in excluded and p["house"] in kendras_from_moon]
+    if not occupied_adjacent and not occupied_kendras:
+        add("केमद्रुम योग का संभावित संकेत",
+            "चंद्रमा से दूसरे/बारहवें भाव में पारंपरिक ग्रह नहीं और केंद्र में भी ग्रह नहीं मिले; शास्त्रीय अपवादों की पूरी जाँच अलग है।",
+            "kemadruma")
+
+    return {
+        "checked": ["मंगल", "कालसर्प (राहु-केतु अक्ष)", "ग्रहण (सूर्य/चंद्र-राहु/केतु)",
+                    "गुरु-चांडाल", "गुरु-केतु युति", "श्रापित (शनि-राहु)", "अंगारक (मंगल-राहु)",
+                    "केमद्रुम (सरल चंद्र-आधारित जाँच)"],
+        "items": items,
+        "not_assessed": ["पितृ दोष (एक सार्वभौमिक गणितीय नियम नहीं)", "नवांश/D9 आधारित दोष-भंग",
+                         "दशा-आधारित दोष", "विभिन्न क्षेत्रीय/परंपरागत दोष और अपवाद"],
+        "note": "ये केवल सीमित D1/राशि-आधारित पारंपरिक संकेत हैं। ग्रह-बल, दृष्टि, युति के अलग नियम, नवांश, दशा, दोष-भंग और परंपरा की पुष्टि के बिना अंतिम निर्णय न मानें।",
+    }
+
+
+
     if manglik["traditional_indicator"]:
         placements = ", ".join(
             f"{label}: {house}वाँ भाव" for label, house in manglik["placements"].items()
@@ -145,6 +233,55 @@ DOSHA_REMEDY_GUIDES: dict[str, dict[str, Any]] = {
         "timing": "सटीक शुभ समय के लिए दोनों के स्थान/समय और संबंधित दिन का स्थानीय पंचांग चाहिए; बिना गणना समय नहीं बताया जाएगा।",
         "gemstone": "भकूट दोष का कोई एक सार्वभौमिक रत्न-उपाय नहीं है। केवल इस स्कोर के आधार पर रत्न न खरीदें।",
         "avoid": "केवल भकूट स्कोर से वैवाहिक जीवन का निश्चित निष्कर्ष नहीं निकाला जा सकता।",
+    },
+    "kaalsarpa": {
+        "simple": ["रोजमर्रा के कामों में नियमितता रखें और भय के बजाय व्यावहारिक योजना पर ध्यान दें।", "अपनी श्रद्धा से शिव जी का स्मरण या जरूरतमंद की मदद कर सकते हैं।"],
+        "puja": ["शांत मन से शिव जी का सामान्य पूजन/प्रार्थना करें।", "जल अर्पित करना चाहें तो कर सकते हैं; कोई महँगा अनुष्ठान अनिवार्य नहीं।"],
+        "timing": "विशेष मुहूर्त का दावा नहीं; स्थानीय पंचांग और व्यक्तिगत परंपरा के अनुसार ही देखें।",
+        "gemstone": "कालसर्प संकेत के लिए कोई सार्वभौमिक रत्न नहीं। केवल इस आधार पर रत्न न पहनें।",
+        "avoid": "डर के कारण महँगी कालसर्प पूजा या रत्न खरीदना जरूरी नहीं।"
+    },
+    "grahan": {
+        "simple": ["ध्यान, प्रार्थना और नियमित दिनचर्या जैसे सरल अभ्यास चुन सकते हैं।", "महत्त्वपूर्ण फैसले तथ्यों और सलाह के आधार पर लें।"],
+        "puja": ["अपनी आस्था के अनुसार सूर्य/चंद्र का स्मरण और सामान्य प्रार्थना करें।", "दान या सेवा अपनी क्षमता से करें; कोई खर्च अनिवार्य नहीं।"],
+        "timing": "जन्म-कुंडली के संकेत से पूजा का निश्चित समय तय नहीं होता; तारीख/स्थान का पंचांग अलग चाहिए।",
+        "gemstone": "ग्रहण योग के लिए एक निश्चित रत्न-उपाय नहीं है।",
+        "avoid": "ग्रहण संकेत को बीमारी, दुर्भाग्य या निश्चित घटना की भविष्यवाणी न मानें।"
+    },
+    "guru_chandal": {
+        "simple": ["सीखने, सलाह लेने और निर्णय से पहले जानकारी जाँचने की आदत रखें।", "अपनी क्षमता के अनुसार शिक्षा या भोजन-सेवा में सहयोग करें।"],
+        "puja": ["गुरुवार को अपनी श्रद्धा से गुरु/विष्णु का स्मरण कर सकते हैं।", "अध्ययन, सदाचार और सेवा को प्राथमिकता दें।"],
+        "timing": "गुरुवार एक पारंपरिक विकल्प है; व्यक्तिगत शुभ समय का दावा नहीं।",
+        "gemstone": "पुखराज या गोमेद स्वतः इसका उपाय नहीं; पूरी कुंडली जाँचे बिना कोई रत्न न पहनें।",
+        "avoid": "केवल गुरु-राहु युति के कारण पुखराज/गोमेद न खरीदें।"
+    },
+    "guru_ketu": {
+        "simple": ["अध्ययन और निर्णय में धैर्य रखें; अनुभवी व्यक्ति से सलाह लें।", "ध्यान या प्रार्थना को वैकल्पिक अभ्यास रख सकते हैं।"],
+        "puja": ["गुरुवार को अपनी श्रद्धा से गुरु/विष्णु का सामान्य स्मरण करें।", "शिक्षा या जरूरतमंद की मदद कर सकते हैं।"],
+        "timing": "कोई सार्वभौमिक मुहूर्त नहीं; स्थानीय पंचांग और पूरी कुंडली आवश्यक है।",
+        "gemstone": "गुरु-केतु युति के लिए कोई एक निश्चित रत्न निर्धारित नहीं।",
+        "avoid": "केवल इस युति से रत्न या महँगी पूजा जरूरी नहीं होती।"
+    },
+    "shrapit": {
+        "simple": ["काम में निरंतरता, जिम्मेदारी और धैर्य रखें।", "जरूरतमंद की व्यावहारिक मदद अपनी क्षमता से करें।"],
+        "puja": ["शनिवार को अपनी श्रद्धा से शनि स्मरण या शांत प्रार्थना कर सकते हैं।", "सेवा और ईमानदार आचरण को प्राथमिकता दें।"],
+        "timing": "शनिवार पारंपरिक विकल्प है; कोई निश्चित व्यक्तिगत मुहूर्त यहाँ नहीं बताया जा रहा।",
+        "gemstone": "नीलम या गोमेद स्वतः उपाय नहीं; गलत रत्न की सलाह से बचें।",
+        "avoid": "डर के कारण नीलम, तेल-अनुष्ठान या महँगी पूजा न खरीदें।"
+    },
+    "angarak": {
+        "simple": ["गुस्से और जल्दबाजी में प्रतिक्रिया देने से पहले ठहरें।", "ऊर्जा को सुरक्षित व्यायाम, काम और सेवा में लगाएँ।"],
+        "puja": ["मंगलवार को अपनी श्रद्धा से हनुमान जी का स्मरण कर सकते हैं।", "सामान्य प्रार्थना और सेवा पर्याप्त वैकल्पिक अभ्यास हैं।"],
+        "timing": "मंगलवार पारंपरिक विकल्प है; व्यक्तिगत मुहूर्त की पुष्टि अलग गणना से होगी।",
+        "gemstone": "मूंगा या गोमेद इस युति का सार्वभौमिक उपाय नहीं।",
+        "avoid": "केवल अंगारक संकेत पर मूंगा/गोमेद न खरीदें।"
+    },
+    "kemadruma": {
+        "simple": ["नियमित नींद, दिनचर्या और भरोसेमंद लोगों से बातचीत बनाए रखें।", "मन को स्थिर रखने के लिए ध्यान/प्रार्थना वैकल्पिक रूप से करें।"],
+        "puja": ["सोमवार को अपनी श्रद्धा से शिव या चंद्र का स्मरण कर सकते हैं।", "परिवार के साथ समय और सेवा को प्राथमिकता दें।"],
+        "timing": "सोमवार पारंपरिक विकल्प है; चंद्रबल और दोष-भंग की पूरी जाँच आवश्यक है।",
+        "gemstone": "मोती पहनना स्वतः आवश्यक या सार्वभौमिक उपाय नहीं है।",
+        "avoid": "चंद्रमा की स्थिति देखकर अकेले मोती न खरीदें; केमद्रुम के कई अपवाद हैं।"
     },
     "daily": {
         "simple": [
@@ -337,7 +474,10 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
                 for house in range(1, 13)
             ],
             "manglik": manglik,
-            "dosha_assessment": build_kundli_dosha_assessment(manglik),
+            "dosha_assessment": build_kundli_dosha_assessment(manglik, [
+                {**planet, "house": ((planet["sign_index"] - int(ascendant // 30)) % 12) + 1}
+                for planet in planets
+            ], int(ascendant // 30)),
             "chart_method": "D1 whole-sign house mapping from sidereal Lagna; Placidus cusps are separately included for reference.",
             "calculation_note": "गणना निरयन राशि-पद्धति और लाहिड़ी अयनांश पर आधारित है। परिणाम जन्म समय, जन्मस्थान के निर्देशांक और स्थानीय समय-क्षेत्र की शुद्धता पर निर्भर करते हैं।"
         }
