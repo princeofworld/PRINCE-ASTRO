@@ -18,6 +18,28 @@ def chart(nakshatra_number, moon_sign_index):
 
 
 class AshtakootaRegressionTests(unittest.TestCase):
+    def test_manglik_screening_checks_lagna_moon_and_venus_houses(self):
+        planets = [
+            {"name": "मंगल", "sign_index": 3},
+            {"name": "चंद्र", "sign_index": 0},
+            {"name": "शुक्र", "sign_index": 8},
+        ]
+        result = main.manglik_assessment(planets, 0)
+        self.assertEqual(result["mars_house_from_lagna"], 4)
+        self.assertEqual(result["placements"]["चंद्र / Moon"], 4)
+        self.assertEqual(result["placements"]["शुक्र / Venus"], 8)
+        self.assertTrue(result["traditional_indicator"])
+
+    def test_manglik_screening_can_report_no_traditional_position(self):
+        planets = [
+            {"name": "मंगल", "sign_index": 5},
+            {"name": "चंद्र", "sign_index": 0},
+            {"name": "शुक्र", "sign_index": 1},
+        ]
+        result = main.manglik_assessment(planets, 0)
+        self.assertEqual(result["mars_house_from_lagna"], 6)
+        self.assertFalse(result["traditional_indicator"])
+
     def test_gana_table_has_correct_27_nakshatra_sequence(self):
         expected = [
             "देव", "मनुष्य", "राक्षस", "मनुष्य", "देव", "मनुष्य",
