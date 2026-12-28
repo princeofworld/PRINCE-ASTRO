@@ -77,7 +77,7 @@ function showDaily(sign){
  add("p","Moon Transit: "+houseLabel(item.transit_moon_house)+" · Sun Transit: "+houseLabel(item.transit_sun_house));
  add("h4","Traditional Planetary Aspects");add("p",Object.entries(item.aspects).filter(([h,ps])=>ps.length).map(([h,ps])=>houseLabel(h)+": "+ps.map(p=>EN[p]||p).join(", ")).join(" · "));
  add("h4","Sidereal Planetary Degrees (Swiss Ephemeris)");add("p",dailyData.transits.map(p=>(EN[p.name]||p.name)+" — "+(EN[p.sign]||p.sign)+" "+p.degree.toFixed(4)+"°"+(p.retrograde?" (Retrograde)":"")).join(" · "));
- add("p","Internal calculation-path comparison: "+(dailyData.verification?.all_planets_matched?"All 9 positions match within 1 arcsecond":"A difference was found in some positions")+" · Maximum difference: "+(dailyData.verification?.maximum_difference_arcseconds??"—")+" arcsec. This compares two Swiss Ephemeris calculation paths; it is not independent verification.");
+
  out.className="result show";addPdfButton(out);
 }
 async function loadDaily(){const out=document.getElementById("signResult");out.className="result show";out.textContent="Loading today’s horoscope…";try{const res=await fetch("/api/daily-rashifal",{cache:"no-store"});const body=await res.json().catch(()=>({}));if(!res.ok)throw new Error(body.detail||"Daily horoscope service returned HTTP "+res.status);dailyData=body;document.getElementById("rashifalDate").textContent="Date: "+dailyData.date+" · Moon Sign: "+(EN[dailyData.moon_sign]||dailyData.moon_sign)+" · Sun Sign: "+(EN[dailyData.sun_sign]||dailyData.sun_sign);document.getElementById("rashifalNote").textContent=dailyData.calculation_note;out.textContent="Select your zodiac sign to read today’s horoscope.";addPdfButton(out);zodiac.replaceChildren();signs.forEach(([name,symbol])=>{const b=document.createElement("button");b.className="sign";b.type="button";b.innerHTML="<b>"+symbol+"</b><span>"+name+"</span>";b.addEventListener("click",()=>showDaily(name));zodiac.appendChild(b)});}catch(err){out.textContent="Daily horoscope could not load: "+err.message;const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.textContent="Retry Daily Horoscope";retry.addEventListener("click",loadDaily);out.appendChild(retry);}}
@@ -266,6 +266,19 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse;margin-top:12px";
   const head=document.createElement("tr");["Koota","Score","Maximum","Details"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});table.appendChild(head);
   m.kootas.forEach(k=>{const tr=document.createElement("tr");[k.name,k.score,k.maximum,k.detail].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});table.appendChild(tr)});out.appendChild(table);
+  addHeading("गुण-मिलान के 8 अंकों का आसान अर्थ","h4");
+  const kootaMeanings=[
+   ["Varna","वर्ण","परंपरागत स्वभाव-वर्गों का मेल; यह किसी व्यक्ति की योग्यता या मानवीय मूल्य का माप नहीं है।"],
+   ["Vashya","वश्य","एक-दूसरे के साथ तालमेल और प्रभाव के पारंपरिक संकेत।"],
+   ["Tara","तारा","जन्म नक्षत्रों के आधार पर पारंपरिक शुभता और सहयोग का संकेत।"],
+   ["Yoni","योनि","नक्षत्रों से जुड़ी प्रतीकात्मक अनुकूलता-श्रेणी; इसे वास्तविक स्वभाव या निजी जीवन का प्रमाण न मानें।"],
+   ["Gana","गण","नक्षत्रों के देव, मनुष्य और राक्षस वर्गों से जुड़ा पारंपरिक स्वभाव-वर्गीकरण।"],
+   ["Graha Maitri","मैत्री","दोनों चंद्र राशियों के स्वामी ग्रहों की पारंपरिक मित्रता।"],
+   ["Bhakoot","भकूट","दोनों चंद्र राशियों के आपसी स्थान-संबंध का पारंपरिक आकलन।"],
+   ["Nadi","नाड़ी","नक्षत्रों के आदि, मध्य और अंत्य वर्गों पर आधारित पारंपरिक स्वास्थ्य/प्रकृति-संबंधी मिलान। इसे चिकित्सकीय निष्कर्ष न समझें।"]
+  ];
+  kootaMeanings.forEach(([en,hi,meaning])=>{const found=m.kootas.find(k=>String(k.name).toLowerCase().includes(en.toLowerCase())||String(k.name).includes(hi));if(found)addText(found.name+" ("+found.score+"/"+found.maximum+") — "+meaning);});
+  addText("कुल स्कोर "+m.total+"/36 केवल इस वेबसाइट में लागू की गई पारंपरिक अष्टकूट तालिका का योग है। अलग-अलग परंपराओं और गणना-पद्धतियों में नियम या परिणाम बदल सकते हैं। कम या अधिक स्कोर किसी रिश्ते की सफलता, असफलता या विवाह का निश्चित निर्णय नहीं करता। बातचीत, सम्मान, सहमति, साझा मूल्य और वास्तविक जीवन की अनुकूलता अधिक महत्त्वपूर्ण हैं।");
   addText("Nadi Dosha: "+(m.nadi_dosha?"Indication found":"No indication")+". Bhakoot Dosha: "+(m.bhakoot_dosha?"Indication found":"No indication")+".");
   addText(m.interpretation+" Results depend on accurate birth time and place. Traditional matching is not a guarantee of relationship or marriage outcomes.");
   addPdfButton(out);
