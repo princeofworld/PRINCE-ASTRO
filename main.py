@@ -944,6 +944,7 @@ def build_daily_rashifal_for_date(today: date) -> dict[str, Any]:
         })
     rahu_longitude = transit_longitudes["राहु"]
     ketu_longitude = norm(rahu_longitude + 180.0)
+    transit_longitudes["केतु"] = ketu_longitude
     ketu_crosscheck = norm(transits[-1]["verification"]["longitude"] + 180.0)
     ketu_difference = abs((ketu_longitude - ketu_crosscheck + 180.0) % 360.0 - 180.0) * 3600.0
     verification_differences.append(ketu_difference)
