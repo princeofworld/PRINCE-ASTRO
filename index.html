@@ -68,6 +68,24 @@ Object.assign(EN,{"❤️ प्रेम और रिश्ते":"❤️ Lov
 const houseOrdinal={1:"First",2:"Second",3:"Third",4:"Fourth",5:"Fifth",6:"Sixth",7:"Seventh",8:"Eighth",9:"Ninth",10:"Tenth",11:"Eleventh",12:"Twelfth"};
 function houseLabel(value){const n=Number(value);return (houseOrdinal[n]||String(n))+" House";}
 
+
+function renderChartDoshas(parent,chart,label){
+ const assessment=chart&&chart.dosha_assessment;
+ if(!assessment)return;
+ const heading=document.createElement("h4");
+ heading.textContent=label+" — जन्मकुंडली के दोष संकेत";
+ heading.style.color="var(--gold2)";
+ parent.appendChild(heading);
+ (assessment.items||[]).forEach(item=>{
+  const p=document.createElement("p");
+  p.textContent=item.name+" — "+item.status+"। "+item.reason;
+  parent.appendChild(p);
+  if(item.remedy_levels)renderRemedyLevels(parent,item.remedy_levels);
+ });
+ const note=document.createElement("p");
+ note.textContent="जाँचे गए: "+(assessment.checked||[]).join(", ")+". सीमित/अभी न जाँचे गए: "+(assessment.not_assessed||[]).join(", ")+". "+(assessment.note||"");
+ parent.appendChild(note);
+}
 function renderRemedyLevels(parent,levels){
  if(!levels)return;
  const wrap=document.createElement("section");
@@ -387,6 +405,8 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
    if(data.manglik_comparison.male.traditional_indicator)renderRemedyLevels(out,a.dosha_assessment?.items?.[0]?.remedy_levels);
    if(data.manglik_comparison.female.traditional_indicator)renderRemedyLevels(out,b.dosha_assessment?.items?.[0]?.remedy_levels);
   }
+  renderChartDoshas(out,a,"पहली कुंडली");
+  renderChartDoshas(out,b,"दूसरी कुंडली");
   addText(m.interpretation+" परिणाम जन्म समय और स्थान की शुद्धता पर निर्भर करते हैं। पारंपरिक गुण-मिलान रिश्ते या विवाह के परिणाम की गारंटी नहीं देता।");
   addPdfButton(out);
  }catch(err){out.textContent="Matching could not be completed: "+err.message+". Check both birth details and retry.";}
