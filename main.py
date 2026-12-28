@@ -183,13 +183,14 @@ class KundliMatchRequest(BaseModel):
 
 
 # Traditional Ashtakoota reference tables (nakshatra order follows NAKSHATRAS above).
-_GANA = {
-    0:"देव", 1:"मनुष्य", 2:"राक्षस", 3:"राक्षस", 4:"देव", 5:"मनुष्य",
-    6:"देव", 7:"देव", 8:"राक्षस", 9:"राक्षस", 10:"मनुष्य", 11:"मनुष्य",
-    12:"देव", 13:"राक्षस", 14:"देव", 15:"राक्षस", 16:"देव", 17:"राक्षस",
-    18:"राक्षस", 19:"मनुष्य", 20:"मनुष्य", 21:"देव", 22:"राक्षस",
-    23:"राक्षस", 24:"मनुष्य", 25:"मनुष्य", 26:"देव"
-}
+# Standard 27-nakshatra Gana sequence: Deva, Manushya, Rakshasa.
+_GANA = [
+    "देव", "मनुष्य", "राक्षस", "राक्षस", "मनुष्य", "देव",
+    "मनुष्य", "देव", "देव", "राक्षस", "राक्षस", "मनुष्य",
+    "मनुष्य", "देव", "राक्षस", "देव", "राक्षस", "देव",
+    "राक्षस", "राक्षस", "मनुष्य", "मनुष्य", "देव", "राक्षस",
+    "राक्षस", "मनुष्य", "मनुष्य"
+]
 _YONI = [
     "घोड़ा","हाथी","भेड़","सर्प","सर्प","कुत्ता","बिल्ली","भेड़","बिल्ली",
     "चूहा","चूहा","गाय","भैंस","बाघ","भैंस","बाघ","हिरण","हिरण","कुत्ता",
@@ -225,8 +226,6 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
     """Compute a transparent traditional 36-point Ashtakoota summary from Moon data."""
     mi = male["moon_nakshatra"]["number"] - 1
     fi = female["moon_nakshatra"]["number"] - 1
-    ms = male["ascendant"]["sign_index"]  # replaced below by Moon sign index from planetary Moon
-    fs = female["ascendant"]["sign_index"]
     mmoon = next(p["sign_index"] for p in male["planets"] if p["name"] == "चंद्र")
     fmoon = next(p["sign_index"] for p in female["planets"] if p["name"] == "चंद्र")
     # Varna: bride's varna should not rank above the groom's in the classical rule.
