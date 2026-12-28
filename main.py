@@ -149,6 +149,54 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail=f"Kundli calculation failed: {exc}") from exc
 
 
+
+HOUSE_THEMES = {
+    1: ("आत्मविश्वास और पहल", "आज अपनी प्राथमिकताओं को स्पष्ट रखें और छोटे काम पहले पूरे करें।"),
+    2: ("परिवार और आर्थिक अनुशासन", "खर्च सोच-समझकर करें और परिवार से बातचीत में धैर्य रखें।"),
+    3: ("संवाद और प्रयास", "सीखने, लिखने और जरूरी बातचीत के लिए समय निकालें।"),
+    4: ("घर और मन की शांति", "घर के काम व्यवस्थित करें और आराम के लिए समय रखें।"),
+    5: ("रचनात्मकता और सीखना", "नई चीज सीखने या रचनात्मक काम पर ध्यान दें।"),
+    6: ("दिनचर्या और जिम्मेदारियाँ", "कामों की सूची बनाएं और नियमित दिनचर्या बनाए रखें।"),
+    7: ("साझेदारी और रिश्ते", "दूसरों की बात ध्यान से सुनें और मिलकर निर्णय लें।"),
+    8: ("धैर्य और बदलाव", "जल्दबाजी से बचें; अधूरे कामों की समीक्षा करें।"),
+    9: ("ज्ञान और नए विचार", "पढ़ाई, योजना और अनुभवी लोगों से सलाह पर ध्यान दें।"),
+    10: ("काम और लक्ष्य", "जिम्मेदारियों को प्राथमिकता दें और एक जरूरी लक्ष्य पूरा करें।"),
+    11: ("मित्र और योजनाएँ", "सहयोगियों से संपर्क करें और लंबी अवधि की योजना बनाएं।"),
+    12: ("आराम और आत्मचिंतन", "अनावश्यक व्यस्तता कम रखें और अगले दिन की तैयारी करें।"),
+}
+
+@app.get("/api/daily-rashifal")
+def daily_rashifal() -> dict[str, Any]:
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    jd = swe.julday(today.year, today.month, today.day, 6.0, swe.GREG_CAL)
+    swe.set_sid_mode(swe.SIDM_LAHIRI)
+    moon_values, _ = swe.calc_ut(jd, swe.MOON, swe.FLG_SIDEREAL)
+    sun_values, _ = swe.calc_ut(jd, swe.SUN, swe.FLG_SIDEREAL)
+    moon_sign = int(norm(moon_values[0]) // 30)
+    sun_sign = int(norm(sun_values[0]) // 30)
+    items = []
+    for index, sign in enumerate(SIGNS):
+        moon_house = ((moon_sign - index) % 12) + 1
+        sun_house = ((sun_sign - index) % 12) + 1
+        theme, advice = HOUSE_THEMES[moon_house]
+        sun_theme, _ = HOUSE_THEMES[sun_house]
+        items.append({
+            "sign": sign,
+            "theme": theme,
+            "forecast": advice,
+            "focus": f"आज का अतिरिक्त ध्यान: {sun_theme}।",
+            "lucky_color": ["लाल", "सफेद", "हरा", "पीला", "गुलाबी", "नीला"][(index + today.day) % 6],
+            "lucky_number": ((index + today.day) % 9) + 1
+        })
+    return {
+        "date": today.isoformat(),
+        "date_hi": today.strftime("%d/%m/%Y"),
+        "moon_sign": SIGNS[moon_sign],
+        "sun_sign": SIGNS[sun_sign],
+        "rashifal": items,
+        "disclaimer": "यह सामान्य पारंपरिक ज्योतिषीय/मनोरंजन सामग्री है, निश्चित भविष्यवाणी नहीं। महत्वपूर्ण फैसले केवल राशिफल के आधार पर न लें।"
+    }
+
 @app.get("/")
 def homepage() -> FileResponse:
     return FileResponse(ROOT / "index.html")
