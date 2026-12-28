@@ -315,6 +315,64 @@ def nakshatra_info(degrees: float) -> dict[str, Any]:
     return {"name": NAKSHATRAS[index], "number": index + 1, "pada": pada}
 
 
+def navamsa_info(degrees: float) -> dict[str, Any]:
+    """Calculate D9 sign using the classical movable/fixed/dual sign sequence."""
+    value = norm(degrees)
+    sign_index = int(value // 30)
+    within_sign = value % 30
+    navamsa_part = min(8, int(within_sign / (30.0 / 9.0)))
+    modality = sign_index % 3
+    start_sign = sign_index if modality == 0 else (sign_index + 8) % 12 if modality == 1 else (sign_index + 4) % 12
+    navamsa_sign = (start_sign + navamsa_part) % 12
+    return {
+        "sign": SIGNS[navamsa_sign],
+        "sign_index": navamsa_sign,
+        "navamsa_number_in_sign": navamsa_part + 1,
+        "degree": round((within_sign % (30.0 / 9.0)) * 9.0, 4),
+    }
+
+
+VIMSHOTTARI_SEQUENCE = [
+    ("केतु", 7), ("शुक्र", 20), ("सूर्य", 6), ("चंद्र", 10), ("मंगल", 7),
+    ("राहु", 18), ("गुरु", 16), ("शनि", 19), ("बुध", 17),
+]
+
+
+def build_vimshottari_dasha(moon_longitude: float, birth_utc: datetime,
+                            periods_to_show: int = 9) -> dict[str, Any]:
+    """Calculate starting Mahadasha balance and subsequent periods (365.2425-day year)."""
+    span = 360.0 / 27.0
+    position = norm(moon_longitude) / span
+    nakshatra_index = min(26, int(position))
+    progress = position - nakshatra_index
+    lord_index = nakshatra_index % 9
+    lord, years = VIMSHOTTARI_SEQUENCE[lord_index]
+    balance_years = years * (1.0 - progress)
+    cursor = birth_utc
+    periods = []
+    for offset in range(min(periods_to_show, 9)):
+        sequence_index = (lord_index + offset) % 9
+        current_lord, full_years = VIMSHOTTARI_SEQUENCE[sequence_index]
+        duration_years = balance_years if offset == 0 else full_years
+        end = cursor + timedelta(days=duration_years * 365.2425)
+        periods.append({
+            "lord": current_lord,
+            "start": cursor.isoformat(),
+            "end": end.isoformat(),
+            "duration_years": round(duration_years, 6),
+            "is_birth_balance": offset == 0,
+        })
+        cursor = end
+    return {
+        "system": "विंशोत्तरी महादशा (120-वर्षीय क्रम)",
+        "birth_nakshatra": NAKSHATRAS[nakshatra_index],
+        "birth_nakshatra_progress": round(progress, 8),
+        "balance_at_birth_years": round(balance_years, 6),
+        "periods": periods,
+        "method_note": "गणना चंद्रमा के जन्म नक्षत्र और उसके भीतर की स्थिति से की गई है। अवधि के लिए 365.2425 दिन का वर्ष लिया गया है; अलग पंचांग/सॉफ्टवेयर में वर्ष-परिभाषा और अयनांश से मामूली अंतर संभव है। यह केवल महादशा क्रम है, पूर्ण अंतर्दशा/प्रत्यंतर दशा या फलादेश नहीं।",
+    }
+
+
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "PRINCE ASTRO API"}
@@ -444,6 +502,13 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
                 for planet in planets
             ],
             "house_cusps": [sign_info(float(cusp)) for cusp in cusps],
+            "navamsa": {
+                "ascendant": navamsa_info(ascendant),
+                "planets": [{ "name": planet["name"], **navamsa_info(longitudes[planet["name"]]) }
+                            for planet in planets if planet["name"] in longitudes],
+                "house_method": "D9 whole-sign houses from Navamsa Lagna",
+            },
+            "vimshottari_dasha": build_vimshottari_dasha(longitudes["चंद्र"], utc_dt),
             "house_signs": [
                 {"house": house, "sign": SIGNS[(int(ascendant // 30) + house - 1) % 12]}
                 for house in range(1, 13)
