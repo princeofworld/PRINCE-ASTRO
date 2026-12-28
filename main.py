@@ -529,6 +529,8 @@ def build_daily_category_guidance(planet_houses: dict[str, int],
         guidance[key] = {
             "title": rule["title"],
             "text": text,
+            "base_text": rule["house_text"][house],
+            "planet_advice": PLANET_PLAIN_ADVICE.get(lead_planet, ""),
             "house": house,
             "influencing_planets": influencers,
         }
