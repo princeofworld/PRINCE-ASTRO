@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timezone
+from zoneinfo import ZoneInfo
+import json
+from urllib.parse import quote
+from urllib.request import Request, urlopen
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +12,7 @@ import swisseph as swe
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from timezonefinder import TimezoneFinder
 
 ROOT = Path(__file__).resolve().parent
 SIGNS = ["मेष", "वृषभ", "मिथुन", "कर्क", "सिंह", "कन्या",
@@ -25,6 +30,7 @@ PLANETS = [
     ("शनि", swe.SATURN), ("राहु", swe.MEAN_NODE)
 ]
 FLAGS = swe.FLG_SIDEREAL | swe.FLG_SPEED
+TZ_FINDER = TimezoneFinder()
 
 app = FastAPI(title="PRINCE ASTRO API", version="0.2.0",
               description="Sidereal birth-chart calculations using Swiss Ephemeris.")
@@ -33,9 +39,7 @@ class KundliRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     birth_date: date
     birth_time: time
-    latitude: float = Field(ge=-90, le=90)
-    longitude: float = Field(ge=-180, le=180)
-    timezone_offset_minutes: int = Field(ge=-720, le=840)
+    place: str = Field(min_length=2, max_length=180)
 
 
 def norm(degrees: float) -> float:
@@ -70,8 +74,23 @@ def health() -> dict[str, str]:
 @app.post("/api/kundli")
 def create_kundli(payload: KundliRequest) -> dict[str, Any]:
     try:
-        local_dt = datetime.combine(payload.birth_date, payload.birth_time)
-        utc_dt = (local_dt - timedelta(minutes=payload.timezone_offset_minutes)).replace(tzinfo=timezone.utc)
+        # Resolve the entered birthplace to coordinates using OpenStreetMap Nominatim.
+        query = quote(payload.place.strip())
+        request = Request(
+            f"https://nominatim.openstreetmap.org/search?q={query}&format=jsonv2&limit=1",
+            headers={"User-Agent": "PrinceAstro/1.0 (birth chart location lookup)"}
+        )
+        with urlopen(request, timeout=12) as response:
+            matches = json.loads(response.read().decode("utf-8"))
+        if not matches:
+            raise ValueError("जन्मस्थान नहीं मिला। कृपया शहर, राज्य और देश लिखें।")
+        latitude = float(matches[0]["lat"])
+        longitude = float(matches[0]["lon"])
+        timezone_name = TZ_FINDER.timezone_at(lat=latitude, lng=longitude)
+        if not timezone_name:
+            raise ValueError("इस जन्मस्थान का समय-क्षेत्र निर्धारित नहीं हो पाया।")
+        local_dt = datetime.combine(payload.birth_date, payload.birth_time).replace(tzinfo=ZoneInfo(timezone_name))
+        utc_dt = local_dt.astimezone(timezone.utc)
         hour = utc_dt.hour + utc_dt.minute / 60 + utc_dt.second / 3600
         jd = swe.julday(utc_dt.year, utc_dt.month, utc_dt.day, hour, swe.GREG_CAL)
 
@@ -98,7 +117,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             {"name": "केतु", **sign_info(ketu), "nakshatra": nakshatra_info(ketu), "retrograde": True}
         ])
 
-        cusps, angles = swe.houses_ex(jd, payload.latitude, payload.longitude, b"P", swe.FLG_SIDEREAL)
+        cusps, angles = swe.houses_ex(jd, latitude, longitude, b"P", swe.FLG_SIDEREAL)
         ascendant = norm(angles[0])
         mc = norm(angles[1])
         sun_moon_gap = norm(longitudes["चंद्र"] - longitudes["सूर्य"])
@@ -112,6 +131,9 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
         return {
             "name": payload.name,
             "system": "निरयन (Lahiri ayanamsha)",
+            "birthplace": payload.place,
+            "resolved_coordinates": {"latitude": latitude, "longitude": longitude},
+            "timezone": timezone_name,
             "utc_datetime": utc_dt.isoformat(),
             "ayanamsha_degrees": round(ayanamsha, 6),
             "ascendant": {**sign_info(ascendant), "nakshatra": nakshatra_info(ascendant)},
