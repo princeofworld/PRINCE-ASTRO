@@ -175,6 +175,123 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
 
 
 
+
+
+class KundliMatchRequest(BaseModel):
+    male: KundliRequest
+    female: KundliRequest
+
+
+# Traditional Ashtakoota reference tables (nakshatra order follows NAKSHATRAS above).
+_GANA = {
+    0:"देव", 1:"मनुष्य", 2:"राक्षस", 3:"राक्षस", 4:"देव", 5:"मनुष्य",
+    6:"देव", 7:"देव", 8:"राक्षस", 9:"राक्षस", 10:"मनुष्य", 11:"मनुष्य",
+    12:"देव", 13:"राक्षस", 14:"देव", 15:"राक्षस", 16:"देव", 17:"राक्षस",
+    18:"राक्षस", 19:"मनुष्य", 20:"मनुष्य", 21:"देव", 22:"राक्षस",
+    23:"राक्षस", 24:"मनुष्य", 25:"मनुष्य", 26:"देव"
+}
+_YONI = [
+    "घोड़ा","हाथी","भेड़","सर्प","सर्प","कुत्ता","बिल्ली","भेड़","बिल्ली",
+    "चूहा","चूहा","गाय","भैंस","बाघ","भैंस","बाघ","हिरण","हिरण","कुत्ता",
+    "बंदर","नेवला","बंदर","सिंह","घोड़ा","सिंह","गाय","हाथी"
+]
+_NADI = ["आदि","मध्य","अंत्य"] * 9
+_SIGN_LORD = ["मंगल","शुक्र","बुध","चंद्र","सूर्य","बुध","शुक्र","मंगल","गुरु","शनि","शनि","गुरु"]
+_FRIENDS = {
+    "सूर्य":{"मित्र":{"चंद्र","मंगल","गुरु"},"शत्रु":{"शुक्र","शनि"}},
+    "चंद्र":{"मित्र":{"सूर्य","बुध","मंगल","गुरु","शुक्र","शनि"},"शत्रु":set()},
+    "मंगल":{"मित्र":{"सूर्य","चंद्र","गुरु"},"शत्रु":{"बुध"}},
+    "बुध":{"मित्र":{"सूर्य","शुक्र"},"शत्रु":{"चंद्र"}},
+    "गुरु":{"मित्र":{"सूर्य","चंद्र","मंगल"},"शत्रु":{"बुध","शुक्र"}},
+    "शुक्र":{"मित्र":{"बुध","शनि"},"शत्रु":{"सूर्य","चंद्र"}},
+    "शनि":{"मित्र":{"बुध","शुक्र"},"शत्रु":{"सूर्य","चंद्र","मंगल"}},
+}
+_VARNA = ["क्षत्रिय","वैश्य","शूद्र","ब्राह्मण","क्षत्रिय","वैश्य",
+          "शूद्र","ब्राह्मण","क्षत्रिय","वैश्य","शूद्र","ब्राह्मण"]
+_VASHYA = ["चतुष्पद","चतुष्पद","मानव","जलचर","वनचर","मानव",
+           "मानव","कीट","मानव","चतुष्पद","मानव","जलचर"]
+_VASHYA_FRIENDS = {
+    "चतुष्पद":{"चतुष्पद","मानव"}, "मानव":{"मानव","चतुष्पद"},
+    "जलचर":{"जलचर","कीट"}, "वनचर":{"वनचर","मानव"}, "कीट":{"कीट","जलचर"}
+}
+def _adult_on(date_of_birth: date, today: date) -> bool:
+    return (today.year, today.month, today.day) >= (
+        date_of_birth.year + 18, date_of_birth.month, date_of_birth.day)
+
+def _koota(name: str, score: float, maximum: float, detail: str) -> dict[str, Any]:
+    return {"name": name, "score": score, "maximum": maximum, "detail": detail}
+
+def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, Any]:
+    """Compute a transparent traditional 36-point Ashtakoota summary from Moon data."""
+    mi = male["moon_nakshatra"]["number"] - 1
+    fi = female["moon_nakshatra"]["number"] - 1
+    ms = male["ascendant"]["sign_index"]  # replaced below by Moon sign index from planetary Moon
+    fs = female["ascendant"]["sign_index"]
+    mmoon = next(p["sign_index"] for p in male["planets"] if p["name"] == "चंद्र")
+    fmoon = next(p["sign_index"] for p in female["planets"] if p["name"] == "चंद्र")
+    # Varna: bride's varna should not rank above the groom's in the classical rule.
+    varna_order = {"ब्राह्मण":4,"क्षत्रिय":3,"वैश्य":2,"शूद्र":1}
+    varna = 1.0 if varna_order[_VARNA[fmoon]] <= varna_order[_VARNA[mmoon]] else 0.0
+    # Vashya is a conventional category-based approximation; disclose its table basis.
+    mv, fv = _VASHYA[mmoon], _VASHYA[fmoon]
+    vashya = 2.0 if mv == fv else (1.0 if fv in _VASHYA_FRIENDS[mv] else 0.5)
+    def tara_score(start: int, end: int) -> float:
+        count = (end - start) % 27 + 1
+        tara = (count - 1) % 9 + 1
+        return 1.5 if tara in {2,4,6,8,9} else 0.0
+    tara = tara_score(mi, fi) + tara_score(fi, mi)
+    # Yoni: same animal = full; paired same-species entries get high score;
+    # unlike animals are conservatively scored as neutral pending a full classical matrix.
+    my, fy = _YONI[mi], _YONI[fi]
+    yoni = 4.0 if my == fy else (2.0 if {my,fy} in [
+        {"घोड़ा","हाथी"},{"भेड़","गाय"},{"सर्प","नेवला"},{"कुत्ता","हिरण"},
+        {"बिल्ली","चूहा"},{"बंदर","सिंह"},{"बाघ","हिरण"},{"भैंस","गाय"}
+    ] else 1.0)
+    gana = 6.0 if _GANA[mi] == _GANA[fi] else (
+        5.0 if {_GANA[mi],_GANA[fi]} == {"देव","मनुष्य"} else
+        1.0 if {_GANA[mi],_GANA[fi]} == {"मनुष्य","राक्षस"} else 0.0)
+    nadi = 8.0 if _NADI[mi] != _NADI[fi] else 0.0
+    # Bhakoot: 2/12, 5/9 and 6/8 Moon-sign relationships are traditionally dosha pairs.
+    distance = (fmoon - mmoon) % 12 + 1
+    reverse_distance = (mmoon - fmoon) % 12 + 1
+    bhakoot_bad = (distance, reverse_distance) in {(2,12),(5,9),(6,8)}
+    bhakoot = 0.0 if bhakoot_bad else 7.0
+    ml, fl = _SIGN_LORD[mmoon], _SIGN_LORD[fmoon]
+    if ml == fl: maitri = 5.0
+    else:
+        mf = "मित्र" if fl in _FRIENDS[ml]["मित्र"] else "शत्रु" if fl in _FRIENDS[ml]["शत्रु"] else "सम"
+        fm = "मित्र" if ml in _FRIENDS[fl]["मित्र"] else "शत्रु" if ml in _FRIENDS[fl]["शत्रु"] else "सम"
+        maitri = 5.0 if mf == fm == "मित्र" else 4.0 if "शत्रु" not in {mf,fm} else 1.0 if mf == fm == "शत्रु" else 0.5
+    items = [
+        _koota("वर्ण / Varna",varna,1,"चंद्र राशि के पारंपरिक वर्ण वर्गीकरण से।"),
+        _koota("वश्य / Vashya",vashya,2,"राशि-वश्य वर्गों की सरलीकृत तालिका से; पूर्ण परंपरागत मतभेद संभव।"),
+        _koota("तारा / Tara",tara,3,"दोनों नक्षत्रों की परस्पर नवतारा गणना से।"),
+        _koota("योनि / Yoni",yoni,4,"नक्षत्र-योनि पशु वर्गों से; यह संस्करण सरलीकृत अनुकूलता तालिका उपयोग करता है।"),
+        _koota("गण / Gana",gana,6,"देव, मनुष्य और राक्षस गण वर्गीकरण से।"),
+        _koota("मैत्री / Graha Maitri",maitri,5,"दोनों चंद्र राशियों के स्वामियों की प्राकृतिक मित्रता से।"),
+        _koota("भकूट / Bhakoot",bhakoot,7,"चंद्र राशियों के 2/12, 5/9 और 6/8 संबंधों से।"),
+        _koota("नाड़ी / Nadi",nadi,8,"नक्षत्र की आदि, मध्य या अंत्य नाड़ी से।"),
+    ]
+    total = round(sum(x["score"] for x in items), 1)
+    return {"total":total,"maximum":36,"kootas":items,
+            "interpretation":"यह पारंपरिक अष्टकूट गुण-मिलान का अनुमानित स्कोर है; योनि और वश्य में सरलीकृत तालिकाएँ प्रयुक्त हैं। इसे विवाह होने/न होने की गारंटी न मानें।",
+            "moon_signs":{"male":SIGNS[mmoon],"female":SIGNS[fmoon]},
+            "nakshatras":{"male":male["moon_nakshatra"]["name"],"female":female["moon_nakshatra"]["name"]},
+            "nadi_dosha":_NADI[mi] == _NADI[fi],
+            "bhakoot_dosha":bhakoot_bad}
+
+@app.post("/api/kundli-match")
+def kundli_match(payload: KundliMatchRequest) -> dict[str, Any]:
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    if not _adult_on(payload.male.birth_date, today) or not _adult_on(payload.female.birth_date, today):
+        raise HTTPException(status_code=422, detail="यह मिलान केवल 18 वर्ष या उससे अधिक आयु के वयस्कों के लिए उपलब्ध है।")
+    male_chart = create_kundli(payload.male)
+    female_chart = create_kundli(payload.female)
+    return {"male":male_chart,"female":female_chart,
+            "matching":ashtakoota_match(male_chart,female_chart),
+            "method":"Lahiri sidereal / Swiss Ephemeris; traditional Ashtakoota overview"}
+
+
 HOUSE_THEMES = {
     1: ("आत्मविश्वास और पहल", "आज अपनी प्राथमिकताओं को स्पष्ट रखें और छोटे काम पहले पूरे करें।"),
     2: ("परिवार और आर्थिक अनुशासन", "खर्च सोच-समझकर करें और परिवार से बातचीत में धैर्य रखें।"),
