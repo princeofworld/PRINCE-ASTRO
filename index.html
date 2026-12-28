@@ -83,7 +83,7 @@ function renderChartDoshas(parent,chart,label){
   if(item.remedy_levels)renderRemedyLevels(parent,item.remedy_levels);
  });
  const note=document.createElement("p");
- note.textContent="जाँचे गए: "+(assessment.checked||[]).join(", ")+". सीमित/अभी न जाँचे गए: "+(assessment.not_assessed||[]).join(", ")+". "+(assessment.note||"");
+ note.textContent="जाँचे गए: "+(assessment.checked||[]).join(", ")+". संकेत नहीं मिला: "+(assessment.not_found||[]).join(", ")+". अभी गणना में शामिल नहीं: "+(assessment.not_assessed||[]).join(", ")+". "+(assessment.note||"");
  parent.appendChild(note);
 }
 function renderRemedyLevels(parent,levels){
@@ -337,7 +337,7 @@ if(data.dosha_assessment){
   addReportText("सरल उपाय: "+item.remedy);
   renderRemedyLevels(out,item.remedy_levels);
  });
- addReportText("इस रिपोर्ट में जाँचे गए विषय: "+data.dosha_assessment.checked.join(", ")+". अभी जिनकी गणना नहीं होती: "+data.dosha_assessment.not_assessed.join(", ")+". "+data.dosha_assessment.note);
+ addReportText("इस रिपोर्ट में जाँचे गए विषय: "+data.dosha_assessment.checked.join(", ")+". संकेत नहीं मिला: "+(data.dosha_assessment.not_found||[]).join(", ")+". अभी गणना में शामिल नहीं: "+data.dosha_assessment.not_assessed.join(", ")+". "+data.dosha_assessment.note);
 }
 addReportHeading("रिपोर्ट पढ़ने का सही तरीका");
 addReportText("ग्रहों की तालिका गणना बताती है, जबकि ऊपर की व्याख्या पारंपरिक अर्थ बताती है। विस्तृत फलादेश में ग्रहों की दृष्टि और युति, ग्रह-बल, दशा-अंतर्दशा, नवांश (D9), जन्म समय की सटीकता और चुनी गई ज्योतिषीय परंपरा भी महत्त्वपूर्ण होती है।");
