@@ -184,6 +184,82 @@ HOUSE_THEMES = {
     11: ("मित्र और योजनाएँ", "सहयोगियों से संपर्क करें और लंबी अवधि की योजना बनाएं।"),
     12: ("आराम और आत्मचिंतन", "अनावश्यक व्यस्तता कम रखें और अगले दिन की तैयारी करें।"),
 }
+# Traditional Parashari graha drishti: all planets aspect the 7th;
+# Mars additionally 4th/8th, Jupiter 5th/9th, Saturn 3rd/10th.
+GRAHA_ASPECTS = {
+    "मंगल": (4, 7, 8),
+    "गुरु": (5, 7, 9),
+    "शनि": (3, 7, 10),
+}
+PLANET_NATURE = {
+    "सूर्य": "क्रियाशीलता और जिम्मेदारी", "चंद्र": "मन और भावनाएँ",
+    "मंगल": "साहस और ऊर्जा", "बुध": "बातचीत और बुद्धि",
+    "गुरु": "ज्ञान और विस्तार", "शुक्र": "संबंध और सुविधा",
+    "शनि": "अनुशासन और धैर्य", "राहु": "नई चाह और असामान्य दिशा",
+    "केतु": "अंतर्मंथन और विरक्ति",
+}
+HOUSE_ADVICE = {
+    1: "अपनी ऊर्जा को स्पष्ट लक्ष्य और संतुलित दिनचर्या में लगाएँ।",
+    2: "बातचीत और खर्च में संयम रखें; जरूरी बातों को प्राथमिकता दें।",
+    3: "सीखने, संवाद और छोटे प्रयासों को आगे बढ़ाने का अच्छा अवसर मानें।",
+    4: "घर, आराम और मन की शांति से जुड़े कामों को समय दें।",
+    5: "रचनात्मक काम और अध्ययन में धैर्यपूर्वक प्रगति करें।",
+    6: "काम, जिम्मेदारियों और स्वास्थ्यकर दिनचर्या को व्यवस्थित रखें।",
+    7: "साझेदारी में स्पष्ट संवाद और आपसी सम्मान बनाए रखें।",
+    8: "बदलाव या अनिश्चितता में जल्दबाजी के बजाय तथ्यों पर ध्यान दें।",
+    9: "ज्ञान, प्रशिक्षण और दूरगामी योजनाओं पर ध्यान देना उपयोगी रहेगा।",
+    10: "काम की प्राथमिकताएँ तय करें और जिम्मेदारियों को व्यवस्थित करें।",
+    11: "मित्रों, समूहों और दीर्घकालीन योजनाओं से जुड़े काम आगे बढ़ाएँ।",
+    12: "आराम, आत्मचिंतन और अधूरे काम समेटने के लिए समय रखें।",
+}
+
+def daily_house_aspects(transits: list[dict[str, Any]], sign_index: int) -> dict[str, list[str]]:
+    """Return traditional aspecting planets for each house from a sign-based chart."""
+    result = {str(house): [] for house in range(1, 13)}
+    for planet in transits:
+        source_house = ((planet["sign_index"] - sign_index) % 12) + 1
+        offsets = GRAHA_ASPECTS.get(planet["name"], (7,))
+        for offset in offsets:
+            target_house = ((source_house + offset - 2) % 12) + 1
+            result[str(target_house)].append(planet["name"])
+    return result
+
+def build_daily_interpretation(sign: str, planet_houses: dict[str, int],
+                               aspects: dict[str, list[str]]) -> dict[str, Any]:
+    """Create a restrained, transparent traditional-astrology summary from transit houses."""
+    themes = []
+    for planet, house in planet_houses.items():
+        themes.append({
+            "planet": planet,
+            "house": house,
+            "theme": PLANET_NATURE[planet],
+            "meaning": HOUSE_THEMES[house][0],
+        })
+    priority = [
+        ("काम और जिम्मेदारियाँ", (10, 6), "सूर्य", "काम की प्राथमिकताएँ तय करें और जिम्मेदारियों को व्यवस्थित रखें।"),
+        ("धन और परिवार", (2, 11), "गुरु", "आर्थिक फैसलों में जानकारी जाँचें और परिवार से स्पष्ट संवाद रखें।"),
+        ("संबंध और सहयोग", (7, 5), "शुक्र", "साझेदारी में सम्मान, स्पष्टता और धैर्य रखें।"),
+        ("सीखना और संवाद", (3, 9), "बुध", "सीखने और जरूरी बातचीत के लिए समय निकालें।"),
+        ("दिनचर्या और धैर्य", (6, 12), "शनि", "काम और आराम के बीच संतुलन रखें; एक समय में एक काम करें।"),
+    ]
+    focus = []
+    for label, houses, planet, advice in priority:
+        if planet_houses.get(planet) in houses or any(
+            planet in aspects.get(str(house), []) for house in houses
+        ):
+            focus.append({"area": label, "advice": advice})
+    if not focus:
+        focus.append({"area": "संतुलन और योजना", "advice": HOUSE_ADVICE[planet_houses["चंद्र"]]})
+    moon_house = planet_houses["चंद्र"]
+    return {
+        "theme": HOUSE_THEMES[moon_house][0],
+        "forecast": HOUSE_ADVICE[moon_house],
+        "focus": focus[:3],
+        "planet_houses": planet_houses,
+        "aspects": aspects,
+        "planetary_summary": themes,
+    }
+
 WEEKDAYS_HI = ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"]
 TITHI_NAMES = ["प्रतिपदा", "द्वितीया", "तृतीया", "चतुर्थी", "पंचमी", "षष्ठी", "सप्तमी",
                "अष्टमी", "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी",
@@ -237,14 +313,13 @@ def daily_rashifal() -> dict[str, Any]:
             planet["name"]: ((planet["sign_index"] - index) % 12) + 1
             for planet in transits
         }
+        aspects = daily_house_aspects(transits, index)
+        interpretation = build_daily_interpretation(sign, planet_houses, aspects)
         items.append({
             "sign": sign,
-            "theme": theme,
-            "forecast": advice,
-            "focus": f"सूर्य गोचर का क्षेत्र: {sun_theme}।",
+            **interpretation,
             "transit_moon_house": moon_house,
             "transit_sun_house": sun_house,
-            "planet_houses": planet_houses
         })
     weekday_index = today.weekday()
     return {
