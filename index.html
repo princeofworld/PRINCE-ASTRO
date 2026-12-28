@@ -402,8 +402,6 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   }
   if(data.manglik_comparison.either_has_traditional_indicator){
    addText("मंगल स्थिति: एक या दोनों कुंडलियों में मंगल की पारंपरिक जाँच का संकेत है। उपाय: परंपरा मानते हों तो मंगलवार को हनुमान जी का स्मरण/सेवा कर सकते हैं। पहले दोनों की पूरी कुंडली में मंगल दोष-भंग के नियम जाँचना जरूरी है; यह अंतिम निर्णय नहीं है।");
-   if(data.manglik_comparison.male.traditional_indicator)renderRemedyLevels(out,a.dosha_assessment?.items?.[0]?.remedy_levels);
-   if(data.manglik_comparison.female.traditional_indicator)renderRemedyLevels(out,b.dosha_assessment?.items?.[0]?.remedy_levels);
   }
   renderChartDoshas(out,a,"पहली कुंडली");
   renderChartDoshas(out,b,"दूसरी कुंडली");
