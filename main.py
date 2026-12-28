@@ -824,8 +824,42 @@ def build_daily_caution(planet_houses: dict[str, int],
     }
 
 
+
+def build_daily_transit_doshas(longitudes: dict[str, float]) -> dict[str, Any]:
+    """Screen a small set of transit conjunction indicators; not a birth-chart dosha verdict."""
+    pairs = [
+        ("ग्रहण योग का गोचर-संकेत", "सूर्य", "राहु", "grahan"),
+        ("ग्रहण योग का गोचर-संकेत", "चंद्र", "राहु", "grahan"),
+        ("ग्रहण योग का गोचर-संकेत", "सूर्य", "केतु", "grahan"),
+        ("ग्रहण योग का गोचर-संकेत", "चंद्र", "केतु", "grahan"),
+        ("गुरु-चांडाल का गोचर-संकेत", "गुरु", "राहु", "guru_chandal"),
+        ("गुरु-केतु युति का गोचर-संकेत", "गुरु", "केतु", "guru_ketu"),
+        ("श्रापित योग का गोचर-संकेत", "शनि", "राहु", "shrapit"),
+        ("अंगारक योग का गोचर-संकेत", "मंगल", "राहु", "angarak"),
+    ]
+    found = []
+    seen = set()
+    for title, first, second, key in pairs:
+        gap = _angle_distance(longitudes[first], longitudes[second])
+        threshold = 12 if key == "grahan" else 8
+        if gap <= threshold and (title, first, second) not in seen:
+            seen.add((title, first, second))
+            found.append({
+                "name": title,
+                "reason": f"{first} और {second} के बीच लगभग {gap:.1f}° का गोचर-अंतर (सरल {threshold}° सीमा)।",
+                "remedy_levels": remedy_levels_for(key),
+                "note": "यह आज का गोचर-संकेत है, आपकी जन्मकुंडली का स्थायी दोष नहीं।",
+            })
+    return {
+        "items": found,
+        "checked": ["ग्रहण", "गुरु-चांडाल", "गुरु-केतु", "श्रापित", "अंगारक"],
+        "note": "गोचर-युति की सीमित जाँच; यह सभी दैनिक योगों या व्यक्तिगत दशा का विश्लेषण नहीं है।",
+    }
+
+
 def build_daily_interpretation(sign: str, planet_houses: dict[str, int],
-                               aspects: dict[str, list[str]]) -> dict[str, Any]:
+                               aspects: dict[str, list[str]],
+                               transit_longitudes: dict[str, float] | None = None) -> dict[str, Any]:
     """Create a restrained, transparent traditional-astrology summary from transit houses."""
     themes = []
     for planet, house in planet_houses.items():
@@ -857,6 +891,7 @@ def build_daily_interpretation(sign: str, planet_houses: dict[str, int],
         "focus": focus[:3],
         "guidance": build_daily_category_guidance(planet_houses, aspects),
         "daily_caution": build_daily_caution(planet_houses, aspects),
+        "transit_doshas": build_daily_transit_doshas(transit_longitudes) if transit_longitudes else {"items": [], "checked": [], "note": "गोचर-ग्रहों की डिग्री उपलब्ध नहीं।"},
         "planet_houses": planet_houses,
         "aspects": aspects,
         "planetary_summary": themes,
@@ -942,7 +977,7 @@ def build_daily_rashifal_for_date(today: date) -> dict[str, Any]:
             for planet in transits
         }
         aspects = daily_house_aspects(transits, index)
-        interpretation = build_daily_interpretation(sign, planet_houses, aspects)
+        interpretation = build_daily_interpretation(sign, planet_houses, aspects, transit_longitudes)
         items.append({
             "sign": sign,
             **interpretation,
