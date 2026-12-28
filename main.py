@@ -128,7 +128,7 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
     for title, first, second, key in [
         ("गुरु-चांडाल योग", "गुरु", "राहु", "guru_chandal"),
         ("गुरु-केतु युति का संकेत", "गुरु", "केतु", "guru_ketu"),
-        ("शrapित योग", "शनि", "राहु", "shrapit"),
+        ("श्रापित योग", "शनि", "राहु", "shrapit"),
         ("अंगारक योग", "मंगल", "राहु", "angarak"),
     ]:
         gap = _angle_distance(by_name[first]["longitude"], by_name[second]["longitude"])
@@ -159,34 +159,6 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
         "note": "ये केवल सीमित D1/राशि-आधारित पारंपरिक संकेत हैं। ग्रह-बल, दृष्टि, युति के अलग नियम, नवांश, दशा, दोष-भंग और परंपरा की पुष्टि के बिना अंतिम निर्णय न मानें।",
     }
 
-
-
-    if manglik["traditional_indicator"]:
-        placements = ", ".join(
-            f"{label}: {house}वाँ भाव" for label, house in manglik["placements"].items()
-            if house in {1, 2, 4, 7, 8, 12}
-        )
-        items.append({
-            "name": "मंगल दोष का पारंपरिक संकेत",
-            "status": "संकेत मिला",
-            "reason": placements,
-            "remedy": "परंपरा मानते हों तो मंगलवार को हनुमान जी का स्मरण/हनुमान चालीसा या सेवा कर सकते हैं। इसे वैकल्पिक आध्यात्मिक अभ्यास समझें; महँगे रत्न या अनुष्ठान जरूरी नहीं।",
-            "remedy_levels": remedy_levels_for("manglik"),
-        })
-    else:
-        items.append({
-            "name": "मंगल दोष की प्रारंभिक जाँच",
-            "status": "इस सरल जाँच में संकेत नहीं मिला",
-            "reason": "लग्न, चंद्र और शुक्र से मंगल की स्थिति में सूचीबद्ध भावों का संकेत नहीं मिला।",
-            "remedy": "कोई विशेष उपाय आवश्यक नहीं बताया जा रहा है।",
-            "remedy_levels": remedy_levels_for("manglik"),
-        })
-    return {
-        "checked": ["मंगल दोष (सरल पारंपरिक भाव-जाँच)"],
-        "items": items,
-        "not_assessed": ["कालसर्प दोष", "पितृ दोष", "ग्रहण दोष", "अन्य योग/दोष"],
-        "note": "दोष के नियम, अपवाद और भंग अलग-अलग परंपराओं में बदलते हैं। यह पूरी कुंडली के सभी दोषों का अंतिम निर्णय नहीं है।",
-    }
 
 
 DOSHA_REMEDY_GUIDES: dict[str, dict[str, Any]] = {
