@@ -8,7 +8,7 @@ A Hindi-first astrology website starter with an original dark-and-gold visual id
 - Birth-chart form connected to a FastAPI endpoint
 - Sidereal planetary longitudes using Swiss Ephemeris with Lahiri ayanamsha
 - Ascendant, Moon sign, nakshatra/pada, tithi, planetary positions and house cusps
-- 12-sign selector (introductory placeholder content)
+- Daily 12-sign forecast generated from sidereal Moon and Sun transits
 
 ## Run locally
 
@@ -25,7 +25,7 @@ Open http://127.0.0.1:8000. API health check: `/api/health`.
 
 ## Birth location inputs
 
-The chart endpoint requires latitude, longitude and the local UTC offset in minutes. The form defaults the offset to India Standard Time (+330 minutes). Enter coordinates for the actual birthplace; the city text is currently descriptive and is not geocoded automatically.
+Enter the birthplace as a city/region name. The API resolves approximate coordinates through OpenStreetMap Nominatim and derives the IANA timezone using timezonefinder before converting local birth time to UTC. Confirm that the selected place is the actual birthplace; geocoding may need a more specific city/state/country name.
 
 ## Deploy on Render
 
