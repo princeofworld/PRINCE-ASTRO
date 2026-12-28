@@ -87,8 +87,11 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
                                   asc_sign_index: int) -> dict[str, Any]:
     """Screen selected widely-used traditional indicators; never present this as exhaustive."""
     items = []
+    detected_keys: set[str] = set()
     by_name = {p["name"]: p for p in planets}
     def add(name: str, reason: str, key: str, status: str = "संभावित पारंपरिक संकेत मिला") -> None:
+        if status == "संभावित पारंपरिक संकेत मिला":
+            detected_keys.add(key)
         items.append({"name": name, "status": status, "reason": reason,
                       "remedy": "नीचे दिए गए उपाय वैकल्पिक पारंपरिक/आस्थात्मक सुझाव हैं।",
                       "remedy_levels": remedy_levels_for(key)})
@@ -154,6 +157,11 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
                     "गुरु-चांडाल", "गुरु-केतु युति", "श्रापित (शनि-राहु)", "अंगारक (मंगल-राहु)",
                     "केमद्रुम (सरल चंद्र-आधारित जाँच)"],
         "items": items,
+        "not_found": [label for key, label in {
+            "grahan": "ग्रहण योग", "guru_chandal": "गुरु-चांडाल योग",
+            "guru_ketu": "गुरु-केतु युति", "shrapit": "श्रापित योग",
+            "angarak": "अंगारक योग", "kemadruma": "केमद्रुम योग"
+        }.items() if key not in detected_keys],
         "not_assessed": ["पितृ दोष (एक सार्वभौमिक गणितीय नियम नहीं)", "नवांश/D9 आधारित दोष-भंग",
                          "दशा-आधारित दोष", "विभिन्न क्षेत्रीय/परंपरागत दोष और अपवाद"],
         "note": "ये केवल सीमित D1/राशि-आधारित पारंपरिक संकेत हैं। ग्रह-बल, दृष्टि, युति के अलग नियम, नवांश, दशा, दोष-भंग और परंपरा की पुष्टि के बिना अंतिम निर्णय न मानें।",
