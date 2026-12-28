@@ -7,7 +7,6 @@ from typing import Any
 import swisseph as swe
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent
@@ -29,8 +28,6 @@ FLAGS = swe.FLG_SIDEREAL | swe.FLG_SPEED
 
 app = FastAPI(title="PRINCE ASTRO API", version="0.2.0",
               description="Sidereal birth-chart calculations using Swiss Ephemeris.")
-app.mount("/static", StaticFiles(directory=ROOT), name="static")
-
 
 class KundliRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
