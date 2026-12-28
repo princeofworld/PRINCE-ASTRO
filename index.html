@@ -138,14 +138,33 @@ function requestCurrentLocation(){
  if(!navigator.geolocation){chStatus.textContent="This browser does not provide GPS access. Open the website in Chrome and allow Location permission.";return;}
  chStatus.textContent="Requesting your phone's current GPS location… Allow the location permission if prompted.";
  try{
+  const onLocationError=err=>{
+   if(err.code===1){
+    chStatus.textContent="Location permission blocked. Allow Location for prince-astro.onrender.com in browser site settings, then tap again.";
+    return;
+   }
+   if(!window.__princeAstroLowAccuracyTried){
+    window.__princeAstroLowAccuracyTried=true;
+    chStatus.textContent="Precise GPS is taking time. Trying your phone's network-assisted location…";
+    navigator.geolocation.getCurrentPosition(
+     pos=>{window.__princeAstroLowAccuracyTried=false;updateChoghadiya(pos,true);},
+     fallbackErr=>{
+      window.__princeAstroLowAccuracyTried=false;
+      chStatus.textContent=fallbackErr.code===1
+       ?"Location permission blocked. Allow Location for prince-astro.onrender.com and retry."
+       :"Phone location is unavailable. Turn on Location, allow precise location in browser settings, and retry.";
+     },
+     {enableHighAccuracy:false,timeout:25000,maximumAge:60000}
+    );
+    return;
+   }
+   chStatus.textContent="Phone location is unavailable. Turn on Location and allow this site to access it, then retry.";
+  };
+  window.__princeAstroLowAccuracyTried=false;
   navigator.geolocation.getCurrentPosition(
    pos=>{updateChoghadiya(pos,true);},
-   err=>{
-    if(err.code===1)chStatus.textContent="Location permission is blocked. In Chrome, open Site settings → Location → Allow for prince-astro.onrender.com, then retry.";
-    else if(err.code===2)chStatus.textContent="Phone GPS location is unavailable. Turn on Location and Precise location, then retry.";
-    else chStatus.textContent="GPS request timed out. Move to an area with a clear GPS signal, keep Location on, and retry.";
-   },
-   {enableHighAccuracy:true,timeout:45000,maximumAge:0}
+   onLocationError,
+   {enableHighAccuracy:true,timeout:20000,maximumAge:0}
   );
  }catch(e){chStatus.textContent="Could not start GPS: "+(e&&e.message?e.message:String(e))+". Open the site in Chrome and retry.";}
 }
