@@ -968,9 +968,13 @@ TITHI_NAMES = ["प्रतिपदा", "द्वितीया", "तृ�
                "अष्टमी", "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी",
                "पूर्णिमा/अमावस्या"]
 
-def build_daily_rashifal_for_date(today: date) -> dict[str, Any]:
-    """Build all twelve sign reports from one fixed 12:00 IST transit snapshot."""
-    jd = swe.julday(today.year, today.month, today.day, 6.5, swe.GREG_CAL)
+def build_daily_rashifal_for_date(today: date, timezone_name: str = "Asia/Kolkata") -> dict[str, Any]:
+    """Build all twelve sign reports from a 12:00 local-time transit snapshot."""
+    local_noon = datetime.combine(today, time(12, 0), ZoneInfo(timezone_name))
+    utc_noon = local_noon.astimezone(timezone.utc)
+    jd = swe.julday(utc_noon.year, utc_noon.month, utc_noon.day,
+                    utc_noon.hour + utc_noon.minute / 60 + utc_noon.second / 3600,
+                    swe.GREG_CAL)
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     tropical_flags = swe.FLG_SWIEPH | swe.FLG_SPEED
     # The basic API omits nutation; use the extended API with matching flags
@@ -1061,7 +1065,7 @@ def build_daily_rashifal_for_date(today: date) -> dict[str, Any]:
         "moon_nakshatra": nakshatra_info(moon_longitude),
         "tithi": {"name": TITHI_NAMES[tithi_paksha_number - 1],
                   "paksha": paksha, "number": tithi_paksha_number},
-        "snapshot_time": "12:00 Asia/Kolkata",
+        "snapshot_time": "12:00 " + timezone_name,
         "transits": transits,
         "verification": {
             "engine": "Swiss Ephemeris",
@@ -1234,9 +1238,13 @@ def numerology(payload: NumerologyRequest) -> dict[str, Any]:
 
 
 @app.get("/api/daily-rashifal")
-def daily_rashifal() -> dict[str, Any]:
-    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
-    return build_daily_rashifal_for_date(today)
+def daily_rashifal(timezone_name: str = Query("Asia/Kolkata", max_length=64)) -> dict[str, Any]:
+    try:
+        ZoneInfo(timezone_name)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="समय क्षेत्र का IANA नाम मान्य नहीं है।") from exc
+    today = datetime.now(ZoneInfo(timezone_name)).date()
+    return build_daily_rashifal_for_date(today, timezone_name)
 
 
 @app.get("/")
