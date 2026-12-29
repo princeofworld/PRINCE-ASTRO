@@ -84,19 +84,22 @@ function attachBirthplaceAutocomplete(inputId){
     if(!response.ok)throw new Error("Location search unavailable");
     const data=await response.json();if(current!==sequence)return;
     let features=data.features||[];
-    // Secondary global gazetteer helps when a small village is absent from Photon results.
-    if(!features.length){
-     const fallbackUrl="https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=15&language=en&format=json";
+    // Always merge a second worldwide gazetteer; small villages may be missing
+    // from one provider even when that provider returns broader nearby matches.
+    const fallbackUrl="https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=15&language=en&format=json";
+    try{
      const fallbackResponse=await fetch(fallbackUrl,{headers:{Accept:"application/json"}});
      if(fallbackResponse.ok){
       const fallbackData=await fallbackResponse.json();
-      features=(fallbackData.results||[]).map(item=>({
-       properties:{name:item.name,district:item.admin2,state:item.admin1,country:item.country,type:"settlement"},
+      const extra=(fallbackData.results||[]).map(item=>({
+       properties:{name:item.name,district:item.admin2||item.admin3,state:item.admin1,country:item.country,type:item.feature||"settlement"},
        geometry:{coordinates:[item.longitude,item.latitude]}
       }));
+      features=features.concat(extra);
      }
-    }
+    }catch(fallbackError){/* Keep the primary provider's results available. */}
     if(current!==sequence)return;
+    const seenLocations=new Set();
     features.forEach(feature=>{
      const p=feature.properties||{},coords=feature.geometry&&feature.geometry.coordinates;
      if(!coords||coords.length<2)return;
@@ -104,6 +107,9 @@ function attachBirthplaceAutocomplete(inputId){
      if(!primary)return;
      const parts=[primary,p.district||p.county,p.state,p.country].filter((v,i,a)=>v&&a.indexOf(v)===i);
      const label=parts.join(", ");
+     const uniqueKey=primary.toLocaleLowerCase()+"|"+Number(coords[1]).toFixed(4)+"|"+Number(coords[0]).toFixed(4);
+     if(seenLocations.has(uniqueKey))return;
+     seenLocations.add(uniqueKey);
      const option=document.createElement("button");option.type="button";option.setAttribute("role","option");
      option.style.cssText="display:block;width:100%;padding:10px 12px;text-align:left;color:#f6f0ff;background:transparent;border:0;border-bottom:1px solid #ffffff18;cursor:pointer";
      const strong=document.createElement("strong");strong.textContent=primary;option.appendChild(strong);
