@@ -46,5 +46,16 @@ class VimshottariRegressionTests(unittest.TestCase):
             self.assertEqual(current["end"], following["start"])
 
 
+    def test_lahiri_ayanamsha_matches_published_swiss_ephemeris_reference(self):
+        swe = main.swe
+        swe.set_sid_mode(swe.SIDM_LAHIRI)
+        jd_ut = swe.julday(2019, 3, 22, 0.0, swe.GREG_CAL)
+        _, ayanamsha = swe.get_ayanamsa_ex_ut(
+            jd_ut, swe.FLG_SWIEPH | swe.FLG_SPEED
+        )
+        published_degrees = 24 + 7 / 60 + 16.2053 / 3600
+        self.assertAlmostEqual(ayanamsha, published_degrees, delta=0.0001)
+
+
 if __name__ == "__main__":
     unittest.main()
