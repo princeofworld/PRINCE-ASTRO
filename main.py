@@ -473,8 +473,9 @@ class KundliMatchRequest(BaseModel):
     female: KundliRequest
 
 
-# Traditional Ashtakoota reference tables (nakshatra order follows NAKSHATRAS above).
-# Standard 27-nakshatra Gana sequence: Deva, Manushya, Rakshasa.
+# Ashtakoota tables: one explicit North-Indian convention based on
+# Muhurta Chintamani / Maniprabha. Directional matrices use bride rows,
+# groom columns. The website's male input is groom and female input is bride.
 _GANA = [
     "देव", "मनुष्य", "राक्षस", "मनुष्य", "देव", "मनुष्य",
     "देव", "देव", "राक्षस", "राक्षस", "मनुष्य", "मनुष्य",
@@ -487,25 +488,72 @@ _YONI = [
     "चूहा","चूहा","गाय","भैंस","बाघ","भैंस","बाघ","हिरण","हिरण","कुत्ता",
     "बंदर","नेवला","बंदर","सिंह","घोड़ा","सिंह","गाय","हाथी"
 ]
-_NADI = ["आदि","मध्य","अंत्य"] * 9
+_NADI = [
+    "आदि","मध्य","अंत्य","अंत्य","मध्य","आदि","आदि","मध्य","अंत्य",
+    "अंत्य","मध्य","आदि","आदि","मध्य","अंत्य","अंत्य","मध्य","आदि",
+    "आदि","मध्य","अंत्य","अंत्य","मध्य","आदि","आदि","मध्य","अंत्य"
+]
 _SIGN_LORD = ["मंगल","शुक्र","बुध","चंद्र","सूर्य","बुध","शुक्र","मंगल","गुरु","शनि","शनि","गुरु"]
 _FRIENDS = {
-    "सूर्य":{"मित्र":{"चंद्र","मंगल","गुरु"},"शत्रु":{"शुक्र","शनि"}},
-    "चंद्र":{"मित्र":{"सूर्य","बुध","मंगल","गुरु","शुक्र","शनि"},"शत्रु":set()},
-    "मंगल":{"मित्र":{"सूर्य","चंद्र","गुरु"},"शत्रु":{"बुध"}},
-    "बुध":{"मित्र":{"सूर्य","शुक्र"},"शत्रु":{"चंद्र"}},
-    "गुरु":{"मित्र":{"सूर्य","चंद्र","मंगल"},"शत्रु":{"बुध","शुक्र"}},
-    "शुक्र":{"मित्र":{"बुध","शनि"},"शत्रु":{"सूर्य","चंद्र"}},
-    "शनि":{"मित्र":{"बुध","शुक्र"},"शत्रु":{"सूर्य","चंद्र","मंगल"}},
+    "सूर्य": {"मित्र": {"चंद्र","मंगल","गुरु"}, "सम": {"बुध"}, "शत्रु": {"शुक्र","शनि"}},
+    "चंद्र": {"मित्र": {"सूर्य","बुध"}, "सम": {"मंगल","गुरु","शुक्र","शनि"}, "शत्रु": set()},
+    "मंगल": {"मित्र": {"सूर्य","चंद्र","गुरु"}, "सम": {"शुक्र","शनि"}, "शत्रु": {"बुध"}},
+    "बुध": {"मित्र": {"सूर्य","शुक्र"}, "सम": {"मंगल","गुरु","शनि"}, "शत्रु": {"चंद्र"}},
+    "गुरु": {"मित्र": {"सूर्य","चंद्र","मंगल"}, "सम": {"शनि"}, "शत्रु": {"बुध","शुक्र"}},
+    "शुक्र": {"मित्र": {"बुध","शनि"}, "सम": {"मंगल","गुरु"}, "शत्रु": {"सूर्य","चंद्र"}},
+    "शनि": {"मित्र": {"बुध","शुक्र"}, "सम": {"गुरु"}, "शत्रु": {"सूर्य","चंद्र","मंगल"}},
 }
 _VARNA = ["क्षत्रिय","वैश्य","शूद्र","ब्राह्मण","क्षत्रिय","वैश्य",
           "शूद्र","ब्राह्मण","क्षत्रिय","वैश्य","शूद्र","ब्राह्मण"]
-_VASHYA = ["चतुष्पद","चतुष्पद","मानव","जलचर","वनचर","मानव",
-           "मानव","कीट","मानव","चतुष्पद","मानव","जलचर"]
-_VASHYA_FRIENDS = {
-    "चतुष्पद":{"चतुष्पद","मानव"}, "मानव":{"मानव","चतुष्पद"},
-    "जलचर":{"जलचर","कीट"}, "वनचर":{"वनचर","मानव"}, "कीट":{"कीट","जलचर"}
+# Whole-sign Vashya convention: Sagittarius and Capricorn are not split by degree.
+_VASHYA = ["चतुष्पद","चतुष्पद","द्विपद","जलचर","चतुष्पद","द्विपद",
+           "द्विपद","कीट","द्विपद","चतुष्पद","द्विपद","जलचर"]
+_VASHYA_GROUPS = ["चतुष्पद","द्विपद","जलचर","कीट"]
+# Bride rows, groom columns.
+_VASHYA_SCORE = [
+    [2, 1, 1, 0],
+    [1, 2, 0.5, 1],
+    [1, 0.5, 2, 1],
+    [0, 1, 1, 2],
+]
+_YONI_ANIMALS = ["घोड़ा","भैंस","सिंह","हाथी","भेड़","बंदर","नेवला",
+                 "सर्प","हिरण","कुत्ता","बिल्ली","चूहा","बाघ","गाय"]
+# 14 x 14 traditional table, bride's animal as row and groom's as column.
+_YONI_SCORE = [
+    [4,0,1,1,3,2,2,2,2,2,2,2,1,2],
+    [0,4,1,1,3,2,2,1,2,2,2,2,1,3],
+    [1,1,4,0,1,1,1,2,1,1,1,2,1,1],
+    [1,2,0,4,1,1,2,2,2,1,1,2,1,1],
+    [2,3,1,1,4,0,3,1,3,2,1,2,1,3],
+    [2,2,1,1,0,4,2,1,2,1,2,2,1,2],
+    [2,2,1,2,3,2,4,0,2,1,2,2,1,2],
+    [1,1,2,2,1,1,0,4,1,1,1,1,2,1],
+    [2,2,1,2,3,2,2,1,4,0,2,2,1,2],
+    [2,2,1,1,2,1,1,1,0,4,1,1,1,1],
+    [2,2,1,1,1,2,2,1,2,1,4,0,3,2],
+    [2,2,2,2,2,2,2,1,2,1,0,4,2,2],
+    [1,1,1,1,1,1,1,2,1,1,3,2,4,0],
+    [2,3,1,1,3,2,2,1,2,1,2,2,0,4],
+]
+_GANA_SCORE = {
+    # Rows are bride, columns are groom.
+    "देव": {"देव": 6, "मनुष्य": 4, "राक्षस": 2},
+    "मनुष्य": {"देव": 5, "मनुष्य": 6, "राक्षस": 1},
+    "राक्षस": {"देव": 0, "मनुष्य": 0, "राक्षस": 6},
 }
+def _relationship(first: str, second: str) -> str:
+    if first == second:
+        return "same"
+    for relation in ("मित्र", "सम", "शत्रु"):
+        if second in _FRIENDS[first][relation]:
+            return relation
+    return "सम"
+
+def _lords_mutual_friends(first: str, second: str) -> bool:
+    return (first == second or
+            (_relationship(first, second) == "मित्र" and
+             _relationship(second, first) == "मित्र"))
+
 def _adult_on(date_of_birth: date, today: date) -> bool:
     return (today.year, today.month, today.day) >= (
         date_of_birth.year + 18, date_of_birth.month, date_of_birth.day)
@@ -514,76 +562,138 @@ def _koota(name: str, score: float, maximum: float, detail: str) -> dict[str, An
     return {"name": name, "score": score, "maximum": maximum, "detail": detail}
 
 def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, Any]:
-    """Compute a transparent traditional 36-point Ashtakoota summary from Moon data."""
+    """Compute an explicit traditional 36-point Ashtakoota table.
+
+    The male input is treated as groom and female input as bride because
+    Varna, Gana, Vashya and selected Yoni tables are directional.
+    """
     mi = male["moon_nakshatra"]["number"] - 1
     fi = female["moon_nakshatra"]["number"] - 1
+    if not (0 <= mi < 27 and 0 <= fi < 27):
+        raise ValueError("अष्टकूट के लिए दोनों नक्षत्र क्रमांक 1 से 27 के बीच होने चाहिए।")
     mmoon = next(p["sign_index"] for p in male["planets"] if p["name"] == "चंद्र")
     fmoon = next(p["sign_index"] for p in female["planets"] if p["name"] == "चंद्र")
-    # Varna: bride's varna should not rank above the groom's in the classical rule.
-    varna_order = {"ब्राह्मण":4,"क्षत्रिय":3,"वैश्य":2,"शूद्र":1}
-    varna = 1.0 if varna_order[_VARNA[fmoon]] <= varna_order[_VARNA[mmoon]] else 0.0
-    # Vashya is a conventional category-based approximation; disclose its table basis.
-    mv, fv = _VASHYA[mmoon], _VASHYA[fmoon]
-    vashya = 2.0 if mv == fv else (1.0 if fv in _VASHYA_FRIENDS[mv] else 0.5)
+    mplanet = next(p for p in male["planets"] if p["name"] == "चंद्र")
+    fplanet = next(p for p in female["planets"] if p["name"] == "चंद्र")
+    mpada = int(male["moon_nakshatra"].get("pada", mplanet.get("nakshatra", {}).get("pada", 0)) or 0)
+    fpada = int(female["moon_nakshatra"].get("pada", fplanet.get("nakshatra", {}).get("pada", 0)) or 0)
+
+    varna_order = {"ब्राह्मण": 4, "क्षत्रिय": 3, "वैश्य": 2, "शूद्र": 1}
+    varna = 1.0 if varna_order[_VARNA[mmoon]] >= varna_order[_VARNA[fmoon]] else 0.0
+
+    bride_vashya, groom_vashya = _VASHYA[fmoon], _VASHYA[mmoon]
+    vashya = _VASHYA_SCORE[_VASHYA_GROUPS.index(bride_vashya)][_VASHYA_GROUPS.index(groom_vashya)]
+
     def tara_score(start: int, end: int) -> float:
         count = (end - start) % 27 + 1
-        tara = (count - 1) % 9 + 1
-        return 1.5 if tara in {2,4,6,8,9} else 0.0
-    tara = tara_score(mi, fi) + tara_score(fi, mi)
-    # Yoni: same animal = full; paired same-species entries get high score;
-    # unlike animals are conservatively scored as neutral pending a full classical matrix.
-    my, fy = _YONI[mi], _YONI[fi]
-    yoni = 4.0 if my == fy else (2.0 if {my,fy} in [
-        {"घोड़ा","हाथी"},{"भेड़","गाय"},{"सर्प","नेवला"},{"कुत्ता","हिरण"},
-        {"बिल्ली","चूहा"},{"बंदर","सिंह"},{"बाघ","हिरण"},{"भैंस","गाय"}
-    ] else 1.0)
-    gana = 6.0 if _GANA[mi] == _GANA[fi] else (
-        5.0 if {_GANA[mi],_GANA[fi]} == {"देव","मनुष्य"} else
-        1.0 if {_GANA[mi],_GANA[fi]} == {"मनुष्य","राक्षस"} else 0.0)
-    nadi = 8.0 if _NADI[mi] != _NADI[fi] else 0.0
-    # Bhakoot: 2/12, 5/9 and 6/8 Moon-sign relationships are traditionally dosha pairs.
+        remainder = count % 9
+        return 0.0 if remainder in {3, 5, 7} else 1.5
+    tara_forward = tara_score(fi, mi)
+    tara_reverse = tara_score(mi, fi)
+    tara = tara_forward + tara_reverse
+
+    bride_yoni, groom_yoni = _YONI[fi], _YONI[mi]
+    yoni = float(_YONI_SCORE[_YONI_ANIMALS.index(bride_yoni)][_YONI_ANIMALS.index(groom_yoni)])
+    gana = float(_GANA_SCORE[_GANA[fi]][_GANA[mi]])
+
+    nadi_same = _NADI[mi] == _NADI[fi]
+    same_nakshatra = mi == fi
+    nadi_exception_reasons = []
+    if nadi_same and mmoon == fmoon and not same_nakshatra:
+        nadi_exception_reasons.append("दोनों की चंद्र राशि समान, लेकिन जन्म नक्षत्र अलग हैं")
+    if nadi_same and same_nakshatra and mpada and fpada and mpada != fpada:
+        nadi_exception_reasons.append("जन्म नक्षत्र समान है, लेकिन चरण अलग हैं")
+    if nadi_same and same_nakshatra and mmoon != fmoon:
+        nadi_exception_reasons.append("जन्म नक्षत्र समान है, लेकिन चंद्र राशियाँ अलग हैं")
+    nadi_dosha = nadi_same and not nadi_exception_reasons
+
     distance = (fmoon - mmoon) % 12 + 1
     reverse_distance = (mmoon - fmoon) % 12 + 1
-    bhakoot_bad = (distance, reverse_distance) in {(2,12),(5,9),(6,8)}
-    bhakoot = 0.0 if bhakoot_bad else 7.0
+    bhakoot_dosha_present = (distance, reverse_distance) in {(2,12),(5,9),(6,8)}
     ml, fl = _SIGN_LORD[mmoon], _SIGN_LORD[fmoon]
-    if ml == fl: maitri = 5.0
+    groom_to_bride = _relationship(ml, fl)
+    bride_to_groom = _relationship(fl, ml)
+    if ml == fl:
+        maitri = 5.0
     else:
-        mf = "मित्र" if fl in _FRIENDS[ml]["मित्र"] else "शत्रु" if fl in _FRIENDS[ml]["शत्रु"] else "सम"
-        fm = "मित्र" if ml in _FRIENDS[fl]["मित्र"] else "शत्रु" if ml in _FRIENDS[fl]["शत्रु"] else "सम"
-        maitri = 5.0 if mf == fm == "मित्र" else 4.0 if "शत्रु" not in {mf,fm} else 1.0 if mf == fm == "शत्रु" else 0.5
+        ranks = {"मित्र": 2, "सम": 1, "शत्रु": 0}
+        pair = tuple(sorted((ranks[groom_to_bride], ranks[bride_to_groom])))
+        maitri = {(2,2):5.0,(1,2):4.0,(1,1):3.0,(0,2):2.0,(0,1):1.0,(0,0):0.0}[pair]
+
+    bhakoot_exception_reasons = []
+    if bhakoot_dosha_present and not nadi_same:
+        if ml == fl:
+            bhakoot_exception_reasons.append("दोनों चंद्र राशियों के स्वामी एक ही ग्रह हैं")
+        if _lords_mutual_friends(ml, fl):
+            bhakoot_exception_reasons.append("दोनों चंद्र राशि स्वामी परस्पर मित्र हैं")
+        if tara == 3.0:
+            bhakoot_exception_reasons.append("तारा कूट में पूरे 3 अंक मिले हैं")
+        if vashya > 0:
+            bhakoot_exception_reasons.append("वश्य कूट में अनुकूलता का संकेत है")
+    bhakoot_dosha = bhakoot_dosha_present and not bhakoot_exception_reasons
+    bhakoot = 0.0 if bhakoot_dosha_present else 7.0
+
+    gana_dosha_present = (_GANA[mi] != _GANA[fi] and "राक्षस" in {_GANA[mi], _GANA[fi]})
+    gana_exception_reasons = []
+    if gana_dosha_present:
+        if mmoon == fmoon and not same_nakshatra:
+            gana_exception_reasons.append("चंद्र राशि समान है, लेकिन नक्षत्र अलग हैं")
+        if _lords_mutual_friends(ml, fl):
+            gana_exception_reasons.append("दोनों चंद्र राशि स्वामी परस्पर मित्र हैं")
+    gana_dosha = gana_dosha_present and not gana_exception_reasons
+
     items = [
-        _koota("वर्ण / Varna",varna,1,"चंद्र राशि के पारंपरिक वर्ण वर्गीकरण से।"),
-        _koota("वश्य / Vashya",vashya,2,"राशि-वश्य वर्गों की सरलीकृत तालिका से; पूर्ण परंपरागत मतभेद संभव।"),
-        _koota("तारा / Tara",tara,3,"दोनों नक्षत्रों की परस्पर नवतारा गणना से।"),
-        _koota("योनि / Yoni",yoni,4,"नक्षत्र-योनि पशु वर्गों से; यह संस्करण सरलीकृत अनुकूलता तालिका उपयोग करता है।"),
-        _koota("गण / Gana",gana,6,"देव, मनुष्य और राक्षस गण वर्गीकरण से।"),
-        _koota("मैत्री / Graha Maitri",maitri,5,"दोनों चंद्र राशियों के स्वामियों की प्राकृतिक मित्रता से।"),
-        _koota("भकूट / Bhakoot",bhakoot,7,"चंद्र राशियों के 2/12, 5/9 और 6/8 संबंधों से।"),
-        _koota("नाड़ी / Nadi",nadi,8,"नक्षत्र की आदि, मध्य या अंत्य नाड़ी से।"),
+        _koota("वर्ण / Varna", varna, 1, "वर का पारंपरिक वर्ण वर्ग वधू के समान या उससे ऊपर होने पर 1 अंक।"),
+        _koota("वश्य / Vashya", vashya, 2, "पूरी राशि के वर्गों की तालिका; वधू की श्रेणी पंक्ति और वर की श्रेणी स्तंभ है।"),
+        _koota("तारा / Tara", tara, 3, "वधू से वर और वर से वधू तक नवतारा गणना; 3, 5 और 7 शेष अशुभ माने गए।"),
+        _koota("योनि / Yoni", yoni, 4, f"14 पशु-वर्गों की 14×14 तालिका; वधू {bride_yoni}, वर {groom_yoni}।"),
+        _koota("गण / Gana", gana, 6, f"वधू {_GANA[fi]} गण और वर {_GANA[mi]} गण; दिशा-आधारित तालिका।"),
+        _koota("मैत्री / Graha Maitri", maitri, 5, f"वर के राशि स्वामी {ml} का दृष्टिकोण: {groom_to_bride}; वधू के राशि स्वामी {fl} का दृष्टिकोण: {bride_to_groom}।"),
+        _koota("भकूट / Bhakoot", bhakoot, 7, "2/12, 5/9 और 6/8 संबंधों की जाँच; दोष-भंग अलग दिखाया गया है।"),
+        _koota("नाड़ी / Nadi", 0.0 if nadi_dosha else 8.0, 8, "आदि, मध्य और अंत्य नाड़ी; पारंपरिक अपवाद अलग जाँचे गए हैं।"),
     ]
     total = round(sum(x["score"] for x in items), 1)
     dosha_findings = []
-    if _NADI[mi] == _NADI[fi]:
-        dosha_findings.append({
-            "name": "नाड़ी दोष का पारंपरिक संकेत",
-            "reason": "दोनों नक्षत्र एक ही नाड़ी वर्ग में हैं।",
-            "remedy": "अलग-अलग परंपराओं में नाड़ी दोष-भंग और उपाय के नियम अलग हैं। जरूरत हो तो पूरी कुंडली की समीक्षा कराएँ; कोई महँगी पूजा अनिवार्य न मानें।",
-            "remedy_levels": remedy_levels_for("nadi"),
-        })
-    if bhakoot_bad:
-        dosha_findings.append({
-            "name": "भकूट दोष का पारंपरिक संकेत",
-            "reason": "चंद्र राशियों का संबंध पारंपरिक 2/12, 5/9 या 6/8 वर्ग में आया है।",
-            "remedy": "परंपरा मानते हों तो शिव-पार्वती का स्मरण/प्रार्थना कर सकते हैं। पहले पूरी कुंडली में दोष-भंग की जाँच जरूरी है; इसे रिश्ते के असफल होने का फैसला न मानें।",
-            "remedy_levels": remedy_levels_for("bhakoot"),
-        })
-    return {"total":total,"maximum":36,"kootas":items,"dosha_findings":dosha_findings,
-            "interpretation":"यह पारंपरिक अष्टकूट गुण-मिलान का अनुमानित स्कोर है; योनि और वश्य में सरलीकृत तालिकाएँ प्रयुक्त हैं। इसे विवाह होने/न होने की गारंटी न मानें।",
-            "moon_signs":{"male":SIGNS[mmoon],"female":SIGNS[fmoon]},
-            "nakshatras":{"male":male["moon_nakshatra"]["name"],"female":female["moon_nakshatra"]["name"]},
-            "nadi_dosha":_NADI[mi] == _NADI[fi],
-            "bhakoot_dosha":bhakoot_bad}
+    if yoni == 0:
+        dosha_findings.append({"name":"योनि दोष का पारंपरिक संकेत",
+            "reason":f"वधू की योनि {bride_yoni} और वर की योनि {groom_yoni} इस तालिका में शत्रु-जोड़ी हैं।",
+            "remedy":"इसे रिश्ते के बारे में निश्चित निष्कर्ष न मानें; अलग-अलग परंपराओं में तालिकाएँ बदल सकती हैं。",
+            "remedy_levels":remedy_levels_for("yoni")})
+    if nadi_dosha:
+        dosha_findings.append({"name":"नाड़ी दोष का पारंपरिक संकेत",
+            "reason":"दोनों नक्षत्र एक ही नाड़ी वर्ग में हैं और इस पद्धति का कोई लागू अपवाद नहीं मिला।",
+            "remedy":"पूरी कुंडली की समीक्षा के बिना निष्कर्ष न निकालें।",
+            "remedy_levels":remedy_levels_for("nadi")})
+    if bhakoot_dosha:
+        dosha_findings.append({"name":"भकूट दोष का पारंपरिक संकेत",
+            "reason":"चंद्र राशियों का संबंध 2/12, 5/9 या 6/8 वर्ग में है और जाँचे गए दोष-भंग नियम लागू नहीं हुए।",
+            "remedy":"यह केवल पारंपरिक संकेत है, रिश्ते के परिणाम का फैसला नहीं।",
+            "remedy_levels":remedy_levels_for("bhakoot")})
+    if gana_dosha:
+        dosha_findings.append({"name":"गण दोष का पारंपरिक संकेत",
+            "reason":"एक नक्षत्र राक्षस गण और दूसरा गैर-राक्षस गण में है; जाँचे गए अपवाद लागू नहीं हुए।",
+            "remedy":"गण नाम किसी व्यक्ति के चरित्र या मूल्य का वर्णन नहीं करते।",
+            "remedy_levels":remedy_levels_for("gana")})
+
+    return {
+        "total":total, "maximum":36, "kootas":items, "dosha_findings":dosha_findings,
+        "interpretation":"यह Muhurta Chintamani / Maniprabha पर आधारित एक घोषित अष्टकूट परंपरा का स्कोर है। अन्य पंचांगों और ग्रंथ-परंपराओं में कुछ तालिकाएँ तथा दोष-भंग नियम अलग हो सकते हैं। कुल अंक किसी रिश्ते की सफलता या असफलता का निश्चित निर्णय नहीं हैं।",
+        "method":"Muhurta Chintamani / Maniprabha-style directional tables; groom=male input, bride=female input; whole-sign Vashya classes.",
+        "moon_signs":{"male":SIGNS[mmoon],"female":SIGNS[fmoon]},
+        "nakshatras":{"male":male["moon_nakshatra"]["name"],"female":female["moon_nakshatra"]["name"]},
+        "yoni_animals":{"male":groom_yoni,"female":bride_yoni},
+        "nadi_dosha":nadi_dosha, "nadi_dosha_present":nadi_same,
+        "nadi_dosha_cancelled":nadi_same and bool(nadi_exception_reasons),
+        "nadi_exception_reasons":nadi_exception_reasons,
+        "bhakoot_dosha":bhakoot_dosha, "bhakoot_dosha_present":bhakoot_dosha_present,
+        "bhakoot_dosha_cancelled":bhakoot_dosha_present and bool(bhakoot_exception_reasons),
+        "bhakoot_exception_reasons":bhakoot_exception_reasons,
+        "gana_dosha":gana_dosha, "gana_dosha_present":gana_dosha_present,
+        "gana_dosha_cancelled":gana_dosha_present and bool(gana_exception_reasons),
+        "gana_exception_reasons":gana_exception_reasons,
+        "tara_directional_scores":{"bride_to_groom":tara_forward,"groom_to_bride":tara_reverse},
+        "graha_maitri_relations":{"groom_to_bride":groom_to_bride,"bride_to_groom":bride_to_groom},
+    }
 
 @app.post("/api/kundli-match")
 def kundli_match(payload: KundliMatchRequest) -> dict[str, Any]:
