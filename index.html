@@ -99,22 +99,23 @@ function attachBirthplaceAutocomplete(inputId){
      geometry:{coordinates:[item.longitude,item.latitude]}
     }));
     features=features.concat(extra);
-    const officialVillages=lgdData?.data||[];
-    for(const item of officialVillages){
+    const officialVillages=(lgdData?.data||[]).slice(0,15);
+    const officialMatches=await Promise.all(officialVillages.map(async item=>{
      const name=item.village_name||item.villageName||item.name;
-     if(!name)continue;
+     if(!name)return null;
      const district=item.district_name||item.districtName||"";
      const subdistrict=item.subdistrict_name||item.subdistrictName||"";
      const state=item.state_name||item.stateName||"";
      const label=[name,subdistrict,district,state,"India"].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
      try{
       const geo=await fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(label)+"&limit=1&lang=en",{headers:{Accept:"application/json"}});
-      if(!geo.ok)continue;
+      if(!geo.ok)return null;
       const resolved=await geo.json();
       const match=(resolved.features||[]).find(x=>x.geometry?.coordinates?.length>=2);
-      if(match)features.push({properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village"},geometry:match.geometry});
-     }catch(geocodeError){/* Keep other providers available if an LGD village cannot be geocoded. */}
-    }
+      return match?{properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village"},geometry:match.geometry}:null;
+     }catch(geocodeError){return null;}
+    }));
+    features=features.concat(officialMatches.filter(Boolean));
     const seenLocations=new Set();
     features.forEach(feature=>{
      const p=feature.properties||{},coords=feature.geometry&&feature.geometry.coordinates;
