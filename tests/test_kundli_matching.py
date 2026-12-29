@@ -10,6 +10,7 @@ def chart(nakshatra_number, moon_sign_index):
         "moon_nakshatra": {
             "number": nakshatra_number,
             "name": main.NAKSHATRAS[nakshatra_number - 1],
+            "pada": 1,
         },
         "planets": [
             {"name": "चंद्र", "sign_index": moon_sign_index,
@@ -24,6 +25,7 @@ class AshtakootaRegressionTests(unittest.TestCase):
             {"name": "मंगल", "sign_index": 3},
             {"name": "चंद्र", "sign_index": 0},
             {"name": "शुक्र", "sign_index": 8},
+            {"name": "गुरु", "sign_index": 4},
         ]
         result = main.manglik_assessment(planets, 0)
         self.assertEqual(result["mars_house_from_lagna"], 4)
@@ -36,6 +38,7 @@ class AshtakootaRegressionTests(unittest.TestCase):
             {"name": "मंगल", "sign_index": 5},
             {"name": "चंद्र", "sign_index": 0},
             {"name": "शुक्र", "sign_index": 1},
+            {"name": "गुरु", "sign_index": 4},
         ]
         result = main.manglik_assessment(planets, 0)
         self.assertEqual(result["mars_house_from_lagna"], 6)
@@ -122,6 +125,45 @@ class AshtakootaRegressionTests(unittest.TestCase):
         self.assertEqual(main._vashya_group(8, 255.0), "चतुष्पद")
         self.assertEqual(main._vashya_group(9, 284.999), "चतुष्पद")
         self.assertEqual(main._vashya_group(9, 285.0), "जलचर")
+
+
+    def test_nadi_exception_same_sign_different_nakshatra(self):
+        male = chart(1, 0)
+        female = chart(2, 0)
+        reasons = main._nadi_cancellation_reasons(male, female)
+        self.assertTrue(any("चंद्र राशियाँ समान" in x for x in reasons))
+
+    def test_nadi_exception_same_nakshatra_different_sign(self):
+        male = chart(3, 0)
+        female = chart(3, 1)
+        reasons = main._nadi_cancellation_reasons(male, female)
+        self.assertTrue(any("चंद्र राशियाँ अलग" in x for x in reasons))
+
+    def test_nadi_different_pada_exception_excludes_pada_vedha_pairs(self):
+        male, female = chart(1, 0), chart(1, 0)
+        male["moon_nakshatra"]["pada"] = 1
+        female["moon_nakshatra"]["pada"] = 2
+        self.assertTrue(main._nadi_cancellation_reasons(male, female))
+        female["moon_nakshatra"]["pada"] = 4
+        self.assertEqual(main._nadi_cancellation_reasons(male, female), [])
+
+    def test_manglik_reports_jupiter_and_own_sign_mitigation_candidates(self):
+        planets = [
+            {"name": "मंगल", "sign_index": 0},
+            {"name": "चंद्र", "sign_index": 0},
+            {"name": "शुक्र", "sign_index": 2},
+            {"name": "गुरु", "sign_index": 8},
+        ]
+        result = main.manglik_assessment(planets, 0)
+        self.assertTrue(result["traditional_indicator"])
+        self.assertTrue(any("अपनी राशि" in x for x in result["mitigation_candidates"]))
+        self.assertTrue(any("गुरु की युति" in x for x in result["mitigation_candidates"]))
+
+    def test_parashari_aspect_sign_rules(self):
+        self.assertTrue(main._parashari_aspects_sign("गुरु", 5))
+        self.assertTrue(main._parashari_aspects_sign("मंगल", 8))
+        self.assertTrue(main._parashari_aspects_sign("शनि", 10))
+        self.assertFalse(main._parashari_aspects_sign("शुक्र", 5))
 
 
 if __name__ == "__main__":
