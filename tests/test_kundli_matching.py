@@ -12,7 +12,8 @@ def chart(nakshatra_number, moon_sign_index):
             "name": main.NAKSHATRAS[nakshatra_number - 1],
         },
         "planets": [
-            {"name": "चंद्र", "sign_index": moon_sign_index},
+            {"name": "चंद्र", "sign_index": moon_sign_index,
+             "longitude": moon_sign_index * 30.0},
         ],
     }
 
@@ -91,6 +92,36 @@ class AshtakootaRegressionTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as caught:
             main.kundli_match(main.KundliMatchRequest(male=adult, female=minor))
         self.assertEqual(caught.exception.status_code, 422)
+
+
+    def test_yoni_matrix_has_fourteen_animals_is_symmetric_and_bounds_scores(self):
+        self.assertEqual(len(main._YONI_ORDER), 14)
+        self.assertEqual(len(main._YONI_MATRIX), 14)
+        for i, row in enumerate(main._YONI_MATRIX):
+            self.assertEqual(len(row), 14)
+            self.assertEqual(row[i], 4)
+            for j, score in enumerate(row):
+                self.assertEqual(score, main._YONI_MATRIX[j][i])
+                self.assertIn(score, {0, 1, 2, 3, 4})
+        self.assertEqual(main._YONI_MATRIX[0][1], 0)  # Horse–buffalo
+        self.assertEqual(main._YONI_MATRIX[3][2], 0)  # Elephant–lion
+
+    def test_yoni_enemy_pair_is_reported_as_yoni_dosha(self):
+        result = main.ashtakoota_match(chart(1, 0), chart(13, 0))
+        self.assertEqual(result["kootas"][3]["score"], 0)
+        self.assertTrue(result["yoni_dosha"])
+        self.assertTrue(any(x["name"] == "योनि दोष का पारंपरिक संकेत"
+                            for x in result["dosha_findings"]))
+
+    def test_vashya_uses_directional_bride_groom_table(self):
+        self.assertEqual(main._VASHYA_MATRIX[4][1], 0.0)  # Keeta bride, Manava groom
+        self.assertEqual(main._VASHYA_MATRIX[1][4], 1.0)  # Manava bride, Keeta groom
+
+    def test_vashya_splits_sagittarius_and_capricorn_at_fifteen_degrees(self):
+        self.assertEqual(main._vashya_group(8, 254.999), "मानव")
+        self.assertEqual(main._vashya_group(8, 255.0), "चतुष्पद")
+        self.assertEqual(main._vashya_group(9, 284.999), "चतुष्पद")
+        self.assertEqual(main._vashya_group(9, 285.0), "जलचर")
 
 
 if __name__ == "__main__":
