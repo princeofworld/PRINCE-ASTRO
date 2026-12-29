@@ -21,26 +21,19 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('data-open-tool="rashi"', self.html)
         self.assertIn('data-tool-panel="rashi"', self.html)
         self.assertIn('id="rashiDob"', self.html)
-        self.assertIn('id="rashiName"', self.html)
         self.assertIn('id="rashiTime"', self.html)
         self.assertIn('id="rashiPlace"', self.html)
         self.assertIn('id="rashiTime" type="time" required', self.html)
         self.assertIn('id="rashiPlace" type="text" placeholder="ग्राम/नगर, जिला, राज्य, भारत" required', self.html)
         self.assertIn('fetch("/api/avkahada"', self.html)
-        self.assertIn('जन्म राशि का परिणाम अवकहड़ा चक्र की गणना से समान रहेगा।', self.html)
+        self.assertIn('परिणाम अवकहड़ा चक्र की जन्म-गणना से समान रहेंगे।', self.html)
         self.assertNotIn('tropicalSunSign', self.html)
         self.assertNotIn('Western Tropical Sun Sign', self.html)
-        self.assertIn('lookupNaamRashi', self.html)
         self.assertIn('fetch("/api/avkahada"', self.html)
-        self.assertIn('वैदिक जन्म राशि निकालने के लिए जन्म तारीख के साथ सही जन्म समय और जन्म स्थान दोनों भरें।', self.html)
+        self.assertIn('जन्म नक्षत्र और नामकरण अक्षर निकालने के लिए सही जन्म समय और जन्म स्थान अनिवार्य हैं।', self.html)
 
 
 
-
-    def test_naam_rashi_output_explains_name_syllable_is_not_birth_moon_sign(self):
-        self.assertIn('syllable:matched[0].roman', self.html)
-        self.assertIn('शुरुआती उच्चारण: "+naam.syllable.toUpperCase()', self.html)
-        self.assertIn('यह नाम के उच्चारण पर आधारित है, जन्म की चंद्र राशि नहीं।', self.html)
 
     def test_rashi_disclaimer_is_single_and_header_translation_is_clean(self):
         self.assertEqual(self.html.count('id="rashiDisclaimer"'), 1)
@@ -50,10 +43,14 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('aria-label="Select language" title="Select language"', self.html)
         self.assertIn('.goog-te-gadget{font:0 Inter,Arial,sans-serif!important;', self.html)
 
-    def test_naam_rashi_roman_a_is_backed_by_devanagari_syllable_table(self):
-        self.assertIn('["अ","मेष"]', self.html)
-        self.assertIn('["मेष","Chu Che Cho La Li Lu Le Lo A"]', self.html)
-        self.assertIn('x.roman!=="a" || devanagariSyllables.some(([syllable,sign])=>syllable==="अ" && sign===x.sign)', self.html)
+    def test_rashi_finder_uses_birth_nakshatra_pada_for_naming_letters_not_entered_name(self):
+        self.assertNotIn('id="rashiName"', self.html)
+        self.assertNotIn('lookupNaamRashi', self.html)
+        self.assertNotIn('नाम-राशि · नाम के शुरुआती उच्चारण से', self.html)
+        self.assertIn('जन्म नक्षत्र-पाद से मुख्य नामकरण अक्षर', self.html)
+        self.assertIn('data.naming_syllable.devanagari', self.html)
+        self.assertIn('data.rashi_naming_syllables||[]', self.html)
+        self.assertIn('नामकरण अक्षर जन्म के चंद्र नक्षत्र और चरण से निर्धारित होते हैं; दर्ज नाम से नहीं।', self.html)
 
     def test_rashi_and_avkahada_geocoding_errors_keep_results_readable(self):
         self.assertIn('Birthplace could not be resolved. Enter the full City, State, Country', self.html)
