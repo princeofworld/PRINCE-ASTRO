@@ -70,6 +70,54 @@ jobs:
               failed.append((label,str(exc)))
               print(f"FAIL {label}: {exc}")
 
+          # Live Kundli and adult 36-guna matching checks (Hyderabad birthplace).
+          person_one = {
+            "name":"Smoke Test One","gender":"पुरुष",
+            "birth_date":"1990-01-01","birth_time":"12:00:00",
+            "place":"Hyderabad, Telangana, India"
+          }
+          person_two = {
+            "name":"Smoke Test Two","gender":"महिला",
+            "birth_date":"1992-06-15","birth_time":"08:30:00",
+            "place":"Hyderabad, Telangana, India"
+          }
+          try:
+            payload=json.dumps(person_one).encode()
+            req=urllib.request.Request(
+              f"{base}/api/kundli",data=payload,
+              headers={"User-Agent":"PrinceAstro-Live-SmokeTest/1.0","Content-Type":"application/json"}
+            )
+            with urllib.request.urlopen(req,timeout=60) as response:
+              chart=json.loads(response.read().decode())
+            assert len(chart.get("planets",[])) >= 9, "planet list incomplete"
+            assert chart.get("ascendant"), "Lagna missing"
+            assert len(chart.get("house_signs",[])) == 12, "12 house signs missing"
+            assert chart.get("moon_nakshatra"), "Moon Nakshatra missing"
+            assert chart.get("ephemeris_verification"), "ephemeris verification missing"
+            print("PASS Kundli D1 / planets / houses / Moon Nakshatra / ephemeris")
+          except Exception as exc:
+            failed.append(("Kundli",str(exc)))
+            print(f"FAIL Kundli: {exc}")
+
+          try:
+            payload=json.dumps({"male":person_one,"female":person_two}).encode()
+            req=urllib.request.Request(
+              f"{base}/api/kundli-match",data=payload,
+              headers={"User-Agent":"PrinceAstro-Live-SmokeTest/1.0","Content-Type":"application/json"}
+            )
+            with urllib.request.urlopen(req,timeout=90) as response:
+              match=json.loads(response.read().decode())
+            result=match.get("matching",{})
+            kootas=result.get("kootas",[])
+            assert len(kootas)==8, f"expected 8 kootas, got {len(kootas)}"
+            assert result.get("maximum")==36, f"maximum score={result.get('maximum')}"
+            assert 0 <= result.get("total",-1) <= 36, f"invalid score={result.get('total')}"
+            assert match.get("navamsa_comparison"), "Navamsa comparison missing"
+            print(f"PASS 36-guna matching: {result['total']}/36; 8 kootas; Navamsa comparison")
+          except Exception as exc:
+            failed.append(("36-guna matching",str(exc)))
+            print(f"FAIL 36-guna matching: {exc}")
+
           try:
             payload=json.dumps({
               "birth_date":"1990-01-01","birth_time":"12:00:00",
