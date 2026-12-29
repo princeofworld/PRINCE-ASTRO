@@ -706,7 +706,8 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
   if(!candidates.length)return {status:"unmatched"};
   const longest=Math.max(...candidates.map(x=>x.roman.length));
   const signs=[...new Set(candidates.filter(x=>x.roman.length===longest).map(x=>x.sign))];
-  return signs.length===1?{status:"matched",sign:signs[0]}:{status:"ambiguous",signs};
+  const matched=candidates.filter(x=>x.roman.length===longest&&signs.includes(x.sign));
+  return signs.length===1?{status:"matched",sign:signs[0],syllable:matched[0].roman}:{status:"ambiguous",signs};
  }
  document.getElementById("rashiForm").addEventListener("submit",async event=>{
   event.preventDefault();
@@ -722,7 +723,7 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
   if(name){
    const naam=lookupNaamRashi(name);
    add("h3","Naam-Rashi · approximate starting-syllable lookup");
-   if(naam.status==="matched")add("p","Name-based Rashi estimate: "+naam.sign);
+   if(naam.status==="matched")add("p","Opening sound: "+naam.syllable.toUpperCase()+" · Naam-Rashi association: "+naam.sign+". This traditional name-syllable match is not the birth Moon sign (Janma Rashi).");
    else if(naam.status==="ambiguous")add("p","Naam-Rashi is ambiguous for this starting syllable ("+naam.signs.join(", ")+"). Regional syllable lists differ.");
    else add("p","No reliable starting-syllable match found. Try the traditional Hindi or Roman syllable used for the name.");
   }
