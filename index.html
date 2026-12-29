@@ -445,7 +445,7 @@ if(!data.ephemeris_verification.all_planets_use_swiss_ephemeris){
 }
 if(data.navamsa){
  addReportHeading("नवांश D9 — पूरी ग्रह स्थिति");
- addReportText("D9 लग्न: "+data.navamsa.ascendant.sign+" · चंद्र राशि: "+data.navamsa.moon_sign+" · D9 भाव पद्धति: "+data.navamsa.house_method);
+ addReportText("D9 लग्न: "+data.navamsa.ascendant.sign+" "+data.navamsa.ascendant.degree_dms.text+" · चंद्र राशि: "+data.navamsa.moon_sign+" · D9 भाव पद्धति: "+data.navamsa.house_method);
  const d9table=document.createElement("table");d9table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
  const d9head=document.createElement("tr");["ग्रह","D9 राशि","D9 अंश","भाव"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9head.appendChild(th)});d9table.appendChild(d9head);
  data.navamsa.planets.forEach(p=>{const tr=document.createElement("tr");[p.name,p.sign,p.degree_dms.text,p.house].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e";tr.appendChild(td)});d9table.appendChild(tr)});out.appendChild(d9table);
@@ -517,7 +517,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
    person.house_planets.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign,h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e";tr.appendChild(td)});ht.appendChild(tr)});out.appendChild(ht);
    if(person.navamsa){
     addHeading("D9 नवांश चार्ट","h4");
-    addText("D9 लग्न: "+person.navamsa.ascendant.sign+" · चंद्र राशि: "+person.navamsa.moon_sign+" · सातवाँ भाव: "+person.navamsa.seventh_house.sign);
+    addText("D9 लग्न: "+person.navamsa.ascendant.sign+" "+person.navamsa.ascendant.degree_dms.text+" · चंद्र राशि: "+person.navamsa.moon_sign+" · सातवाँ भाव: "+person.navamsa.seventh_house.sign);
     const d9table=document.createElement("table");d9table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
     const d9head=document.createElement("tr");["Planet","D9 Sign","D9 Degree","House"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9head.appendChild(th)});d9table.appendChild(d9head);
     person.navamsa.planets.forEach(p=>{const tr=document.createElement("tr");[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms.text,p.house].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e";tr.appendChild(td)});d9table.appendChild(tr)});out.appendChild(d9table);
