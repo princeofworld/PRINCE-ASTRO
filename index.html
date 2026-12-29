@@ -777,7 +777,7 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
  const value=id=>document.getElementById(id).value.trim();
  const dob=value("rashiDob"),birthTime=value("rashiTime"),place=value("rashiPlace");
  const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;out.appendChild(el);return el;};
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dob)){add("p","कृपया जन्म तारीख सही भरें।");return;}
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(dob)){add("p","कृपया जन्म तारीख सही भरें।");return;}
  const parsed=new Date(dob+"T00:00:00Z");
  if(Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==dob||parsed>new Date()){add("p","कृपया मान्य जन्म तारीख भरें।");return;}
  if(!birthTime||!place){add("p","जन्म नक्षत्र और नामकरण अक्षर निकालने के लिए सही जन्म समय और जन्म स्थान अनिवार्य हैं।");return;}
