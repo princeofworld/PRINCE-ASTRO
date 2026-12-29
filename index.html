@@ -460,7 +460,9 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   ];
   kootaMeanings.forEach(([en,hi,meaning])=>{const found=m.kootas.find(k=>String(k.name).toLowerCase().includes(en.toLowerCase())||String(k.name).includes(hi));if(found)addText(found.name+" ("+found.score+"/"+found.maximum+") — "+meaning);});
   addText("कुल स्कोर "+m.total+"/36 केवल इस वेबसाइट में लागू की गई पारंपरिक अष्टकूट तालिका का योग है। अलग-अलग परंपराओं और गणना-पद्धतियों में नियम या परिणाम बदल सकते हैं। कम या अधिक स्कोर किसी रिश्ते की सफलता, असफलता या विवाह का निश्चित निर्णय नहीं करता। बातचीत, सम्मान, सहमति, साझा मूल्य और वास्तविक जीवन की अनुकूलता अधिक महत्त्वपूर्ण हैं।");
-  addText("नाड़ी दोष: "+(m.nadi_dosha?"पारंपरिक संकेत मिला":"कोई पारंपरिक संकेत नहीं")+". भकूट दोष: "+(m.bhakoot_dosha?"पारंपरिक संकेत मिला":"कोई पारंपरिक संकेत नहीं")+".");
+  const nadiLabel=m.nadi_dosha?"सक्रिय पारंपरिक संकेत":m.nadi_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
+  const bhakootLabel=m.bhakoot_dosha?"सक्रिय पारंपरिक संकेत":m.bhakoot_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
+  addText("नाड़ी दोष: "+nadiLabel+". भकूट दोष: "+bhakootLabel+".");
   if(m.nadi_dosha_cancelled)addText("नाड़ी दोष-भंग का पारंपरिक अपवाद: "+m.nadi_exception_reasons.join("। ")+". नाड़ी के मूल अंक फिर भी 0/8 ही रखे गए हैं।");
   if(m.bhakoot_dosha_cancelled)addText("भकूट दोष-भंग का पारंपरिक अपवाद: "+m.bhakoot_exception_reasons.join("। ")+". मूल भकूट अंक 0/7 ही रखे गए हैं।");
   if(m.gana_dosha_present)addText("गण दोष का संकेत: "+(m.gana_dosha_cancelled?"पारंपरिक अपवाद लागू — "+m.gana_exception_reasons.join("। "):"इस चुनी हुई पद्धति में दोष-भंग का जाँचा गया अपवाद नहीं मिला।"));
