@@ -214,6 +214,8 @@ class AshtakootaRegressionTests(unittest.TestCase):
         self.assertEqual(main._GANA_SCORE["राक्षस"]["देव"], 0.0)
         self.assertEqual(main._MAITRI_SCORE["मंगल"]["गुरु"], 5.0)
         self.assertEqual(main._MAITRI_SCORE["गुरु"]["मंगल"], 5.0)
+        self.assertEqual(main._MAITRI_SCORE["चंद्र"]["शुक्र"], 0.5)
+        self.assertEqual(main._MAITRI_SCORE["चंद्र"]["शनि"], 0.5)
 
 
 if __name__ == "__main__":
