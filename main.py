@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from timezonefinder import TimezoneFinder
+from avkahada import naming_syllable
 
 ROOT = Path(__file__).resolve().parent
 SIGNS = ["मेष", "वृषभ", "मिथुन", "कर्क", "सिंह", "कन्या",
@@ -663,6 +664,109 @@ def geocode_birthplace(place: str) -> dict[str, Any]:
     except Exception:
         pass
     raise ValueError("जन्मस्थान नहीं मिला या लोकेशन सेवा उपलब्ध नहीं है। शहर, राज्य और देश लिखकर दोबारा प्रयास करें।")
+
+
+class AvkahadaRequest(BaseModel):
+    birth_date: date
+    birth_time: time | None = None
+    place: str | None = Field(default=None, max_length=180)
+    timezone_name: str | None = Field(default=None, max_length=80)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    time_is_approximate: bool = False
+
+
+@app.post("/api/avkahada")
+def calculate_avkahada(payload: AvkahadaRequest) -> dict[str, Any]:
+    """Find Moon rashi, nakshatra/pada and Avkahada naming syllable."""
+    try:
+        if payload.birth_date > datetime.now(ZoneInfo("Asia/Kolkata")).date():
+            raise ValueError("जन्म तारीख भविष्य की नहीं हो सकती।")
+        if payload.birth_date.year < 1800:
+            raise ValueError("इस संस्करण में 1800 से पहले की तारीख समर्थित नहीं है।")
+        if (payload.latitude is None) != (payload.longitude is None):
+            raise ValueError("Latitude और longitude दोनों साथ दें।")
+
+        latitude, longitude = payload.latitude, payload.longitude
+        resolved_place = (payload.place or "").strip() or None
+        timezone_source = "user supplied" if payload.timezone_name else "fallback"
+        if latitude is None and resolved_place:
+            try:
+                location = geocode_birthplace(resolved_place)
+                latitude, longitude = float(location["lat"]), float(location["lon"])
+                resolved_place = location.get("display_name", resolved_place)
+            except Exception:
+                if not payload.timezone_name:
+                    raise
+                resolved_place = resolved_place + " (coordinates unavailable; supplied timezone used)"
+        if latitude is not None:
+            if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+                raise ValueError("जन्मस्थान के निर्देशांक मान्य नहीं हैं।")
+            detected_timezone = resolve_timezone(latitude, longitude)
+        else:
+            detected_timezone = None
+
+        timezone_name = payload.timezone_name or detected_timezone or "Asia/Kolkata"
+        if not payload.timezone_name and detected_timezone:
+            timezone_source = "coordinates lookup"
+        elif not payload.timezone_name and not detected_timezone:
+            timezone_source = "Asia/Kolkata fallback"
+        zone = ZoneInfo(timezone_name)
+
+        used_time = payload.birth_time or time(12, 0)
+        local_dt, dst_ambiguous = resolve_birth_datetime(
+            payload.birth_date, used_time, timezone_name
+        )
+        utc_dt = local_dt.astimezone(timezone.utc)
+        hour = (utc_dt.hour + utc_dt.minute / 60 + utc_dt.second / 3600
+                + utc_dt.microsecond / 3_600_000_000)
+        jd = swe.julday(utc_dt.year, utc_dt.month, utc_dt.day, hour, swe.GREG_CAL)
+        swe.set_sid_mode(swe.SIDM_LAHIRI)
+        moon_values, returned_flags = swe.calc_ut(jd, swe.MOON, FLAGS)
+        moon_longitude = norm(moon_values[0])
+        moon_sign = sign_info(moon_longitude)
+        nakshatra = nakshatra_info(moon_longitude)
+        syllable = naming_syllable(nakshatra["number"], nakshatra["pada"])
+
+        warnings = []
+        if payload.birth_time is None:
+            warnings.append(
+                "जन्म समय नहीं दिया गया; गणना में स्थानीय दोपहर 12:00 का अनुमान लिया गया है। "
+                "चंद्रमा के नक्षत्र-पाद और नामकरण अक्षर में बदलाव हो सकता है।"
+            )
+        elif payload.time_is_approximate:
+            warnings.append(
+                "जन्म समय अनुमानित है; वास्तविक समय के अनुसार चंद्रमा का पाद और नामकरण अक्षर बदल सकता है।"
+            )
+        if dst_ambiguous:
+            warnings.append("इस स्थान पर घड़ी का समय दो बार आया था; पहली occurrence ली गई है।")
+        if timezone_source == "Asia/Kolkata fallback":
+            warnings.append("स्थान/समय-क्षेत्र नहीं मिला; Asia/Kolkata fallback लिया गया है। परिणाम जाँचें।")
+        if not resolved_place and latitude is None:
+            warnings.append("जन्म स्थान या निर्देशांक नहीं दिए गए; केवल दिए गए/डिफ़ॉल्ट समय-क्षेत्र से गणना हुई है।")
+
+        return {
+            "birth_date": payload.birth_date.isoformat(),
+            "birth_time_used": used_time.isoformat(),
+            "birth_time_was_supplied": payload.birth_time is not None,
+            "time_is_approximate": payload.time_is_approximate or payload.birth_time is None,
+            "resolved_place": resolved_place or "स्थान उपलब्ध नहीं",
+            "coordinates": {"latitude": latitude, "longitude": longitude} if latitude is not None else None,
+            "timezone": zone.key,
+            "timezone_source": timezone_source,
+            "utc_datetime": utc_dt.isoformat(),
+            "moon": {
+                **moon_sign,
+                "nakshatra": nakshatra,
+                "longitude": round(moon_longitude, 8),
+                "ephemeris_source": ephemeris_source(returned_flags),
+            },
+            "naming_syllable": syllable,
+            "warnings": warnings,
+            "calculation_note": "निरयन चंद्र स्थिति, लाहिड़ी अयनांश और 27 समान नक्षत्रों/प्रत्येक के चार पाद की गणना। अक्षर सामान्य अवकहड़ा चक्र परंपरा के अनुसार है; क्षेत्रीय रूपांतर संभव हैं।",
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"Avkahada calculation failed: {exc}") from exc
 
 
 @app.post("/api/kundli")
