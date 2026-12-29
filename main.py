@@ -255,6 +255,18 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
         manglik_cancellation_candidates.append(
             "D1 में गुरु की युति/पाराशरी दृष्टि मंगल पर है"
         )
+    if d9_mars and d9_planets.get("गुरु"):
+        d9_jupiter = d9_planets["गुरु"]
+        d9_mars_sign = d9_mars["sign_index"]
+        d9_jupiter_to_mars = ((d9_mars_sign - d9_jupiter["sign_index"]) % 12) + 1
+        if d9_mars_sign in {0, 7, 9}:
+            manglik_cancellation_candidates.append(
+                "D9 में मंगल अपनी राशि (मेष/वृश्चिक) या उच्च राशि (मकर) में है"
+            )
+        if d9_jupiter_to_mars in {1, 5, 7, 9}:
+            manglik_cancellation_candidates.append(
+                "D9 में गुरु की युति/पाराशरी दृष्टि मंगल पर है"
+            )
     def add(name: str, reason: str, key: str, status: str = "संभावित पारंपरिक संकेत मिला") -> None:
         if status == "संभावित पारंपरिक संकेत मिला":
             detected_keys.add(key)
@@ -396,10 +408,23 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
                     "केमद्रुम और चुने हुए अपवाद"],
         "items": items,
         "not_found": [label for key, label in {
-            "grahan": "ग्रहण योग", "guru_chandal": "गुरु-चांडाल योग",
-            "guru_ketu": "गुरु-केतु युति", "shrapit": "श्रापित योग",
-            "angarak": "अंगारक योग", "kemadruma": "केमद्रुम योग"
+            "kaalsarpa": "कालसर्प योग/दोष", "grahan": "ग्रहण योग",
+            "guru_chandal": "गुरु-चांडाल योग", "guru_ketu": "गुरु-केतु युति",
+            "shrapit": "श्रापित/शनि-केतु युति संकेत",
+            "angarak": "अंगारक/मंगल-केतु युति संकेत",
+            "vish": "विष योग", "kemadruma": "केमद्रुम योग"
         }.items() if key not in detected_keys],
+        "rule_parameters": {
+            "conjunction_orb_degrees": 8,
+            "grahan_orb_degrees": 12,
+            "manglik_houses_from_lagna_moon_venus": [1, 2, 4, 7, 8, 12],
+            "manglik_d1_d9_are_cross_checks_not_automatic_cancellation": True,
+            "kaalsarpa_rule": "सात पारंपरिक ग्रह राहु-केतु के एक ही अर्ध-चाप में हों",
+            "kemadruma_exceptions_checked": [
+                "चंद्र लग्न से केंद्र में", "ग्रह लग्न से केंद्र में",
+                "ग्रह चंद्र से केंद्र में", "ग्रह चंद्र से 2/12 में"
+            ]
+        },
         "not_assessed": ["पितृ दोष का अंतिम निर्णय (एक सार्वभौमिक गणितीय नियम नहीं)",
                          "दशा-आधारित दोष", "विभिन्न क्षेत्रीय/परंपरागत दोष और अपवाद"],
         "navamsa_review": {
