@@ -980,24 +980,53 @@ def kundli_match(payload: KundliMatchRequest) -> dict[str, Any]:
     male_chart = create_kundli(payload.male)
     female_chart = create_kundli(payload.female)
     matching = ashtakoota_match(male_chart, female_chart)
+    male_d9, female_d9 = male_chart["navamsa"], female_chart["navamsa"]
+
+    def d9_summary(chart: dict[str, Any]) -> dict[str, Any]:
+        d9 = chart["navamsa"]
+        seventh_sign_index = (d9["ascendant"]["sign_index"] + 6) % 12
+        seventh_lord = _SIGN_LORD[seventh_sign_index]
+        return {
+            "navamsa_lagna": d9["ascendant"]["sign"],
+            "moon_sign": d9["moon_sign"],
+            "seventh_house_sign": SIGNS[seventh_sign_index],
+            "seventh_house_lord": seventh_lord,
+            "seventh_house_planets": d9["seventh_house"]["planets"],
+            "mars_sign": d9["mars"]["sign"],
+            "mars_house": d9["mars"]["house"],
+            "venus_sign": d9["venus"]["sign"],
+            "jupiter_sign": d9["jupiter"]["sign"],
+        }
+
+    male_manglik = male_chart["manglik"]["traditional_indicator"]
+    female_manglik = female_chart["manglik"]["traditional_indicator"]
+    male_d9_manglik = male_chart["dosha_assessment"]["navamsa_review"]["manglik_indicator_in_d9"]
+    female_d9_manglik = female_chart["dosha_assessment"]["navamsa_review"]["manglik_indicator_in_d9"]
     return {
         "male": male_chart,
         "female": female_chart,
         "matching": matching,
+        "navamsa_comparison": {
+            "male": d9_summary(male_chart),
+            "female": d9_summary(female_chart),
+            "same_d9_moon_sign": male_d9["moon_sign"] == female_d9["moon_sign"],
+            "same_d9_seventh_house_sign": (
+                d9_summary(male_chart)["seventh_house_sign"]
+                == d9_summary(female_chart)["seventh_house_sign"]
+            ),
+            "note": "D9 की यह तुलना सहायक पारंपरिक समीक्षा है; इसे 36 गुणों में अंक नहीं जोड़े जाते और यह रिश्ते का निश्चित निर्णय नहीं है।"
+        },
         "manglik_comparison": {
             "male": male_chart["manglik"],
             "female": female_chart["manglik"],
-            "both_have_traditional_indicator": (
-                male_chart["manglik"]["traditional_indicator"]
-                and female_chart["manglik"]["traditional_indicator"]
-            ),
-            "either_has_traditional_indicator": (
-                male_chart["manglik"]["traditional_indicator"]
-                or female_chart["manglik"]["traditional_indicator"]
-            ),
-            "note": "मंगल दोष के नियम, अपवाद और निरस्तीकरण परंपरा/ज्योतिषी के अनुसार बदलते हैं; यह केवल प्रारंभिक संकेत है।"
+            "both_have_traditional_indicator": male_manglik and female_manglik,
+            "either_has_traditional_indicator": male_manglik or female_manglik,
+            "both_have_d9_indicator": bool(male_d9_manglik and female_d9_manglik),
+            "one_sided_d1_indicator": male_manglik != female_manglik,
+            "balanced_d1_manglik_is_only_a_candidate": bool(male_manglik and female_manglik),
+            "note": "D1 मंगल संकेत की दोनों ओर उपस्थिति को कुछ परंपराएँ संतुलन मानती हैं; यह स्वतः दोष-भंग नहीं। D9 सहायक cross-check है। नियम और अपवाद परंपरा के अनुसार बदलते हैं।"
         },
-        "method": "Lahiri sidereal / Swiss Ephemeris; whole-sign D1 houses; traditional approximate Ashtakoota"
+        "method": "Lahiri sidereal / Swiss Ephemeris; whole-sign D1 and D9 houses; traditional approximate Ashtakoota"
     }
 
 
