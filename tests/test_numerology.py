@@ -20,8 +20,8 @@ class ChaldeanNumerologyTests(unittest.TestCase):
         self.assertEqual(result["rules"]["master_rule"], "reduce")
 
     def test_bhagyank_uses_all_dob_digits(self):
-        result = calculate_chaldean(date(1990, 1, 1), "A")
-        self.assertEqual(result["bhagyank"]["digits"], "19900101")
+        result = calculate_chaldean(date(1990, 1, 2), "A")
+        self.assertEqual(result["bhagyank"]["digits"], "19900102")
         self.assertEqual(result["bhagyank"]["raw"], 22)
         self.assertEqual(result["bhagyank"]["value"], 22)
         self.assertTrue(result["bhagyank"]["master_number"])
