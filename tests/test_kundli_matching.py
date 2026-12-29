@@ -71,6 +71,41 @@ class AshtakootaRegressionTests(unittest.TestCase):
         self.assertEqual(result["kootas"][6]["score"], 7)
         self.assertEqual(result["kootas"][7]["score"], 0)
 
+    def test_yoni_uses_full_14_animal_matrix_and_enemy_pair_scores_zero(self):
+        # Ashwini = Horse; Hasta = Buffalo, a traditional enemy pair.
+        result = main.ashtakoota_match(chart(1, 0), chart(13, 5))
+        self.assertEqual(result["kootas"][3]["score"], 0)
+        self.assertEqual(result["yoni_animals"], {"male": "घोड़ा", "female": "भैंस"})
+
+    def test_graha_maitri_uses_both_natural_friendship_directions(self):
+        # Groom Gemini (Mercury), bride Cancer (Moon): friend/enemy pair.
+        result = main.ashtakoota_match(chart(1, 2), chart(2, 3))
+        self.assertEqual(result["kootas"][5]["score"], 2)
+        self.assertEqual(result["graha_maitri_relations"],
+                         {"groom_to_bride": "शत्रु", "bride_to_groom": "मित्र"})
+
+    def test_gana_direction_changes_score_when_roles_are_swapped(self):
+        deva_groom = main.ashtakoota_match(chart(1, 0), chart(2, 1))
+        manushya_groom = main.ashtakoota_match(chart(2, 1), chart(1, 0))
+        self.assertEqual(deva_groom["kootas"][4]["score"], 5)
+        self.assertEqual(manushya_groom["kootas"][4]["score"], 4)
+
+    def test_nadi_sequence_uses_traditional_star_groups(self):
+        self.assertEqual(main._NADI, [
+            "आदि","मध्य","अंत्य","अंत्य","मध्य","आदि","आदि","मध्य","अंत्य",
+            "अंत्य","मध्य","आदि","आदि","मध्य","अंत्य","अंत्य","मध्य","आदि",
+            "आदि","मध्य","अंत्य","अंत्य","मध्य","आदि","आदि","मध्य","अंत्य"
+        ])
+
+    def test_nadi_exception_does_not_restore_the_eight_points(self):
+        # Same Nadi and same Moon sign, but different Nakshatras: dosha is lifted;
+        # the original zero points remain zero under this convention.
+        result = main.ashtakoota_match(chart(1, 0), chart(7, 0))
+        self.assertTrue(result["nadi_dosha_present"])
+        self.assertTrue(result["nadi_dosha_cancelled"])
+        self.assertFalse(result["nadi_dosha"])
+        self.assertEqual(result["kootas"][7]["score"], 0)
+
     def test_18_plus_age_gate_rejects_minor_birth_dates(self):
         today = date.today()
         minor_birth = today - timedelta(days=17 * 365)
