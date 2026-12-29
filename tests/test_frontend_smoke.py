@@ -26,7 +26,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('id="rashiTime" type="time" required', self.html)
         self.assertIn('id="rashiPlace" type="text" placeholder="ग्राम/नगर, जिला, राज्य, भारत" required', self.html)
         self.assertIn('fetch("/api/avkahada"', self.html)
-        self.assertIn('जन्म राशि का परिणाम अवकहड़ा चक्र की गणना से समान रहेगा।', self.html)
+        self.assertIn('परिणाम अवकहड़ा चक्र की जन्म-गणना से समान रहेंगे।', self.html)
         self.assertNotIn('tropicalSunSign', self.html)
         self.assertNotIn('Western Tropical Sun Sign', self.html)
         self.assertIn('fetch("/api/avkahada"', self.html)
