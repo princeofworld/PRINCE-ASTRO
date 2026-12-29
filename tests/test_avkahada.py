@@ -82,6 +82,25 @@ class AvkahadaMappingTests(unittest.TestCase):
             {"Swiss Ephemeris", "Swiss Ephemeris · Moshier model", "JPL"},
         )
 
+    def test_medak_1998_birth_sample_has_rohini_pada_four_and_vu(self):
+        payload = main.AvkahadaRequest(
+            birth_date=date(1998, 8, 16),
+            birth_time=time(18, 30),
+            place="Medak, Telangana, India",
+            latitude=18.045,
+            longitude=78.265,
+            timezone_name="Asia/Kolkata",
+            time_is_approximate=True,
+        )
+        result = main.calculate_avkahada(payload)
+        self.assertAlmostEqual(result["moon"]["longitude"], 51.95467162, delta=0.0002)
+        self.assertEqual(result["moon"]["sign"], "वृषभ")
+        self.assertEqual(result["moon"]["nakshatra"]["name"], "रोहिणी")
+        self.assertEqual(result["moon"]["nakshatra"]["pada"], 4)
+        self.assertEqual(result["naming_syllable"]["devanagari"], "वू")
+        self.assertEqual([item["romanized"] for item in result["naming_syllables"]], ["O", "Va", "Vi", "Vu"])
+        self.assertTrue(any("जन्म समय अनुमानित है" in warning for warning in result["warnings"]))
+
     def test_api_warns_when_birth_time_is_missing(self):
         payload = main.AvkahadaRequest(
             birth_date=date(2000, 1, 1),
