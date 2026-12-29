@@ -36,6 +36,12 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn("degree_dms", self.html)
         self.assertIn("navamsa_comparison", self.html)
 
+    def test_birth_chart_shows_house_cusps_and_astronomical_verification(self):
+        self.assertIn("data.house_cusps", self.html)
+        self.assertIn("ascendant_geometric_cross_check", self.html)
+        self.assertIn("local_utc_offset_minutes", self.html)
+        self.assertIn("julian_day_tt", self.html)
+
     def test_pdf_daily_horoscope_and_translation_are_wired(self):
         self.assertIn("html2pdf.bundle.min.js", self.html)
         self.assertIn('fetch("/api/daily-rashifal?', self.html)
