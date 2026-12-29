@@ -24,22 +24,27 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('id="rashiName"', self.html)
         self.assertIn('id="rashiTime"', self.html)
         self.assertIn('id="rashiPlace"', self.html)
-        self.assertIn('tropicalSunSign', self.html)
+        self.assertIn('id="rashiTime" type="time" required', self.html)
+        self.assertIn('id="rashiPlace" type="text" placeholder="ग्राम/नगर, जिला, राज्य, भारत" required', self.html)
+        self.assertIn('fetch("/api/avkahada"', self.html)
+        self.assertIn('जन्म राशि का परिणाम अवकहड़ा चक्र की गणना से समान रहेगा।', self.html)
+        self.assertNotIn('tropicalSunSign', self.html)
+        self.assertNotIn('Western Tropical Sun Sign', self.html)
         self.assertIn('lookupNaamRashi', self.html)
         self.assertIn('fetch("/api/avkahada"', self.html)
-        self.assertIn('Exact Vedic Janma Rashi is not calculated', self.html)
+        self.assertIn('वैदिक जन्म राशि निकालने के लिए जन्म तारीख के साथ सही जन्म समय और जन्म स्थान दोनों भरें।', self.html)
 
 
 
 
     def test_naam_rashi_output_explains_name_syllable_is_not_birth_moon_sign(self):
         self.assertIn('syllable:matched[0].roman', self.html)
-        self.assertIn('Opening sound: "+naam.syllable.toUpperCase()', self.html)
-        self.assertIn('This traditional name-syllable match is not the birth Moon sign (Janma Rashi).', self.html)
+        self.assertIn('शुरुआती उच्चारण: "+naam.syllable.toUpperCase()', self.html)
+        self.assertIn('यह नाम के उच्चारण पर आधारित है, जन्म की चंद्र राशि नहीं।', self.html)
 
     def test_rashi_disclaimer_is_single_and_header_translation_is_clean(self):
         self.assertEqual(self.html.count('id="rashiDisclaimer"'), 1)
-        self.assertEqual(self.html.count('Disclaimer: DOB-only result'), 1)
+        self.assertEqual(self.html.count('भारतीय वैदिक निरयन पद्धति (लाहिड़ी अयनांश):'), 1)
         self.assertIn('aria-label="PRINCE ASTRO"', self.html)
         self.assertIn('class="brand-logo notranslate" translate="no"', self.html)
         self.assertIn('aria-label="Select language" title="Select language"', self.html)
@@ -52,7 +57,7 @@ class FrontendSmokeTests(unittest.TestCase):
 
     def test_rashi_and_avkahada_geocoding_errors_keep_results_readable(self):
         self.assertIn('Birthplace could not be resolved. Enter the full City, State, Country', self.html)
-        self.assertIn('Your DOB and Naam-Rashi results are still available.', self.html)
+        self.assertIn('जन्म राशि की गणना नहीं हो सकी।', self.html)
         self.assertIn('Your birth details remain in the form.', self.html)
         self.assertNotIn('out.textContent="Avkahada result could not be calculated: "+error.message', self.html)
 
