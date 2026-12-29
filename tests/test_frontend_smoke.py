@@ -62,6 +62,8 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('geocoding-api.open-meteo.com/v1/search?name=', self.html)
         self.assertIn('api.dharun.dev/v1/lgd/villages?q=', self.html)
         self.assertIn('const [fallbackData,lgdData]=await Promise.all(providers)', self.html)
+        self.assertIn('/api/locations/search?q=', self.html)
+        self.assertIn('directoryData?.results', self.html)
         self.assertIn('official LGD village', self.html)
         self.assertIn('item.village_name_english||item.villageNameEnglish', self.html)
         self.assertIn('item.district_name_english||item.districtNameEnglish', self.html)
