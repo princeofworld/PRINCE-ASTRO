@@ -815,28 +815,40 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
   const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;out.appendChild(el);return el;};
   const sun=tropicalSunSign(dob);
   if(!sun){add("p","Please enter a valid date of birth.");return;}
-  add("h3","DOB-based Sun-sign · approximate tropical zodiac");
-  add("h2",sun.hi+" · "+sun.en);
-  add("p","This date-only result is a Western tropical Sun-sign estimate, not the Vedic sidereal Moon Janma Rashi.");
-  if(name){
-   const naam=lookupNaamRashi(name);
-   add("h3","Naam-Rashi · approximate starting-syllable lookup");
-   if(naam.status==="matched")add("p","Opening sound: "+naam.syllable.toUpperCase()+" · Naam-Rashi association: "+naam.sign+". This traditional name-syllable match is not the birth Moon sign (Janma Rashi).");
-   else if(naam.status==="ambiguous")add("p","Naam-Rashi is ambiguous for this starting syllable ("+naam.signs.join(", ")+"). Regional syllable lists differ.");
-   else add("p","No reliable starting-syllable match found. Try the traditional Hindi or Roman syllable used for the name.");
-  }
+
+  // When exact birth time and place are supplied, Janma Rashi (sidereal Moon)
+  // is the primary result. Tropical Sun-sign is shown separately to avoid confusion.
+  const showSunSign=()=>{
+   add("h3","Western Tropical Sun Sign · DOB-based");
+   add("h2",sun.hi+" · "+sun.en);
+   add("p","This is the Western tropical Sun-sign based on date of birth. It is NOT the Vedic Janma Rashi (sidereal Moon sign).");
+  };
+
   if(birthTime&&place){
-   add("h3","Vedic Janma Rashi · sidereal Moon");
-   const status=add("p","Calculating from the supplied birth details…");
+   add("h3","Vedic Janma Rashi · Sidereal Moon");
+   const status=add("p","Calculating from this person's exact birth date, time and place…");
    try{
     const response=await fetch("/api/avkahada",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({birth_date:dob,birth_time:birthTime,place,latitude:document.getElementById("rashiPlace").dataset.geoLat?Number(document.getElementById("rashiPlace").dataset.geoLat):null,longitude:document.getElementById("rashiPlace").dataset.geoLon?Number(document.getElementById("rashiPlace").dataset.geoLon):null})});
     const data=await response.json();
     if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Birth details could not be resolved.");
     status.textContent="Janma Rashi (sidereal Moon): "+data.moon.sign+" · Nakshatra: "+data.moon.nakshatra.name+" · Pada: "+data.moon.nakshatra.pada;
     add("p","Birth place: "+data.resolved_place+" · Timezone: "+data.timezone+" · Moon longitude: "+data.moon.longitude.toFixed(6)+"°");
-   }catch(error){status.textContent="Birthplace could not be resolved. Enter the full City, State, Country (for example, Medak, Telangana, India) and try again. Your DOB and Naam-Rashi results are still available.";}
+   }catch(error){
+    status.textContent="Vedic Janma Rashi could not be calculated. Check the full birth place (village/city, state, country) and exact local birth time, then try again. The Western Sun-sign remains separate below.";
+   }
+   showSunSign();
   }else{
-   add("p","Exact Vedic Janma Rashi is not calculated: enter BOTH exact birth time and birth place. DOB alone cannot determine the sidereal Moon sign.");
+   showSunSign();
+   add("h3","Vedic Janma Rashi · Sidereal Moon");
+   add("p","Not calculated: enter BOTH the exact birth time and birth place. Date of birth alone cannot determine the Vedic Moon sign.");
+  }
+
+  if(name){
+   const naam=lookupNaamRashi(name);
+   add("h3","Naam-Rashi · approximate starting-syllable lookup");
+   if(naam.status==="matched")add("p","Opening sound: "+naam.syllable.toUpperCase()+" · Naam-Rashi association: "+naam.sign+". This traditional name-syllable match is not the birth Moon sign (Janma Rashi).");
+   else if(naam.status==="ambiguous")add("p","Naam-Rashi is ambiguous for this starting syllable ("+naam.signs.join(", ")+"). Regional syllable lists differ.");
+   else add("p","No reliable starting-syllable match found. Try the traditional Hindi or Roman syllable used for the name.");
   }
   // The single persistent disclaimer is rendered in the form, not appended per lookup.
  });
