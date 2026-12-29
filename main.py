@@ -123,6 +123,57 @@ def degree_components(degrees: float) -> dict[str, Any]:
     return {"degrees": whole, "minutes": minutes, "seconds": seconds,
             "text": f"{whole}° {minutes:02d}′ {seconds:05.2f}″"}
 
+
+def navamsa_sign_index(longitude: float) -> int:
+    """Return the D9 sign index using nine equal 3°20′ divisions per D1 sign."""
+    value = norm(longitude)
+    sign_index = int(value // 30.0)
+    navamsa_part = min(8, int((value % 30.0) / (30.0 / 9.0)))
+    return (sign_index * 9 + navamsa_part) % 12
+
+
+def navamsa_degree(longitude: float) -> float:
+    """Degree within the D9 sign, from 0° to just under 30°."""
+    within_sign = norm(longitude) % 30.0
+    return ((within_sign % (30.0 / 9.0)) * 9.0)
+
+
+def build_navamsa_chart(planets: list[dict[str, Any]],
+                        ascendant_longitude: float) -> dict[str, Any]:
+    """Build a whole-sign D9 chart without altering the D1 placements."""
+    lagna_index = navamsa_sign_index(ascendant_longitude)
+    d9_planets = []
+    for planet in planets:
+        d9_sign = navamsa_sign_index(planet["longitude"])
+        d9_degree = navamsa_degree(planet["longitude"])
+        d9_planets.append({
+            "name": planet["name"],
+            "sign": SIGNS[d9_sign],
+            "sign_index": d9_sign,
+            "degree": round(d9_degree, 6),
+            "degree_dms": degree_components(d9_degree),
+            "house": ((d9_sign - lagna_index) % 12) + 1,
+            "retrograde": planet.get("retrograde", False),
+        })
+    houses = [
+        {"house": house, "sign": SIGNS[(lagna_index + house - 1) % 12],
+         "planets": [p["name"] for p in d9_planets if p["house"] == house]}
+        for house in range(1, 13)
+    ]
+    return {
+        "chart": "D9 Navamsa",
+        "house_method": "Whole-sign houses from Navamsa Lagna",
+        "ascendant": {"sign": SIGNS[lagna_index], "sign_index": lagna_index,
+                      "degree": round(navamsa_degree(ascendant_longitude), 6)},
+        "moon_sign": next(p["sign"] for p in d9_planets if p["name"] == "चंद्र"),
+        "mars": next(p for p in d9_planets if p["name"] == "मंगल"),
+        "venus": next(p for p in d9_planets if p["name"] == "शुक्र"),
+        "jupiter": next(p for p in d9_planets if p["name"] == "गुरु"),
+        "planets": d9_planets,
+        "houses": houses,
+        "seventh_house": houses[6],
+    }
+
 app = FastAPI(title="PRINCE ASTRO API", version="0.3.0",
               description="Sidereal birth-chart calculations using Swiss Ephemeris.")
 
@@ -170,11 +221,40 @@ def _within_node_axis(planet_longitudes: list[float], rahu: float, ketu: float) 
 
 
 def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[str, Any]],
-                                  asc_sign_index: int) -> dict[str, Any]:
+                                  asc_sign_index: int,
+                                  navamsa: dict[str, Any] | None = None) -> dict[str, Any]:
     """Screen selected widely-used traditional indicators; never present this as exhaustive."""
     items = []
     detected_keys: set[str] = set()
     by_name = {p["name"]: p for p in planets}
+    d9_planets = {p["name"]: p for p in (navamsa or {}).get("planets", [])}
+    d9_mars = d9_planets.get("मंगल")
+    d9_moon = d9_planets.get("चंद्र")
+    d9_venus = d9_planets.get("शुक्र")
+    d9_manglik_placements = {}
+    if d9_mars and d9_moon and d9_venus and navamsa:
+        d9_lagna = navamsa["ascendant"]["sign_index"]
+        d9_manglik_placements = {
+            "Navamsa Lagna": ((d9_mars["sign_index"] - d9_lagna) % 12) + 1,
+            "Navamsa Moon": ((d9_mars["sign_index"] - d9_moon["sign_index"]) % 12) + 1,
+            "Navamsa Venus": ((d9_mars["sign_index"] - d9_venus["sign_index"]) % 12) + 1,
+        }
+    d9_manglik = any(house in {1, 2, 4, 7, 8, 12}
+                     for house in d9_manglik_placements.values())
+    mars_sign = by_name["मंगल"]["sign_index"]
+    jupiter_sign = by_name["गुरु"]["sign_index"]
+    jupiter_to_mars_house = ((mars_sign - jupiter_sign) % 12) + 1
+    jupiter_influences_mars = jupiter_to_mars_house in {1, 5, 7, 9}
+    mars_natural_strength = mars_sign in {0, 7, 9}  # own signs Aries/Scorpio; exaltation Capricorn
+    manglik_cancellation_candidates = []
+    if mars_natural_strength:
+        manglik_cancellation_candidates.append(
+            "D1 में मंगल अपनी राशि (मेष/वृश्चिक) या उच्च राशि (मकर) में है"
+        )
+    if jupiter_influences_mars:
+        manglik_cancellation_candidates.append(
+            "D1 में गुरु की युति/पाराशरी दृष्टि मंगल पर है"
+        )
     def add(name: str, reason: str, key: str, status: str = "संभावित पारंपरिक संकेत मिला") -> None:
         if status == "संभावित पारंपरिक संकेत मिला":
             detected_keys.add(key)
@@ -187,7 +267,18 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
             f"{label}: {house}वाँ भाव" for label, house in manglik["placements"].items()
             if house in {1, 2, 4, 7, 8, 12}
         )
-        add("मंगल दोष", placements, "manglik")
+        d9_summary = (
+            " D9 में मंगल भाव: " + ", ".join(
+                f"{label}: {house}वाँ" for label, house in d9_manglik_placements.items()
+            ) + ("; D9 में भी सूचीबद्ध भाव-संकेत है।" if d9_manglik else "; D9 में सूचीबद्ध भाव-संकेत दोहराया नहीं गया।")
+            if d9_manglik_placements else " D9 गणना उपलब्ध नहीं।"
+        )
+        candidate_summary = (
+            " संभावित शमन-संकेत: " + "; ".join(manglik_cancellation_candidates) + "."
+            if manglik_cancellation_candidates else
+            " चुने गए सरल शमन-संकेत नहीं मिले; इससे अन्य परंपरागत अपवाद सिद्ध/निरस्त नहीं होते."
+        )
+        add("मंगल दोष", placements + "." + d9_summary + candidate_summary, "manglik")
     else:
         add("मंगल दोष की प्रारंभिक जाँच",
             "लग्न, चंद्र और शुक्र से सूचीबद्ध भावों में इस सरल जाँच को संकेत नहीं मिला।",
@@ -248,9 +339,17 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
             "guru_ketu": "गुरु-केतु युति", "shrapit": "श्रापित योग",
             "angarak": "अंगारक योग", "kemadruma": "केमद्रुम योग"
         }.items() if key not in detected_keys],
-        "not_assessed": ["पितृ दोष (एक सार्वभौमिक गणितीय नियम नहीं)", "नवांश/D9 आधारित दोष-भंग",
-                         "दशा-आधारित दोष", "विभिन्न क्षेत्रीय/परंपरागत दोष और अपवाद"],
-        "note": "ये केवल सीमित D1/राशि-आधारित पारंपरिक संकेत हैं। ग्रह-बल, दृष्टि, युति के अलग नियम, नवांश, दशा, दोष-भंग और परंपरा की पुष्टि के बिना अंतिम निर्णय न मानें।",
+        "not_assessed": ["पितृ दोष (एक सार्वभौमिक गणितीय नियम नहीं)", "दशा-आधारित दोष",
+                         "विभिन्न क्षेत्रीय/परंपरागत दोष और अपवाद"],
+        "navamsa_review": {
+            "available": bool(navamsa),
+            "manglik_placements": d9_manglik_placements,
+            "manglik_indicator_in_d9": d9_manglik if d9_manglik_placements else None,
+            "manglik_d1_and_d9_both_indicated": bool(manglik["traditional_indicator"] and d9_manglik),
+            "manglik_cancellation_candidates": manglik_cancellation_candidates,
+            "note": "D9 केवल सहायक cross-check है। D9 में संकेत न मिलना D1 दोष को अपने-आप रद्द नहीं करता; सूचीबद्ध शमन-संकेत अंतिम दोष-भंग निर्णय नहीं हैं।"
+        },
+        "note": "ये चुने हुए D1 और D9 पारंपरिक संकेत हैं। अलग ग्रंथ/परंपरा में नियम और अपवाद बदलते हैं; ग्रह-बल, दृष्टि, युति, दशा और संपूर्ण कुंडली के बिना अंतिम निर्णय न मानें।",
     }
 
 
@@ -517,6 +616,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
         tithi_paksha_number = ((tithi_number - 1) % 15) + 1
         tithi_label = tithi_names[tithi_paksha_number - 1]
         manglik = manglik_assessment(planets, int(ascendant // 30))
+        navamsa = build_navamsa_chart(planets, ascendant)
 
         return {
             "name": payload.name.strip(),
@@ -535,6 +635,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "ascendant": {**sign_info(ascendant), "nakshatra": nakshatra_info(ascendant),
                           "degree_dms": degree_components(ascendant)},
             "midheaven": sign_info(mc),
+            "navamsa": navamsa,
             "moon_sign": sign_info(longitudes["चंद्र"])["sign"],
             "moon_nakshatra": nakshatra_info(longitudes["चंद्र"]),
             "tithi": {"name": tithi_label, "paksha": paksha, "number": tithi_paksha_number,
@@ -570,7 +671,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "dosha_assessment": build_kundli_dosha_assessment(manglik, [
                 {**planet, "house": ((planet["sign_index"] - int(ascendant // 30)) % 12) + 1}
                 for planet in planets
-            ], int(ascendant // 30)),
+            ], int(ascendant // 30), navamsa),
             "chart_method": "D1 whole-sign house mapping from sidereal Lahiri Lagna; Placidus cusps are supplementary only and fall back to whole-sign cusps where unavailable.",
             "calculation_note": "गणना निरयन राशि-पद्धति और लाहिड़ी अयनांश पर आधारित है। परिणाम जन्म समय, जन्मस्थान के निर्देशांक और स्थानीय समय-क्षेत्र की शुद्धता पर निर्भर करते हैं।"
         }
