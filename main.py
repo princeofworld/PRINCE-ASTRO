@@ -124,6 +124,22 @@ def degree_components(degrees: float) -> dict[str, Any]:
             "text": f"{whole}° {minutes:02d}′ {seconds:05.2f}″"}
 
 
+def calculate_ascendant_geometric_check(julian_day_ut: float, latitude: float,
+                                        longitude: float, ayanamsha: float) -> float:
+    """Independent spherical-horizon/ecliptic intersection check of the sidereal ascendant."""
+    ecliptic = swe.calc_ut(julian_day_ut, swe.ECL_NUT, swe.FLG_SWIEPH)[0]
+    true_obliquity = math.radians(ecliptic[1])
+    # swe.sidtime() returns Greenwich apparent sidereal time in hours.
+    local_sidereal_degrees = (swe.sidtime(julian_day_ut) * 15.0 + longitude) % 360.0
+    theta = math.radians(local_sidereal_degrees)
+    phi = math.radians(latitude)
+    a = math.cos(phi) * math.cos(theta)
+    b = (math.cos(phi) * math.sin(theta) * math.cos(true_obliquity)
+         + math.sin(phi) * math.sin(true_obliquity))
+    tropical_ascendant = math.degrees(math.atan2(a, -b)) % 360.0
+    return norm(tropical_ascendant - ayanamsha)
+
+
 def navamsa_sign_index(longitude: float) -> int:
     """Return the D9 sign index using nine equal 3°20′ divisions per D1 sign."""
     value = norm(longitude)
@@ -675,7 +691,8 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             payload.birth_date, payload.birth_time, timezone_name
         )
         utc_dt = local_dt.astimezone(timezone.utc)
-        hour = utc_dt.hour + utc_dt.minute / 60 + utc_dt.second / 3600
+        hour = (utc_dt.hour + utc_dt.minute / 60 + utc_dt.second / 3600
+                + utc_dt.microsecond / 3_600_000_000)
         jd = swe.julday(utc_dt.year, utc_dt.month, utc_dt.day, hour, swe.GREG_CAL)
 
         swe.set_sid_mode(swe.SIDM_LAHIRI)
@@ -700,6 +717,13 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             house_cusps_system = "Whole-sign fallback; Placidus unavailable at this latitude"
         ascendant = norm(angles[0])
         mc = norm(angles[1])
+        geometric_ascendant = calculate_ascendant_geometric_check(
+            jd, latitude, birth_longitude, ayanamsha
+        )
+        ascendant_check_difference = abs(
+            (geometric_ascendant - ascendant + 180.0) % 360.0 - 180.0
+        )
+        delta_t_seconds = swe.deltat(jd) * 86400.0
         sun_moon_gap = norm(longitudes["चंद्र"] - longitudes["सूर्य"])
         tithi_number = int(sun_moon_gap // 12) + 1
         paksha = "शुक्ल पक्ष" if sun_moon_gap < 180 else "कृष्ण पक्ष"
@@ -722,11 +746,21 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "resolved_coordinates": {"latitude": latitude, "longitude": birth_longitude},
             "timezone": timezone_name,
             "utc_datetime": utc_dt.isoformat(),
+            "julian_day_ut": round(jd, 8),
+            "julian_day_tt": round(jd + swe.deltat(jd), 8),
+            "delta_t_seconds": round(delta_t_seconds, 3),
+            "local_utc_offset_minutes": int(local_dt.utcoffset().total_seconds() // 60),
             "ayanamsha_degrees": round(ayanamsha, 8),
             "ayanamsha_source": ephemeris_source(ayanamsha_flags),
             "dst_ambiguous_local_time": dst_ambiguous,
             "ascendant": {**sign_info(ascendant), "nakshatra": nakshatra_info(ascendant),
                           "degree_dms": degree_components(ascendant)},
+            "ascendant_geometric_cross_check": {
+                "longitude": round(geometric_ascendant, 8),
+                "difference_degrees": round(ascendant_check_difference, 8),
+                "within_0_02_degree": ascendant_check_difference <= 0.02,
+                "method": "Spherical horizon/ecliptic intersection using local apparent sidereal time; geometry cross-check, not a second ephemeris engine."
+            },
             "midheaven": sign_info(mc),
             "navamsa": navamsa,
             "moon_sign": sign_info(longitudes["चंद्र"])["sign"],
@@ -738,17 +772,28 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
                  "house": ((planet["sign_index"] - int(ascendant // 30)) % 12) + 1}
                 for planet in planets
             ],
-            "house_cusps": house_cusps,
+            "house_cusps": [
+                {**sign_info(float(cusp)), "house": index + 1,
+                 "degree_dms": degree_components(float(cusp))}
+                for index, cusp in enumerate(placidus_cusps if house_cusps_system.startswith("Placidus") else whole_sign_cusps)
+            ],
             "house_cusps_system": house_cusps_system,
-            "whole_sign_house_cusps": [sign_info(float(cusp)) for cusp in whole_sign_cusps],
+            "whole_sign_house_cusps": [
+                {**sign_info(float(cusp)), "house": index + 1,
+                 "degree_dms": degree_components(float(cusp))}
+                for index, cusp in enumerate(whole_sign_cusps)
+            ],
             "ephemeris_verification": {
-                "engine": "Swiss Ephemeris",
+                "engine": "PySwissEph / Swiss Ephemeris calculation library",
                 "planet_sources": planet_sources,
                 "ayanamsha_source": ephemeris_source(ayanamsha_flags),
                 "all_planets_use_swiss_ephemeris": all(
                     source == "Swiss Ephemeris" for source in planet_sources.values()
                 ),
-                "note": "Swiss Ephemeris may report Moshier fallback if its ephemeris files are unavailable; the actual returned source is reported per body."
+                "all_planets_use_swiss_ephemeris_files": all(
+                    source == "Swiss Ephemeris" for source in planet_sources.values()
+                ),
+                "note": "The library can fall back to its built-in Moshier algorithm when Swiss .se1 files are not installed. The actual returned source is reported per body; do not describe a Moshier result as a Swiss-file result."
             },
             "house_signs": [
                 {"house": house, "sign": SIGNS[(int(ascendant // 30) + house - 1) % 12]}
