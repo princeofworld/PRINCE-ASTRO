@@ -718,11 +718,25 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
         5.0 if {_GANA[mi],_GANA[fi]} == {"देव","मनुष्य"} else
         1.0 if {_GANA[mi],_GANA[fi]} == {"मनुष्य","राक्षस"} else 0.0)
     nadi = 8.0 if _NADI[mi] != _NADI[fi] else 0.0
+    nadi_dosha = nadi == 0.0
+    nadi_exceptions = _nadi_cancellation_reasons(male, female) if nadi_dosha else []
+    nadi_cancelled = bool(nadi_exceptions)
     # Bhakoot: 2/12, 5/9 and 6/8 Moon-sign relationships are traditionally dosha pairs.
     distance = (fmoon - mmoon) % 12 + 1
     reverse_distance = (mmoon - fmoon) % 12 + 1
     bhakoot_bad = (distance, reverse_distance) in {(2,12),(5,9),(6,8)}
+    ml, fl = _SIGN_LORD[mmoon], _SIGN_LORD[fmoon]
+    if ml == fl:
+        bhakoot_exception = "दोनों चंद्र राशियों का स्वामी एक ही ग्रह है।"
+    else:
+        m_to_f = "मित्र" if fl in _FRIENDS[ml]["मित्र"] else "शत्रु" if fl in _FRIENDS[ml]["शत्रु"] else "सम"
+        f_to_m = "मित्र" if ml in _FRIENDS[fl]["मित्र"] else "शत्रु" if ml in _FRIENDS[fl]["शत्रु"] else "सम"
+        bhakoot_exception = ("दोनों चंद्र-राशि स्वामी परस्पर प्राकृतिक मित्र हैं।"
+                             if m_to_f == f_to_m == "मित्र" else None)
+    bhakoot_cancelled = bool(bhakoot_bad and bhakoot_exception)
     bhakoot = 0.0 if bhakoot_bad else 7.0
+    adjusted_nadi = 8.0 if nadi_cancelled else nadi
+    adjusted_bhakoot = 7.0 if bhakoot_cancelled else bhakoot
     ml, fl = _SIGN_LORD[mmoon], _SIGN_LORD[fmoon]
     if ml == fl: maitri = 5.0
     else:
@@ -740,6 +754,7 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
         _koota("नाड़ी / Nadi",nadi,8,"नक्षत्र की आदि, मध्य या अंत्य नाड़ी से।"),
     ]
     total = round(sum(x["score"] for x in items), 1)
+    adjusted_total = round(total - nadi + adjusted_nadi - bhakoot + adjusted_bhakoot, 1)
     dosha_findings = []
     if yoni == 0:
         dosha_findings.append({
@@ -748,26 +763,33 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
             "remedy": "यह केवल चुनी गई अष्टकूट तालिका का संकेत है; अलग परंपराओं में व्याख्या बदल सकती है। इसे किसी संबंध का अंतिम निर्णय न मानें।",
             "remedy_levels": remedy_levels_for("nadi"),
         })
-    if _NADI[mi] == _NADI[fi]:
+    if nadi_dosha:
         dosha_findings.append({
             "name": "नाड़ी दोष का पारंपरिक संकेत",
             "reason": "दोनों नक्षत्र एक ही नाड़ी वर्ग में हैं।",
-            "remedy": "अलग-अलग परंपराओं में नाड़ी दोष-भंग और उपाय के नियम अलग हैं। जरूरत हो तो पूरी कुंडली की समीक्षा कराएँ; कोई महँगी पूजा अनिवार्य न मानें।",
+            "status": "चुनी गई पद्धति में अपवाद लागू — संकेत शमित" if nadi_cancelled else "इस चुनी गई जाँच में अपवाद नहीं मिला",
+            "cancellation_reasons": nadi_exceptions,
+            "remedy": "नाड़ी दोष-भंग के नियम परंपरा के अनुसार बदलते हैं; इसे किसी रिश्ते का अंतिम निर्णय न मानें।",
             "remedy_levels": remedy_levels_for("nadi"),
         })
     if bhakoot_bad:
         dosha_findings.append({
             "name": "भकूट दोष का पारंपरिक संकेत",
             "reason": "चंद्र राशियों का संबंध पारंपरिक 2/12, 5/9 या 6/8 वर्ग में आया है।",
-            "remedy": "परंपरा मानते हों तो शिव-पार्वती का स्मरण/प्रार्थना कर सकते हैं। पहले पूरी कुंडली में दोष-भंग की जाँच जरूरी है; इसे रिश्ते के असफल होने का फैसला न मानें।",
+            "status": "चुनी गई पद्धति में अपवाद लागू — संकेत शमित" if bhakoot_cancelled else "इस चुनी गई जाँच में अपवाद नहीं मिला",
+            "cancellation_reasons": [bhakoot_exception] if bhakoot_cancelled else [],
+            "remedy": "भकूट दोष-भंग की परंपराएँ अलग हैं; इसे किसी रिश्ते का अंतिम निर्णय न मानें।",
             "remedy_levels": remedy_levels_for("bhakoot"),
         })
-    return {"total":total,"maximum":36,"kootas":items,"dosha_findings":dosha_findings,
-            "interpretation":"यह पारंपरिक अष्टकूट गुण-मिलान का अनुमानित स्कोर है; योनि और वश्य में सरलीकृत तालिकाएँ प्रयुक्त हैं। इसे विवाह होने/न होने की गारंटी न मानें।",
+    return {"total":total,"adjusted_total":adjusted_total,"maximum":36,"kootas":items,"dosha_findings":dosha_findings,
+            "cancellation_checks":{"nadi":{"raw_dosha":nadi_dosha,"cancelled":nadi_cancelled,"reasons":nadi_exceptions},
+                                   "bhakoot":{"raw_dosha":bhakoot_bad,"cancelled":bhakoot_cancelled,
+                                              "reasons":[bhakoot_exception] if bhakoot_cancelled else []}},
+            "interpretation":"कच्चा स्कोर परंपरागत अष्टकूट के 36 अंकों का है। समायोजित स्कोर केवल इस रिपोर्ट में घोषित नाड़ी/भकूट अपवादों को लागू करता है; अलग ग्रंथों/क्षेत्रीय परंपराओं में नियम बदल सकते हैं। इसे विवाह होने/न होने की गारंटी न मानें।",
             "moon_signs":{"male":SIGNS[mmoon],"female":SIGNS[fmoon]},
             "nakshatras":{"male":male["moon_nakshatra"]["name"],"female":female["moon_nakshatra"]["name"]},
-            "nadi_dosha":_NADI[mi] == _NADI[fi],
-            "bhakoot_dosha":bhakoot_bad,
+            "nadi_dosha":nadi_dosha,"nadi_cancelled":nadi_cancelled,
+            "bhakoot_dosha":bhakoot_bad,"bhakoot_cancelled":bhakoot_cancelled,
             "yoni_dosha":yoni == 0}
 
 @app.post("/api/kundli-match")
