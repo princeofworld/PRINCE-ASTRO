@@ -875,7 +875,7 @@ document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
   const letter=add("h2",data.naming_syllable.devanagari+" · "+data.naming_syllable.romanized);
   letter.style.cssText="font-size:clamp(30px,7vw,48px);color:var(--gold2);margin:14px 0";
   add("h3","नामकरण के चार पारंपरिक अक्षर — चारों विकल्प");
-  add("p","नीचे इसी जन्म नक्षत्र के चार पादों के चार अलग-अलग शुरुआती अक्षर हैं। मुख्य सुझाव जन्म के चंद्र-पाद का है; बाकी तीन वैकल्पिक नाम-अक्षर हैं। परंपरागत अवकहड़ा चक्र में चार पाद होते हैं, इसलिए पाँचवाँ अक्षर मानक सूची में नहीं जोड़ा गया है।");
+  add("p","नीचे इसी व्यक्ति की जन्म-तिथि, सही जन्म-समय और जन्म-स्थान से निकले चंद्र नक्षत्र के चारों पादों के अक्षर हैं। “मुख्य” अक्षर जन्म के वास्तविक चंद्र-पाद का है; बाकी तीन “अतिरिक्त विकल्प” हैं। हर व्यक्ति के लिए ये चार अक्षर उसके अपने Moon Nakshatra और Pada से अलग-अलग निकलते हैं। परंपरागत अवकहड़ा चक्र में चार पाद होते हैं, इसलिए चार से अधिक अक्षर मानक सूची में नहीं जोड़े जाते।");
   const padaGrid=document.createElement("div");
   padaGrid.style.cssText="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 18px";
   (data.naming_syllables||[]).forEach(item=>{
@@ -885,7 +885,7 @@ document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
    const syllable=document.createElement("strong");syllable.textContent=item.devanagari;syllable.style.cssText="display:block;font-size:clamp(22px,5vw,32px);color:var(--gold2);line-height:1.5";
    const roman=document.createElement("small");roman.textContent=item.romanized;roman.style.cssText="display:block;color:var(--muted)";
    tile.append(pada,syllable,roman);
-   if(item.pada===data.moon.nakshatra.pada){const selected=document.createElement("small");selected.textContent="मुख्य";selected.style.cssText="display:block;color:var(--gold2);font-weight:800;margin-top:4px";tile.appendChild(selected);}
+   const selected=document.createElement("small");selected.textContent=item.pada===data.moon.nakshatra.pada?"मुख्य नामाक्षर":"अतिरिक्त विकल्प";selected.style.cssText="display:block;color:"+(item.pada===data.moon.nakshatra.pada?"var(--gold2)":"var(--muted)")+";font-weight:800;margin-top:4px";tile.appendChild(selected);
    padaGrid.appendChild(tile);
   });
   out.appendChild(padaGrid);
