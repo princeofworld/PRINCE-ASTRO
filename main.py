@@ -75,13 +75,15 @@ def manglik_assessment(planets: list[dict[str, Any]], asc_sign_index: int) -> di
         mitigation_candidates.append("गुरु की युति/पाराशरी 5वीं, 7वीं या 9वीं दृष्टि मंगल पर है; कुछ परंपराएँ इसे दोष-शमन मानती हैं।")
     if mars_sign == (moon["sign_index"] % 12):
         mitigation_candidates.append("मंगल और चंद्र एक राशि में हैं; इस अपवाद को कुछ परंपराएँ मानती हैं।")
+    if placements["लग्न / Ascendant"] == 2 and mars_sign in {2, 5}:
+        mitigation_candidates.append("मंगल लग्न से दूसरे भाव में मिथुन/कन्या राशि में है; यह एक प्रचलित क्षेत्रीय दोष-शमन नियम है।")
     return {
         "mars_house_from_lagna": placements["लग्न / Ascendant"],
         "placements": placements,
         "flags": flags,
         "traditional_indicator": any(flags.values()),
         "mitigation_candidates": mitigation_candidates,
-        "mitigation_note": "ये संभावित शमन-स्थितियाँ हैं, सार्वभौमिक दोष-भंग या स्वतः रद्दीकरण नहीं। अलग ग्रंथ/क्षेत्रीय पद्धतियाँ अलग परिणाम दे सकती हैं।",
+        "mitigation_note": "ये संभावित शमन-स्थितियाँ हैं, सार्वभौमिक दोष-भंग या स्वतः रद्दीकरण नहीं। अलग ग्रंथ/क्षेत्रीय पद्धतियाँ अलग परिणाम दे सकती हैं। उम्र 28 पर स्वतः दोष समाप्त मानने का नियम लागू नहीं किया गया है।",
         "method_note": "मंगल के 1, 2, 4, 7, 8 या 12वें भाव में होने की पारंपरिक जाँच; लग्न, चंद्र और शुक्र से अलग-अलग मत प्रचलित हैं। यह सरलीकृत संकेत है, अंतिम दोष-निर्णय नहीं।"
     }
 
@@ -203,7 +205,7 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
                               if p["name"] not in excluded and p["house"] in {1, 4, 7, 10}]
     aspecting_moon = []
     for p in planets:
-        if p["name"] in excluded:
+        if p["name"] in {"चंद्र", "राहु", "केतु"}:
             continue
         distance = ((moon["sign_index"] - p["sign_index"]) % 12) + 1
         if _parashari_aspects_sign(p["name"], distance):
