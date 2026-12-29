@@ -1350,9 +1350,14 @@ TITHI_NAMES = ["प्रतिपदा", "द्वितीया", "तृ�
                "अष्टमी", "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी",
                "पूर्णिमा/अमावस्या"]
 
-def build_daily_rashifal_for_date(today: date) -> dict[str, Any]:
-    """Build all twelve sign reports from one fixed 12:00 IST transit snapshot."""
-    jd = swe.julday(today.year, today.month, today.day, 6.5, swe.GREG_CAL)
+def build_daily_rashifal_for_date(today: date,
+                                  timezone_name: str = "Asia/Kolkata") -> dict[str, Any]:
+    """Build all twelve sign reports from local noon in the requested IANA timezone."""
+    local_noon = datetime.combine(today, time(12, 0), ZoneInfo(timezone_name))
+    utc_noon = local_noon.astimezone(timezone.utc)
+    utc_hour = (utc_noon.hour + utc_noon.minute / 60.0
+                + utc_noon.second / 3600.0 + utc_noon.microsecond / 3_600_000_000.0)
+    jd = swe.julday(utc_noon.year, utc_noon.month, utc_noon.day, utc_hour, swe.GREG_CAL)
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     tropical_flags = swe.FLG_SWIEPH | swe.FLG_SPEED
     # The basic API omits nutation; use the extended API with matching flags
@@ -1443,7 +1448,7 @@ def build_daily_rashifal_for_date(today: date) -> dict[str, Any]:
         "moon_nakshatra": nakshatra_info(moon_longitude),
         "tithi": {"name": TITHI_NAMES[tithi_paksha_number - 1],
                   "paksha": paksha, "number": tithi_paksha_number},
-        "snapshot_time": "12:00 Asia/Kolkata",
+        "snapshot_time": f"12:00 {timezone_name}",
         "transits": transits,
         "verification": {
             "engine": "Swiss Ephemeris",
@@ -1453,7 +1458,7 @@ def build_daily_rashifal_for_date(today: date) -> dict[str, Any]:
             "maximum_difference_arcseconds": round(max(verification_differences, default=0.0), 6)
         },
         "rashifal": items,
-        "calculation_note": "यह सामान्य दैनिक राशिफल दिन के 12:00 बजे IST के निरयन गोचर (लाहिड़ी अयनांश) और प्रत्येक राशि से ग्रहों के भाव-स्थान पर आधारित है। ग्रहों के अंशों का उसी Swiss Ephemeris के tropical longitude और matching flags वाले extended Lahiri ayanamsha से क्रॉस-चेक किया जाता है; यह अलग खगोलीय इंजन की पुष्टि नहीं है। यह पारंपरिक ज्योतिषीय व्याख्या है, वैज्ञानिक रूप से प्रमाणित भविष्यवाणी नहीं। व्यक्तिगत फल के लिए जन्मकुंडली, दशा और जन्मस्थान सहित विस्तृत गणना आवश्यक होती है।"
+        "calculation_note": "यह सामान्य दैनिक राशिफल चुने गए समय-क्षेत्र के स्थानीय 12:00 बजे के निरयन गोचर (लाहिड़ी अयनांश) और प्रत्येक राशि से ग्रहों के भाव-स्थान पर आधारित है। ग्रहों के अंशों का उसी Swiss Ephemeris के tropical longitude और matching flags वाले extended Lahiri ayanamsha से क्रॉस-चेक किया जाता है; यह अलग खगोलीय इंजन की पुष्टि नहीं है। यह पारंपरिक ज्योतिषीय व्याख्या है, वैज्ञानिक रूप से प्रमाणित भविष्यवाणी नहीं। व्यक्तिगत फल के लिए जन्मकुंडली, दशा और जन्मस्थान सहित विस्तृत गणना आवश्यक होती है।"
     }
 
 
@@ -1683,9 +1688,14 @@ def choghadiya(latitude: float = Query(..., ge=-90, le=90),
 
 
 @app.get("/api/daily-rashifal")
-def daily_rashifal() -> dict[str, Any]:
-    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
-    return build_daily_rashifal_for_date(today)
+def daily_rashifal(timezone_name: str = Query("Asia/Kolkata"),
+                   target_date: date | None = None) -> dict[str, Any]:
+    try:
+        zone = ZoneInfo(timezone_name)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="मान्य IANA time zone दें।") from exc
+    today = target_date or datetime.now(zone).date()
+    return build_daily_rashifal_for_date(today, timezone_name)
 
 
 @app.get("/")
