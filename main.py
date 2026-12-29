@@ -310,10 +310,46 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
         ("गुरु-केतु युति का संकेत", "गुरु", "केतु", "guru_ketu"),
         ("श्रापित योग", "शनि", "राहु", "shrapit"),
         ("अंगारक योग", "मंगल", "राहु", "angarak"),
+        ("मंगल-केतु युति का संकेत", "मंगल", "केतु", "angarak"),
+        ("शनि-केतु युति का संकेत", "शनि", "केतु", "shrapit"),
     ]:
         gap = _angle_distance(by_name[first]["longitude"], by_name[second]["longitude"])
         if gap <= 8:
             add(title, f"{first} और {second} के बीच लगभग {gap:.1f}° की युति (सरल 8° सीमा)।", key)
+
+    moon_saturn_gap = _angle_distance(by_name["चंद्र"]["longitude"], by_name["शनि"]["longitude"])
+    if moon_saturn_gap <= 8:
+        add("विष योग का संभावित संकेत",
+            f"चंद्रमा और शनि के बीच लगभग {moon_saturn_gap:.1f}° की युति (सरल 8° सीमा)।",
+            "vish")
+
+    # Pitru-related combinations are indicators only; traditions do not share
+    # one universally accepted mathematical definition.
+    ninth_sign_index = (asc_sign_index + 8) % 12
+    ninth_lord = _SIGN_LORD[ninth_sign_index]
+    pitru_indicators = []
+    for node in ("राहु", "केतु"):
+        if by_name[node]["house"] == 9:
+            pitru_indicators.append(f"{node} नवम भाव में")
+        sun_gap = _angle_distance(by_name["सूर्य"]["longitude"], by_name[node]["longitude"])
+        if sun_gap <= 12:
+            pitru_indicators.append(f"सूर्य-{node} लगभग {sun_gap:.1f}°")
+        lord_gap = _angle_distance(by_name[ninth_lord]["longitude"], by_name[node]["longitude"])
+        if lord_gap <= 8:
+            pitru_indicators.append(f"नवमेश {ninth_lord}-{node} लगभग {lord_gap:.1f}°")
+    ninth_lord_saturn_gap = _angle_distance(
+        by_name[ninth_lord]["longitude"], by_name["शनि"]["longitude"]
+    )
+    if ninth_lord_saturn_gap <= 8:
+        pitru_indicators.append(f"नवमेश {ninth_lord}-शनि लगभग {ninth_lord_saturn_gap:.1f}°")
+    if pitru_indicators:
+        items.append({
+            "name": "पितृ-संबंधी पारंपरिक संकेत (निश्चित दोष नहीं)",
+            "status": "समीक्षा योग्य संकेत",
+            "reason": "; ".join(pitru_indicators),
+            "remedy": "केवल इन संकेतों से पितृ दोष का अंतिम निर्णय नहीं किया जा सकता।",
+            "remedy_levels": remedy_levels_for("daily"),
+        })
 
     moon_house = by_name["चंद्र"]["house"]
     excluded = {"सूर्य", "चंद्र", "राहु", "केतु"}
@@ -324,23 +360,48 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
                          ((moon_house + 5) % 12) + 1, ((moon_house + 8) % 12) + 1}
     occupied_kendras = [p["name"] for p in planets
                         if p["name"] not in excluded and p["house"] in kendras_from_moon]
-    if not occupied_adjacent and not occupied_kendras:
+    lagna_kendras = {1, 4, 7, 10}
+    moon_in_lagna_kendra = moon_house in lagna_kendras
+    planets_in_lagna_kendras = [
+        p["name"] for p in planets
+        if p["name"] not in excluded and p["house"] in lagna_kendras
+    ]
+    kemadruma_cancellations = []
+    if moon_in_lagna_kendra:
+        kemadruma_cancellations.append("चंद्र लग्न से केंद्र में है")
+    if planets_in_lagna_kendras:
+        kemadruma_cancellations.append("लग्न से केंद्र में ग्रह: " + ", ".join(planets_in_lagna_kendras))
+    if occupied_adjacent:
+        kemadruma_cancellations.append("चंद्र से 2/12 में ग्रह: " + ", ".join(occupied_adjacent))
+    if occupied_kendras:
+        kemadruma_cancellations.append("चंद्र से केंद्र में ग्रह: " + ", ".join(occupied_kendras))
+    if not kemadruma_cancellations:
         add("केमद्रुम योग का संभावित संकेत",
-            "चंद्रमा से दूसरे/बारहवें भाव में पारंपरिक ग्रह नहीं और केंद्र में भी ग्रह नहीं मिले; शास्त्रीय अपवादों की पूरी जाँच अलग है।",
+            "चंद्र से 2/12 में ग्रह नहीं, चंद्र से केंद्र में ग्रह नहीं और चंद्र लग्न से केंद्र में नहीं है; यह प्रारंभिक D1 जाँच है।",
             "kemadruma")
+    else:
+        items.append({
+            "name": "केमद्रुम दोष-भंग की प्रारंभिक जाँच",
+            "status": "संभावित अपवाद/शमन संकेत",
+            "reason": "; ".join(kemadruma_cancellations),
+            "remedy": "ये चुने हुए पारंपरिक अपवाद हैं; पूरी कुंडली के बिना अंतिम निर्णय नहीं।",
+            "remedy_levels": remedy_levels_for("kemadruma"),
+        })
 
     return {
-        "checked": ["मंगल", "कालसर्प (राहु-केतु अक्ष)", "ग्रहण (सूर्य/चंद्र-राहु/केतु)",
-                    "गुरु-चांडाल", "गुरु-केतु युति", "श्रापित (शनि-राहु)", "अंगारक (मंगल-राहु)",
-                    "केमद्रुम (सरल चंद्र-आधारित जाँच)"],
+        "checked": ["मंगल (D1/D9 और चुने हुए शमन-संकेत)", "कालसर्प (राहु-केतु अक्ष)",
+                    "ग्रहण (सूर्य/चंद्र-राहु/केतु)", "गुरु-चांडाल", "गुरु-केतु युति",
+                    "श्रापित (शनि-राहु/केतु)", "अंगारक (मंगल-राहु/केतु)",
+                    "विष योग (चंद्र-शनि)", "पितृ-संबंधी संकेत (परंपरा-निर्भर)",
+                    "केमद्रुम और चुने हुए अपवाद"],
         "items": items,
         "not_found": [label for key, label in {
             "grahan": "ग्रहण योग", "guru_chandal": "गुरु-चांडाल योग",
             "guru_ketu": "गुरु-केतु युति", "shrapit": "श्रापित योग",
             "angarak": "अंगारक योग", "kemadruma": "केमद्रुम योग"
         }.items() if key not in detected_keys],
-        "not_assessed": ["पितृ दोष (एक सार्वभौमिक गणितीय नियम नहीं)", "दशा-आधारित दोष",
-                         "विभिन्न क्षेत्रीय/परंपरागत दोष और अपवाद"],
+        "not_assessed": ["पितृ दोष का अंतिम निर्णय (एक सार्वभौमिक गणितीय नियम नहीं)",
+                         "दशा-आधारित दोष", "विभिन्न क्षेत्रीय/परंपरागत दोष और अपवाद"],
         "navamsa_review": {
             "available": bool(navamsa),
             "manglik_placements": d9_manglik_placements,
