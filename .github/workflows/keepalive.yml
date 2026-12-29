@@ -1,0 +1,22 @@
+name: PRINCE ASTRO Keepalive
+
+on:
+  schedule:
+    - cron: "3,13,23,33,43,53 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping PRINCE ASTRO health endpoint
+        env:
+          HEALTH_URL: https://prince-astro.onrender.com/healthz
+        run: |
+          response=$(curl --fail --silent --show-error --max-time 30 "$HEALTH_URL")
+          echo "Health response: $response"
+          echo "$response" | grep -q '"status"[[:space:]]*:[[:space:]]*"ok"'
