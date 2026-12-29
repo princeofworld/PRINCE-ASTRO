@@ -218,5 +218,18 @@ class AshtakootaRegressionTests(unittest.TestCase):
         self.assertEqual(main._MAITRI_SCORE["चंद्र"]["शनि"], 0.5)
 
 
+    def test_manglik_second_house_gemini_regional_mitigation_is_reported(self):
+        planets = [
+            {"name": "मंगल", "sign_index": 2},
+            {"name": "चंद्र", "sign_index": 1},
+            {"name": "शुक्र", "sign_index": 5},
+            {"name": "गुरु", "sign_index": 8},
+        ]
+        result = main.manglik_assessment(planets, 1)
+        self.assertEqual(result["mars_house_from_lagna"], 2)
+        self.assertTrue(any("दूसरे भाव में मिथुन/कन्या" in x
+                            for x in result["mitigation_candidates"]))
+
+
 if __name__ == "__main__":
     unittest.main()
