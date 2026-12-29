@@ -30,6 +30,26 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('Exact Vedic Janma Rashi is not calculated', self.html)
 
 
+
+    def test_rashi_disclaimer_is_single_and_header_translation_is_clean(self):
+        self.assertEqual(self.html.count('id="rashiDisclaimer"'), 1)
+        self.assertEqual(self.html.count('Disclaimer: DOB-only result'), 1)
+        self.assertIn('aria-label="PRINCE ASTRO"', self.html)
+        self.assertIn('class="brand-logo notranslate" translate="no"', self.html)
+        self.assertIn('aria-label="Select language" title="Select language"', self.html)
+        self.assertIn('.goog-te-gadget{font:0 Inter,Arial,sans-serif!important;', self.html)
+
+    def test_naam_rashi_roman_a_is_backed_by_devanagari_syllable_table(self):
+        self.assertIn('["अ","मेष"]', self.html)
+        self.assertIn('["मेष","Chu Che Cho La Li Lu Le Lo A"]', self.html)
+        self.assertIn('x.roman!=="a" || devanagariSyllables.some(([syllable,sign])=>syllable==="अ" && sign===x.sign)', self.html)
+
+    def test_rashi_and_avkahada_geocoding_errors_keep_results_readable(self):
+        self.assertIn('Birthplace could not be resolved. Enter the full City, State, Country', self.html)
+        self.assertIn('Your DOB and Naam-Rashi results are still available.', self.html)
+        self.assertIn('Your birth details remain in the form.', self.html)
+        self.assertNotIn('out.textContent="Avkahada result could not be calculated: "+error.message', self.html)
+
     def test_avkahada_menu_and_birthplace_only_form_are_wired(self):
         self.assertIn('data-open-tool="avkahada"', self.html)
         self.assertIn('data-tool-panel="avkahada"', self.html)
