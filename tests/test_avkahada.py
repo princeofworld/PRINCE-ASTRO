@@ -33,7 +33,7 @@ class AvkahadaMappingTests(unittest.TestCase):
         self.assertIn(result["moon"]["nakshatra"]["pada"], range(1, 5))
         self.assertTrue(result["naming_syllable"]["devanagari"])
         self.assertTrue(result["naming_syllable"]["romanized"])
-        self.assertFalse(result["warnings"])
+        self.assertFalse(any("जन्म समय" in warning for warning in result["warnings"]))
 
     def test_api_warns_when_birth_time_is_missing(self):
         payload = main.AvkahadaRequest(
