@@ -206,6 +206,8 @@ class KundliRequest(BaseModel):
     birth_time: time
     place: str = Field(min_length=2, max_length=180)
     gender: str | None = Field(default=None, max_length=20)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
 
 
 def manglik_assessment(planets: list[dict[str, Any]], asc_sign_index: int) -> dict[str, Any]:
@@ -885,10 +887,21 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
         if payload.gender and payload.gender not in {"पुरुष", "महिला", "अन्य"}:
             raise ValueError("लिंग का विकल्प मान्य नहीं है।")
 
-        # Resolve birthplace; fall back if the primary geocoder is unavailable or rate-limited.
-        selected_place = geocode_birthplace(payload.place)
-        latitude = float(selected_place["lat"])
-        birth_longitude = float(selected_place["lon"])
+        # Prefer coordinates selected from the worldwide village/city autocomplete.
+        # Fall back to server-side geocoding for manually typed place names.
+        if (payload.latitude is None) != (payload.longitude is None):
+            raise ValueError("Latitude और longitude दोनों साथ दें।")
+        if payload.latitude is not None:
+            latitude = float(payload.latitude)
+            birth_longitude = float(payload.longitude)
+            selected_place = {
+                "lat": str(latitude), "lon": str(birth_longitude),
+                "display_name": payload.place,
+            }
+        else:
+            selected_place = geocode_birthplace(payload.place)
+            latitude = float(selected_place["lat"])
+            birth_longitude = float(selected_place["lon"])
         if not (-90 <= latitude <= 90 and -180 <= birth_longitude <= 180):
             raise ValueError("जन्मस्थान के निर्देशांक मान्य नहीं हैं।")
         timezone_name = resolve_timezone(latitude, birth_longitude)
