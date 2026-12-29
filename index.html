@@ -542,6 +542,11 @@ const houseHeading=document.createElement("h4");houseHeading.textContent="12 भ
 const houseTable=document.createElement("table");houseTable.style.cssText="width:100%;border-collapse:collapse";
 const houseHead=document.createElement("tr");["भाव","राशि","ग्रह"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";houseHead.appendChild(th)});houseTable.appendChild(houseHead);
 data.house_planets.forEach(h=>{const tr=document.createElement("tr");[h.house,h.sign,h.planets.length?h.planets.join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:7px;border-top:1px solid #51445e";tr.appendChild(td)});houseTable.appendChild(tr)});out.appendChild(houseTable);
+if(data.birth_paya){
+ const payaHeading=document.createElement("h4");payaHeading.textContent="जन्म पाया — "+data.birth_paya.name+" ("+data.birth_paya.english+")";payaHeading.style.color="#ffdf9a";out.appendChild(payaHeading);
+ const payaText=document.createElement("p");payaText.textContent="धातु: "+data.birth_paya.metal+" · लग्न: "+data.birth_paya.lagna_sign+" · चंद्र राशि: "+data.birth_paya.moon_sign+" · लग्न से चंद्र: "+data.birth_paya.moon_house_from_lagna+"वाँ भाव। "+data.birth_paya.method+" "+data.birth_paya.note;out.appendChild(payaText);
+}
+renderChartDoshas(out,data,"जन्मकुंडली");
 if(data.house_cusps&&data.house_cusps.length){
  const cuspHeading=document.createElement("h4");cuspHeading.textContent="भाव-संधि डिग्री (सहायक Placidus संदर्भ)";cuspHeading.style.color="#ffdf9a";out.appendChild(cuspHeading);
  const cuspNote=document.createElement("p");cuspNote.textContent="प्रदर्शित D1 ग्रह-भाव Whole Sign पद्धति से हैं। नीचे की cusp तालिका केवल अतिरिक्त संदर्भ है: "+data.house_cusps_system+".";out.appendChild(cuspNote);
@@ -884,6 +889,13 @@ document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
   const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;out.appendChild(el);return el;};
   add("h3","Avkahada Chakra — Naming Letter");
   add("p","चंद्र राशि: "+data.moon.sign+" · Nakshatra: "+data.moon.nakshatra.name+" ("+data.moon.nakshatra.number+"/27) · Pada: "+data.moon.nakshatra.pada);
+  if(data.birth_paya){
+   add("h3","जन्म पाया · "+data.birth_paya.name+" ("+data.birth_paya.english+")");
+   add("p","धातु: "+data.birth_paya.metal+" · लग्न: "+data.birth_paya.lagna_sign+" · चंद्र राशि: "+data.birth_paya.moon_sign+" · लग्न से चंद्र: "+data.birth_paya.moon_house_from_lagna+"वाँ भाव।");
+   add("p",data.birth_paya.method+" "+data.birth_paya.note);
+  }else{
+   add("p","जन्म पाया निकालने के लिए जन्मस्थान के निर्देशांक उपलब्ध नहीं हुए; सही गाँव/शहर और राज्य सहित स्थान दर्ज करें।");
+  }
   const letter=add("h2",data.naming_syllable.devanagari+" · "+data.naming_syllable.romanized);
   letter.style.cssText="font-size:clamp(30px,7vw,48px);color:var(--gold2);margin:14px 0";
   add("h3","नामकरण के 10 विकल्प — मुख्य अक्षर + राशि के 9 अक्षर");

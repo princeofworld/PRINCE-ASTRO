@@ -607,6 +607,36 @@ def remedy_levels_for(key: str) -> dict[str, Any]:
     }
 
 
+
+def calculate_birth_paya(moon_longitude: float, ascendant_longitude: float) -> dict[str, Any]:
+    """Traditional North-Indian birth-paya convention: Moon sign counted from Lagna sign."""
+    moon_sign_index = int(norm(moon_longitude) // 30.0)
+    lagna_sign_index = int(norm(ascendant_longitude) // 30.0)
+    moon_house_from_lagna = ((moon_sign_index - lagna_sign_index) % 12) + 1
+    mapping = {
+        1: ("स्वर्ण पाया", "सोना", "Swarna / Gold"),
+        6: ("स्वर्ण पाया", "सोना", "Swarna / Gold"),
+        11: ("स्वर्ण पाया", "सोना", "Swarna / Gold"),
+        2: ("रजत पाया", "चाँदी", "Rajata / Silver"),
+        5: ("रजत पाया", "चाँदी", "Rajata / Silver"),
+        9: ("रजत पाया", "चाँदी", "Rajata / Silver"),
+        3: ("ताम्र पाया", "ताँबा", "Tamra / Copper"),
+        7: ("ताम्र पाया", "ताँबा", "Tamra / Copper"),
+        10: ("ताम्र पाया", "ताँबा", "Tamra / Copper"),
+        4: ("लौह पाया", "लोहा", "Lauha / Iron"),
+        8: ("लौह पाया", "लोहा", "Lauha / Iron"),
+        12: ("लौह पाया", "लोहा", "Lauha / Iron"),
+    }
+    label, metal, english = mapping[moon_house_from_lagna]
+    return {
+        "name": label, "metal": metal, "english": english,
+        "moon_house_from_lagna": moon_house_from_lagna,
+        "moon_sign": SIGNS[moon_sign_index], "lagna_sign": SIGNS[lagna_sign_index],
+        "method": "चंद्र राशि को लग्न राशि से गिनकर Whole-sign पद्धति में पाया; 1/6/11 स्वर्ण, 2/5/9 रजत, 3/7/10 ताम्र, 4/8/12 लौह।",
+        "note": "यह उत्तर भारतीय जन्म-पाया की एक प्रचलित पारंपरिक पद्धति है। कुछ पंचांग नक्षत्र-आधारित अलग पद्धति अपनाते हैं; पाया अपने-आप में दोष या अशुभता का प्रमाण नहीं है।",
+    }
+
+
 def norm(degrees: float) -> float:
     return degrees % 360.0
 
@@ -838,6 +868,10 @@ def calculate_avkahada(payload: AvkahadaRequest) -> dict[str, Any]:
         moon_sign = sign_info(moon_longitude)
         nakshatra = nakshatra_info(moon_longitude)
         syllable = naming_syllable(nakshatra["number"], nakshatra["pada"])
+        birth_paya = None
+        if latitude is not None and longitude is not None:
+            _, birth_angles = swe.houses_ex(jd, latitude, longitude, b"W", swe.FLG_SIDEREAL)
+            birth_paya = calculate_birth_paya(moon_longitude, float(birth_angles[0]))
 
         warnings = []
         if payload.birth_time is None:
@@ -873,6 +907,7 @@ def calculate_avkahada(payload: AvkahadaRequest) -> dict[str, Any]:
                 "ephemeris_source": ephemeris_source(returned_flags),
             },
             "naming_syllable": syllable,
+            "birth_paya": birth_paya,
             "naming_syllables": [naming_syllable(nakshatra["number"], pada) for pada in range(1, 5)],
             "rashi_naming_syllables": [
                 naming_syllable((moon_sign["sign_index"] * 9 + offset) // 4 + 1,
@@ -997,6 +1032,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "navamsa": navamsa,
             "moon_sign": sign_info(longitudes["चंद्र"])["sign"],
             "moon_nakshatra": nakshatra_info(longitudes["चंद्र"]),
+            "birth_paya": calculate_birth_paya(longitudes["चंद्र"], ascendant),
             "tithi": {"name": tithi_label, "paksha": paksha, "number": tithi_paksha_number,
                       "lunar_day_number": tithi_number},
             "planets": [
