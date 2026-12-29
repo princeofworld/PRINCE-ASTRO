@@ -1918,3 +1918,7 @@ def contact_page() -> FileResponse:
 @app.get("/")
 def homepage() -> FileResponse:
     return FileResponse(ROOT / "index.html", headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0"})
+@app.get("/ads.txt", include_in_schema=False)
+def ads_txt() -> FileResponse:
+    return FileResponse(ROOT / "ads.txt", media_type="text/plain; charset=utf-8")
+         
