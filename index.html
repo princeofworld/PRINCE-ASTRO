@@ -402,8 +402,8 @@ const houseTable=document.createElement("table");houseTable.style.cssText="width
 const houseHead=document.createElement("tr");["भाव","राशि","ग्रह"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";houseHead.appendChild(th)});houseTable.appendChild(houseHead);
 data.house_planets.forEach(h=>{const tr=document.createElement("tr");[h.house,h.sign,h.planets.length?h.planets.join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:7px;border-top:1px solid #51445e";tr.appendChild(td)});houseTable.appendChild(tr)});out.appendChild(houseTable);
 if(data.house_cusps&&data.house_cusps.length){
- addReportHeading("भाव-संधि डिग्री (सहायक Placidus संदर्भ)","h4");
- addReportText("प्रदर्शित D1 ग्रह-भाव Whole Sign पद्धति से हैं। नीचे की cusp तालिका केवल अतिरिक्त संदर्भ है: "+data.house_cusps_system+".");
+ const cuspHeading=document.createElement("h4");cuspHeading.textContent="भाव-संधि डिग्री (सहायक Placidus संदर्भ)";cuspHeading.style.color="#ffdf9a";out.appendChild(cuspHeading);
+ const cuspNote=document.createElement("p");cuspNote.textContent="प्रदर्शित D1 ग्रह-भाव Whole Sign पद्धति से हैं। नीचे की cusp तालिका केवल अतिरिक्त संदर्भ है: "+data.house_cusps_system+".";out.appendChild(cuspNote);
  const cuspTable=document.createElement("table");cuspTable.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
  const cuspHead=document.createElement("tr");["भाव","राशि","भाव-संधि डिग्री"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";cuspHead.appendChild(th)});cuspTable.appendChild(cuspHead);
  data.house_cusps.forEach(h=>{const tr=document.createElement("tr");[h.house,h.sign,h.degree_dms?.text||h.degree.toFixed(4)+"°"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:7px;border-top:1px solid #51445e";tr.appendChild(td)});cuspTable.appendChild(tr)});out.appendChild(cuspTable);
