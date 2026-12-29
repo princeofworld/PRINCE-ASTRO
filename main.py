@@ -726,7 +726,7 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
     # Bhakoot: 2/12, 5/9 and 6/8 Moon-sign relationships are traditionally dosha pairs.
     distance = (fmoon - mmoon) % 12 + 1
     reverse_distance = (mmoon - fmoon) % 12 + 1
-    bhakoot_bad = (distance, reverse_distance) in {(2,12),(5,9),(6,8)}
+    bhakoot_bad = tuple(sorted((distance, reverse_distance))) in {(2,12),(5,9),(6,8)}
     ml, fl = _SIGN_LORD[mmoon], _SIGN_LORD[fmoon]
     if ml == fl:
         bhakoot_exception = "दोनों चंद्र राशियों का स्वामी एक ही ग्रह है।"
