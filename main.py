@@ -644,11 +644,65 @@ def _geocoder_match_score(candidate: dict[str, Any], requested_parts: list[str])
     return (int(matched == len(requested_parts)), matched)
 
 
+def _geocoder_match_score(candidate: dict[str, Any], requested_parts: list[str]) -> tuple[int, int]:
+    """Score geocoder candidates against every supplied location component."""
+    address = candidate.get("address") or candidate.get("properties") or {}
+    values = [str(candidate.get("display_name") or ""), str(candidate.get("name") or "")]
+    if isinstance(address, dict):
+        values.extend(str(value) for value in address.values() if value)
+    haystack = " | ".join(values).casefold()
+    matched = sum(1 for part in requested_parts if part.casefold() in haystack)
+    return (int(matched == len(requested_parts)), matched)
+
+
+def _open_meteo_birthplace(place: str, requested_parts: list[str]) -> dict[str, Any] | None:
+    """Last-resort free geocoder; searches the city token and validates state/country."""
+    city = place.split(",")[0].strip()
+    if not city:
+        return None
+    url = (
+        "https://geocoding-api.open-meteo.com/v1/search?name="
+        + quote(city) + "&count=10&language=en&format=json"
+    )
+    request = Request(
+        url,
+        headers={"User-Agent": "PrinceAstro/1.0 (birth chart location lookup)", "Accept": "application/json"}
+    )
+    with urlopen(request, timeout=12) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    results = payload.get("results") or []
+    candidates = []
+    for item in results:
+        if not isinstance(item, dict) or item.get("latitude") is None or item.get("longitude") is None:
+            continue
+        label_parts = [item.get("name"), item.get("admin1"), item.get("country")]
+        label = ", ".join(str(part) for part in label_parts if part)
+        candidate = {
+            "lat": str(item["latitude"]),
+            "lon": str(item["longitude"]),
+            "display_name": label or place,
+            "address": {
+                "city": item.get("name"),
+                "state": item.get("admin1"),
+                "country": item.get("country"),
+            },
+            "timezone": item.get("timezone"),
+        }
+        score = _geocoder_match_score(candidate, requested_parts)
+        # When a state or country was supplied, require every part to match.
+        if score[0]:
+            candidates.append((score, candidate))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda value: value[0], reverse=True)
+    return candidates[0][1]
+
+
 def geocode_birthplace(place: str) -> dict[str, Any]:
-    """Resolve full city/state/country queries, preferring the closest textual match."""
+    """Resolve village/city inputs with Nominatim, Photon, then Open-Meteo fallback."""
     cleaned_place = ", ".join(part.strip() for part in place.split(",") if part.strip())
     if not cleaned_place:
-        raise ValueError("कृपया जन्मस्थान का शहर, राज्य और देश लिखें।")
+        raise ValueError("कृपया जन्मस्थान का गाँव या शहर लिखें।")
     requested_parts = [part.casefold() for part in cleaned_place.split(",") if part.strip()]
     query = quote(cleaned_place, safe=",")
     nominatim = Request(
@@ -664,7 +718,7 @@ def geocode_birthplace(place: str) -> dict[str, Any]:
                 key=lambda item: _geocoder_match_score(item, requested_parts),
                 reverse=True,
             )
-            if ranked and _geocoder_match_score(ranked[0], requested_parts)[1] > 0:
+            if ranked and _geocoder_match_score(ranked[0], requested_parts)[0]:
                 return ranked[0]
     except Exception:
         pass
@@ -676,9 +730,8 @@ def geocode_birthplace(place: str) -> dict[str, Any]:
     try:
         with urlopen(photon, timeout=12) as response:
             result = json.loads(response.read().decode("utf-8"))
-        features = result.get("features") or []
         ranked_features = []
-        for feature in features:
+        for feature in result.get("features") or []:
             if not isinstance(feature, dict):
                 continue
             coordinates = feature.get("geometry", {}).get("coordinates", [])
@@ -692,16 +745,25 @@ def geocode_birthplace(place: str) -> dict[str, Any]:
                 "lat": str(coordinates[1]), "lon": str(coordinates[0]),
                 "display_name": label or cleaned_place, "address": properties,
             }
-            ranked_features.append((_geocoder_match_score(candidate, requested_parts), candidate))
+            score = _geocoder_match_score(candidate, requested_parts)
+            if score[0]:
+                ranked_features.append((score, candidate))
         if ranked_features:
             ranked_features.sort(key=lambda item: item[0], reverse=True)
-            if ranked_features[0][0][1] > 0:
-                return ranked_features[0][1]
+            return ranked_features[0][1]
     except Exception:
         pass
+
+    try:
+        fallback = _open_meteo_birthplace(cleaned_place, requested_parts)
+        if fallback:
+            return fallback
+    except Exception:
+        pass
+
     raise ValueError(
-        "जन्मस्थान नहीं मिला। कृपया सही City, State, Country लिखें "
-        "(उदाहरण: Medak, Telangana, India) और दोबारा प्रयास करें।"
+        "जन्मस्थान नहीं मिला। गाँव/शहर का नाम सही लिखें; बेहतर परिणाम के लिए "
+        "City, State, Country दें (उदाहरण: Medak, Telangana, India)।"
     )
 
 class AvkahadaRequest(BaseModel):
