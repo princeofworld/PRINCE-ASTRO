@@ -1,9 +1,83 @@
 import unittest
+from datetime import date, time
+from unittest.mock import patch
 
 import main
 
 
 class NavamsaRegressionTests(unittest.TestCase):
+    def sample_planets(self, moon_house=2, sun_longitude=10, rahu_longitude=220,
+                       moon_longitude=40, saturn_longitude=200):
+        values = [
+            ("सूर्य", sun_longitude, 0, 4),
+            ("चंद्र", moon_longitude, 1, moon_house),
+            ("मंगल", 80, 2, 6),
+            ("बुध", 110, 3, 6),
+            ("गुरु", 140, 4, 9),
+            ("शुक्र", 170, 5, 9),
+            ("शनि", saturn_longitude, 6, 12),
+            ("राहु", rahu_longitude, 7, 3),
+            ("केतु", (rahu_longitude + 180) % 360, 1, 9),
+        ]
+        return [
+            {"name": name, "longitude": longitude, "sign_index": sign_index, "house": house}
+            for name, longitude, sign_index, house in values
+        ]
+
+    def test_kemadruma_cancellation_from_moon_in_lagna_kendra_is_reported(self):
+        planets = self.sample_planets(moon_house=1)
+        report = main.build_kundli_dosha_assessment(
+            {"traditional_indicator": False, "placements": {}}, planets, 0
+        )
+        cancellation = next(
+            item for item in report["items"]
+            if item["name"] == "केमद्रुम दोष-भंग की प्रारंभिक जाँच"
+        )
+        self.assertIn("चंद्र लग्न से केंद्र में है", cancellation["reason"])
+
+    def test_kemadruma_indicator_requires_no_selected_exception(self):
+        planets = self.sample_planets(moon_house=2)
+        report = main.build_kundli_dosha_assessment(
+            {"traditional_indicator": False, "placements": {}}, planets, 0
+        )
+        self.assertTrue(any(
+            item["name"] == "केमद्रुम योग का संभावित संकेत"
+            for item in report["items"]
+        ))
+
+    def test_vish_and_pitru_related_indicators_are_separately_labeled(self):
+        planets = self.sample_planets(
+            moon_house=2, sun_longitude=10, rahu_longitude=15,
+            moon_longitude=200, saturn_longitude=205
+        )
+        report = main.build_kundli_dosha_assessment(
+            {"traditional_indicator": False, "placements": {}}, planets, 0
+        )
+        names = [item["name"] for item in report["items"]]
+        self.assertIn("विष योग का संभावित संकेत", names)
+        self.assertIn("पितृ-संबंधी पारंपरिक संकेत (निश्चित दोष नहीं)", names)
+
+    def test_matching_response_contains_d9_comparison(self):
+        adult_date = date(date.today().year - 25, 1, 1)
+        male = main.KundliRequest(
+            name="Person A", birth_date=adult_date, birth_time=time(8, 0),
+            place="Test birthplace"
+        )
+        female = main.KundliRequest(
+            name="Person B", birth_date=adult_date, birth_time=time(8, 0),
+            place="Test birthplace"
+        )
+        payload = main.KundliMatchRequest(male=male, female=female)
+        place_response = FakeResponse([{
+            "lat": "28.6139", "lon": "77.2090", "display_name": "Delhi, India"
+        }])
+        with patch("main.urlopen", return_value=place_response):
+            with patch("main.resolve_timezone", return_value="Asia/Kolkata"):
+                result = main.kundli_match(payload)
+        self.assertIn("navamsa_comparison", result)
+        self.assertIn("seventh_house_lord", result["navamsa_comparison"]["male"])
+        self.assertIn("both_have_d9_indicator", result["manglik_comparison"])
+
     def test_first_navamsa_starts_follow_sign_modality_sequence(self):
         # Movable starts from itself, fixed from the 9th, dual from the 5th.
         self.assertEqual(main.navamsa_sign_index(0.0), 0)       # Aries -> Aries
