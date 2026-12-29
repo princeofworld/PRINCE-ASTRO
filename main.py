@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timezone, timedelta
+import math
 from zoneinfo import ZoneInfo
 import json
 from urllib.parse import quote
@@ -36,6 +37,91 @@ TZ_FINDER = TimezoneFinder()
 def resolve_timezone(latitude: float, longitude: float) -> str | None:
     """Resolve IANA timezone from validated geographic coordinates."""
     return TZ_FINDER.timezone_at(lat=latitude, lng=longitude)
+
+
+def resolve_birth_datetime(birth_date: date, birth_time: time,
+                           timezone_name: str) -> tuple[datetime, bool]:
+    """Resolve a local wall time safely; reject DST gaps and flag DST folds."""
+    if birth_time.tzinfo is not None:
+        raise ValueError("जन्म समय स्थानीय समय होना चाहिए; UTC offset न जोड़ें।")
+    zone = ZoneInfo(timezone_name)
+    naive = datetime.combine(birth_date, birth_time)
+    candidates: list[datetime] = []
+    for fold in (0, 1):
+        candidate = naive.replace(tzinfo=zone, fold=fold)
+        round_trip = candidate.astimezone(timezone.utc).astimezone(zone).replace(tzinfo=None)
+        if round_trip == naive and all(
+            candidate.utcoffset() != existing.utcoffset() for existing in candidates
+        ):
+            candidates.append(candidate)
+    if not candidates:
+        raise ValueError(
+            "यह स्थानीय समय DST परिवर्तन के कारण मौजूद नहीं है। कृपया जन्म समय जाँचें।"
+        )
+    # For the rare repeated clock hour, choose the first occurrence consistently.
+    return candidates[0], len(candidates) > 1
+
+
+def ephemeris_source(returned_flags: int) -> str:
+    """Identify the actual Swiss Ephemeris calculation backend returned by calc_ut."""
+    if returned_flags & swe.FLG_JPLEPH:
+        return "JPL"
+    if returned_flags & swe.FLG_SWIEPH:
+        return "Swiss Ephemeris"
+    if returned_flags & swe.FLG_MOSEPH:
+        return "Moshier fallback"
+    return "Unknown"
+
+
+def calculate_planet_positions(julian_day_ut: float) -> tuple[list[dict[str, Any]], dict[str, float], dict[str, str]]:
+    """Calculate Lahiri sidereal positions and retain the backend actually used."""
+    swe.set_sid_mode(swe.SIDM_LAHIRI)
+    planets: list[dict[str, Any]] = []
+    longitudes: dict[str, float] = {}
+    sources: dict[str, str] = {}
+    for label, planet_id in PLANETS:
+        values, returned_flags = swe.calc_ut(julian_day_ut, planet_id, FLAGS)
+        longitude = norm(values[0])
+        if not math.isfinite(longitude) or not math.isfinite(values[3]):
+            raise ValueError(f"{label} की ग्रह-स्थिति की गणना मान्य नहीं है।")
+        longitudes[label] = longitude
+        sources[label] = ephemeris_source(returned_flags)
+        planets.append({
+            "name": label,
+            **sign_info(longitude),
+            "nakshatra": nakshatra_info(longitude),
+            "retrograde": values[3] < 0,
+            "speed_longitude_deg_per_day": round(values[3], 8),
+            "ephemeris_source": sources[label],
+        })
+    rahu = next(p for p in planets if p["name"] == "राहु")
+    ketu_longitude = norm(longitudes["राहु"] + 180.0)
+    planets.append({
+        "name": "केतु",
+        **sign_info(ketu_longitude),
+        "nakshatra": nakshatra_info(ketu_longitude),
+        "retrograde": rahu["retrograde"],
+        "speed_longitude_deg_per_day": rahu["speed_longitude_deg_per_day"],
+        "ephemeris_source": "राहु के mean node का 180° antipode",
+    })
+    return planets, longitudes, sources
+
+
+def degree_components(degrees: float) -> dict[str, Any]:
+    """Return a stable D° M′ S″ breakdown without changing the legacy decimal degree."""
+    value = norm(degrees) % 30.0
+    whole = int(value)
+    minute_value = (value - whole) * 60.0
+    minutes = int(minute_value)
+    seconds = round((minute_value - minutes) * 60.0, 2)
+    if seconds >= 60:
+        seconds = 0.0
+        minutes += 1
+    if minutes >= 60:
+        minutes = 0
+        whole = (whole + 1) % 30
+    return {"degrees": whole, "minutes": minutes, "seconds": seconds,
+            "text": f"{whole}° {minutes:02d}′ {seconds:05.2f}″"}
 
 app = FastAPI(title="PRINCE ASTRO API", version="0.3.0",
               description="Sidereal birth-chart calculations using Swiss Ephemeris.")
@@ -393,35 +479,33 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
         timezone_name = resolve_timezone(latitude, birth_longitude)
         if not timezone_name:
             raise ValueError("इस जन्मस्थान का समय-क्षेत्र निर्धारित नहीं हो पाया।")
-        local_dt = datetime.combine(payload.birth_date, payload.birth_time).replace(tzinfo=ZoneInfo(timezone_name))
+        local_dt, dst_ambiguous = resolve_birth_datetime(
+            payload.birth_date, payload.birth_time, timezone_name
+        )
         utc_dt = local_dt.astimezone(timezone.utc)
         hour = utc_dt.hour + utc_dt.minute / 60 + utc_dt.second / 3600
         jd = swe.julday(utc_dt.year, utc_dt.month, utc_dt.day, hour, swe.GREG_CAL)
 
         swe.set_sid_mode(swe.SIDM_LAHIRI)
-        _, ayanamsha = swe.get_ayanamsa_ex_ut(jd, swe.FLG_SWIEPH | swe.FLG_SPEED)
-        planets: list[dict[str, Any]] = []
-        longitudes: dict[str, float] = {}
+        ayanamsha_flags, ayanamsha = swe.get_ayanamsa_ex_ut(
+            jd, swe.FLG_SWIEPH | swe.FLG_SPEED
+        )
+        planets, longitudes, planet_sources = calculate_planet_positions(jd)
 
-        for label, planet_id in PLANETS:
-            values, returned_flags = swe.calc_ut(jd, planet_id, FLAGS)
-            planet_longitude = norm(values[0])
-            longitudes[label] = planet_longitude
-            item = {
-                "name": label,
-                **sign_info(planet_longitude),
-                "nakshatra": nakshatra_info(planet_longitude),
-                "retrograde": values[3] < 0,
-            }
-            planets.append(item)
-
-        rahu = longitudes["राहु"]
-        ketu = norm(rahu + 180.0)
-        planets.extend([
-            {"name": "केतु", **sign_info(ketu), "nakshatra": nakshatra_info(ketu), "retrograde": True}
-        ])
-
-        cusps, angles = swe.houses_ex(jd, latitude, birth_longitude, b"P", swe.FLG_SIDEREAL)
+        # Whole-sign D1 remains the displayed house convention. Placidus cusps are
+        # supplementary only; at extreme latitudes Swiss Ephemeris may not define them.
+        whole_sign_cusps, angles = swe.houses_ex(
+            jd, latitude, birth_longitude, b"W", swe.FLG_SIDEREAL
+        )
+        try:
+            placidus_cusps, _ = swe.houses_ex(
+                jd, latitude, birth_longitude, b"P", swe.FLG_SIDEREAL
+            )
+            house_cusps = [sign_info(float(cusp)) for cusp in placidus_cusps]
+            house_cusps_system = "Placidus (sidereal Lahiri), supplementary reference"
+        except Exception:
+            house_cusps = [sign_info(float(cusp)) for cusp in whole_sign_cusps]
+            house_cusps_system = "Whole-sign fallback; Placidus unavailable at this latitude"
         ascendant = norm(angles[0])
         mc = norm(angles[1])
         sun_moon_gap = norm(longitudes["चंद्र"] - longitudes["सूर्य"])
@@ -445,18 +529,33 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "resolved_coordinates": {"latitude": latitude, "longitude": birth_longitude},
             "timezone": timezone_name,
             "utc_datetime": utc_dt.isoformat(),
-            "ayanamsha_degrees": round(ayanamsha, 6),
-            "ascendant": {**sign_info(ascendant), "nakshatra": nakshatra_info(ascendant)},
+            "ayanamsha_degrees": round(ayanamsha, 8),
+            "ayanamsha_source": ephemeris_source(ayanamsha_flags),
+            "dst_ambiguous_local_time": dst_ambiguous,
+            "ascendant": {**sign_info(ascendant), "nakshatra": nakshatra_info(ascendant),
+                          "degree_dms": degree_components(ascendant)},
             "midheaven": sign_info(mc),
             "moon_sign": sign_info(longitudes["चंद्र"])["sign"],
             "moon_nakshatra": nakshatra_info(longitudes["चंद्र"]),
             "tithi": {"name": tithi_label, "paksha": paksha, "number": tithi_paksha_number,
                       "lunar_day_number": tithi_number},
             "planets": [
-                {**planet, "house": ((planet["sign_index"] - int(ascendant // 30)) % 12) + 1}
+                {**planet, "degree_dms": degree_components(planet["longitude"]),
+                 "house": ((planet["sign_index"] - int(ascendant // 30)) % 12) + 1}
                 for planet in planets
             ],
-            "house_cusps": [sign_info(float(cusp)) for cusp in cusps],
+            "house_cusps": house_cusps,
+            "house_cusps_system": house_cusps_system,
+            "whole_sign_house_cusps": [sign_info(float(cusp)) for cusp in whole_sign_cusps],
+            "ephemeris_verification": {
+                "engine": "Swiss Ephemeris",
+                "planet_sources": planet_sources,
+                "ayanamsha_source": ephemeris_source(ayanamsha_flags),
+                "all_planets_use_swiss_ephemeris": all(
+                    source == "Swiss Ephemeris" for source in planet_sources.values()
+                ),
+                "note": "Swiss Ephemeris may report Moshier fallback if its ephemeris files are unavailable; the actual returned source is reported per body."
+            },
             "house_signs": [
                 {"house": house, "sign": SIGNS[(int(ascendant // 30) + house - 1) % 12]}
                 for house in range(1, 13)
@@ -472,7 +571,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
                 {**planet, "house": ((planet["sign_index"] - int(ascendant // 30)) % 12) + 1}
                 for planet in planets
             ], int(ascendant // 30)),
-            "chart_method": "D1 whole-sign house mapping from sidereal Lagna; Placidus cusps are separately included for reference.",
+            "chart_method": "D1 whole-sign house mapping from sidereal Lahiri Lagna; Placidus cusps are supplementary only and fall back to whole-sign cusps where unavailable.",
             "calculation_note": "गणना निरयन राशि-पद्धति और लाहिड़ी अयनांश पर आधारित है। परिणाम जन्म समय, जन्मस्थान के निर्देशांक और स्थानीय समय-क्षेत्र की शुद्धता पर निर्भर करते हैं।"
         }
     except Exception as exc:
