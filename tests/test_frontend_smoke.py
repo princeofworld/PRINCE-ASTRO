@@ -1,0 +1,43 @@
+import unittest
+from pathlib import Path
+
+
+class FrontendSmokeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (Path(__file__).resolve().parents[1] / "index.html").read_text(
+            encoding="utf-8"
+        )
+
+    def test_main_menu_and_all_tool_panels_are_present(self):
+        for tool in ("kundli", "rashifal", "matching", "choghadiya", "panchang"):
+            self.assertIn(f'data-open-tool="{tool}"', self.html)
+            self.assertIn(f'data-tool-panel="{tool}"', self.html)
+        self.assertIn("☰ Astrology Menu", self.html)
+
+    def test_mobile_navigation_wraps_without_removing_menu(self):
+        self.assertIn("@media(max-width:760px)", self.html)
+        self.assertIn("flex-wrap:wrap", self.html)
+        self.assertIn(".astro-menu{margin-left:auto}", self.html)
+
+    def test_panchang_uses_live_gps_and_backend_endpoint(self):
+        self.assertIn('id="panchangStatus"', self.html)
+        self.assertIn('id="refreshPanchang"', self.html)
+        self.assertIn("navigator.geolocation.getCurrentPosition", self.html)
+        self.assertIn('fetch("/api/panchang?"+query.toString()', self.html)
+
+    def test_birth_chart_and_matching_render_d9_and_precise_degrees(self):
+        self.assertIn("data.navamsa", self.html)
+        self.assertIn("person.navamsa.planets", self.html)
+        self.assertIn("degree_dms", self.html)
+        self.assertIn("navamsa_comparison", self.html)
+
+    def test_pdf_daily_horoscope_and_translation_are_wired(self):
+        self.assertIn("html2pdf.bundle.min.js", self.html)
+        self.assertIn('fetch("/api/daily-rashifal"', self.html)
+        self.assertIn("googleTranslateElementInit", self.html)
+        self.assertIn("google_translate_element", self.html)
+
+
+if __name__ == "__main__":
+    unittest.main()
