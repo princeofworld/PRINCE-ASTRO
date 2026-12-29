@@ -38,7 +38,7 @@ class FrontendSmokeTests(unittest.TestCase):
 
     def test_pdf_daily_horoscope_and_translation_are_wired(self):
         self.assertIn("html2pdf.bundle.min.js", self.html)
-        self.assertIn('fetch("/api/daily-rashifal"', self.html)
+        self.assertIn('fetch("/api/daily-rashifal?', self.html)
         self.assertIn("googleTranslateElementInit", self.html)
         self.assertIn("google_translate_element", self.html)
 
