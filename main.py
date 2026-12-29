@@ -874,6 +874,11 @@ def calculate_avkahada(payload: AvkahadaRequest) -> dict[str, Any]:
             },
             "naming_syllable": syllable,
             "naming_syllables": [naming_syllable(nakshatra["number"], pada) for pada in range(1, 5)],
+            "rashi_naming_syllables": [
+                naming_syllable((moon_sign["sign_index"] * 9 + offset) // 4 + 1,
+                                (moon_sign["sign_index"] * 9 + offset) % 4 + 1)
+                for offset in range(9)
+            ],
             "warnings": warnings,
             "calculation_note": "निरयन चंद्र स्थिति, लाहिड़ी अयनांश और 27 समान नक्षत्रों/प्रत्येक के चार पाद की गणना। अक्षर सामान्य अवकहड़ा चक्र परंपरा के अनुसार है; क्षेत्रीय रूपांतर संभव हैं।",
         }
