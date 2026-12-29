@@ -207,11 +207,11 @@ const chStatus=document.getElementById("choghadiyaStatus");
 const chContent=document.getElementById("choghadiyaContent");
 function renderChoghadiya(data,placeLabel=""){
  chStatus.textContent=(placeLabel?"Live location: "+placeLabel+" · ":"Current GPS location · ")+data.date+" · "+data.timezone;
- chStatus.setAttribute("translate","no");chStatus.classList.add("notranslate");
- chContent.replaceChildren();chContent.setAttribute("translate","no");chContent.classList.add("notranslate");
+ 
+ chContent.replaceChildren();
  const names={"अमृत":"Amrit","काल":"Kaal","लाभ":"Labh","रोग":"Rog","शुभ":"Shubh","चर":"Char","उद्वेग":"Udveg"};
  const good=new Set(["अमृत","लाभ","शुभ","चर"]);
- const makeTable=(heading,rows)=>{const h=document.createElement("h3");h.textContent=heading;h.setAttribute("translate","no");h.classList.add("notranslate");chContent.appendChild(h);const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 22px";const head=document.createElement("tr");["Time","Choghadiya","Status"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="padding:9px;text-align:left;border-bottom:1px solid var(--line);color:var(--gold2)";head.appendChild(th)});table.appendChild(head);rows.forEach(r=>{const tr=document.createElement("tr");const values=[r.time,names[r.name]||r.name,good.has(r.name)?"Auspicious":"Inauspicious"];values.forEach(v=>{const td=document.createElement("td");td.textContent=v;td.setAttribute("translate","no");td.classList.add("notranslate");td.style.cssText="padding:10px;border-bottom:1px solid var(--line)";tr.appendChild(td)});tr.style.background=good.has(r.name)?"#24402c55":"#51252c33";table.appendChild(tr)});chContent.appendChild(table)};
+ const makeTable=(heading,rows)=>{const h=document.createElement("h3");h.textContent=heading;chContent.appendChild(h);const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 22px";const head=document.createElement("tr");["Time","Choghadiya","Status"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="padding:9px;text-align:left;border-bottom:1px solid var(--line);color:var(--gold2)";head.appendChild(th)});table.appendChild(head);rows.forEach(r=>{const tr=document.createElement("tr");const values=[r.time,names[r.name]||r.name,good.has(r.name)?"Auspicious":"Inauspicious"];values.forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.cssText="padding:10px;border-bottom:1px solid var(--line)";tr.appendChild(td)});tr.style.background=good.has(r.name)?"#24402c55":"#51252c33";table.appendChild(tr)});chContent.appendChild(table)};
  makeTable("☀ Daytime Choghadiya",data.day);makeTable("☾ Nighttime Choghadiya",data.night);
  const note=document.createElement("p");note.className="notice";note.textContent=data.note;chContent.appendChild(note);
 }
@@ -440,6 +440,9 @@ const hindiOrdinal=(n)=>({1:"पहले",2:"दूसरे",3:"तीसर�
 addReportHeading("ग्रह गणना सत्यापन");
 addReportText("लाहिड़ी अयनांश: "+data.ayanamsha_degrees.toFixed(8)+"° · अयनांश स्रोत: "+data.ayanamsha_source+". ग्रह स्रोत: "+Object.entries(data.ephemeris_verification.planet_sources).map(([planet,source])=>planet+" — "+source).join(" · "));
 addReportText(data.ephemeris_verification.note);
+if(!data.ephemeris_verification.all_planets_use_swiss_ephemeris){
+ addReportText("स्रोत संबंधी सूचना: कुछ ग्रहों के लिए Moshier fallback इस्तेमाल हुआ है; ऊपर हर ग्रह का वास्तविक स्रोत अलग दिखाया गया है।");
+}
 if(data.navamsa){
  addReportHeading("नवांश D9 — पूरी ग्रह स्थिति");
  addReportText("D9 लग्न: "+data.navamsa.ascendant.sign+" · चंद्र राशि: "+data.navamsa.moon_sign+" · D9 भाव पद्धति: "+data.navamsa.house_method);
