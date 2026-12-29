@@ -17,13 +17,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-          REF_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           curl --fail --location \
             --header "Authorization: Bearer ${GH_TOKEN}" \
             --header "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${REPOSITORY}/tarball/refs/heads/${REF_NAME}" \
+            "https://api.github.com/repos/${REPOSITORY}/tarball/${SOURCE_SHA}" \
             --output /tmp/source.tar.gz
           tar -xzf /tmp/source.tar.gz --strip-components=1
       - uses: actions/setup-python@v5
