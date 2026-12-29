@@ -25,6 +25,9 @@ class AvkahadaMappingTests(unittest.TestCase):
         payload = main.AvkahadaRequest(
             birth_date=date(2000, 1, 1),
             birth_time=time(12, 0),
+            place="Hyderabad, Telangana, India",
+            latitude=17.385,
+            longitude=78.4867,
             timezone_name="Asia/Kolkata",
         )
         result = main.calculate_avkahada(payload)
@@ -38,6 +41,9 @@ class AvkahadaMappingTests(unittest.TestCase):
     def test_api_warns_when_birth_time_is_missing(self):
         payload = main.AvkahadaRequest(
             birth_date=date(2000, 1, 1),
+            place="Hyderabad, Telangana, India",
+            latitude=17.385,
+            longitude=78.4867,
             timezone_name="Asia/Kolkata",
         )
         result = main.calculate_avkahada(payload)
@@ -53,6 +59,31 @@ class AvkahadaMappingTests(unittest.TestCase):
         )
         result = main.calculate_avkahada(payload)
         self.assertTrue(any("जन्म समय अनुमानित है" in warning for warning in result["warnings"]))
+
+
+    def test_api_requires_birthplace_when_coordinates_are_not_supplied(self):
+        payload = main.AvkahadaRequest(
+            birth_date=date(2000, 1, 1),
+            birth_time=time(12, 0),
+        )
+        with self.assertRaises(main.HTTPException) as context:
+            main.calculate_avkahada(payload)
+        self.assertEqual(context.exception.status_code, 422)
+
+    def test_api_geocodes_village_or_city_automatically(self):
+        payload = main.AvkahadaRequest(
+            birth_date=date(2000, 1, 1),
+            birth_time=time(12, 0),
+            place="Medak, Telangana, India",
+        )
+        with unittest.mock.patch.object(
+            main, "geocode_birthplace",
+            return_value={"lat": "18.045", "lon": "78.265", "display_name": "Medak, Telangana, India"},
+        ):
+            result = main.calculate_avkahada(payload)
+        self.assertEqual(result["resolved_place"], "Medak, Telangana, India")
+        self.assertEqual(result["timezone"], "Asia/Kolkata")
+        self.assertAlmostEqual(result["coordinates"]["latitude"], 18.045)
 
     def test_rejects_invalid_nakshatra_and_pada(self):
         with self.assertRaises(ValueError):
