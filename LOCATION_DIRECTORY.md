@@ -1,25 +1,19 @@
-# Worldwide location directory
+# India-only birthplace directory
 
-PRINCE ASTRO uses a layered birthplace search:
-- GeoNames local gazetteer for worldwide populated places and administrative features.
-- Existing Photon and Open-Meteo live search as fallbacks.
-- India's Local Government Directory (LGD) source for official village hierarchy where its API responds.
+PRINCE ASTRO birthplace autocomplete is restricted to India:
+- India LGD village source for official village names and administrative hierarchy where the API responds.
+- GeoNames India-only local gazetteer (`IN.zip`) for populated places and administrative features, including indexed alternate names.
+- Photon and Open-Meteo are used only when their returned country is India.
+- LGD village coordinates are accepted only when the geocoder resolves them inside India; when a state is supplied, the fallback requires a state match instead of silently choosing a same-name village elsewhere.
 
-## Build the worldwide local index
+## Build the India directory
 
-GeoNames publishes a daily worldwide export under CC BY 4.0. The importer downloads
-`allCountries.zip`, indexes administrative (`A`) and populated-place (`P`)
-features, and indexes alternate names from the export. The output database is large
-and must not be committed to Git.
+GeoNames publishes the India country export at `https://download.geonames.org/export/dump/IN.zip` under CC BY 4.0.
 
-1. Attach a persistent disk to the Render service.
-2. Set `LOCATION_DB_PATH=/var/data/prince_astro_locations.sqlite3`.
-3. Run `python scripts/import_geonames.py` as a one-time job, then repeat periodically
-   to refresh the daily source.
-4. The API endpoint `/api/locations/search?q=...` returns up to 50 local matches.
+1. Set `LOCATION_DB_PATH=/var/data/prince_astro_locations.sqlite3` on a service with persistent storage.
+2. Run `python scripts/import_geonames.py` as a one-time import and periodically to refresh.
+3. `/api/locations/search?q=...` returns India-only local matches.
 
-GeoNames provides millions of place records, but it does not guarantee every village
-or every country's administrative hierarchy. India LGD is a separate authoritative
-source. Coverage and exact coordinates should be checked against the source datasets.
+The India dataset contains GeoNames populated-place and administrative features; it does not guarantee every officially recorded Indian village. LGD remains a separate village source and its live availability/schema must be verified. The autocomplete must not display non-India results.
 
 Attribution: [GeoNames](https://www.geonames.org/), licensed under CC BY 4.0.
