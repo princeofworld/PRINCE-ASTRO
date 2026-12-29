@@ -380,6 +380,8 @@ if(data.dosha_assessment){
  addReportHeading("दोष की जाँच और पारंपरिक सरल उपाय");
  data.dosha_assessment.items.forEach(item=>{
   addReportText(item.name+" — "+item.status+"। "+item.reason);
+  if(item.mitigation_candidates&&item.mitigation_candidates.length)addReportText("संभावित दोष-शमन स्थितियाँ: "+item.mitigation_candidates.join(" "));
+  if(item.mitigation_note)addReportText(item.mitigation_note);
   addReportText("सरल उपाय: "+item.remedy);
   renderRemedyLevels(out,item.remedy_levels);
  });
