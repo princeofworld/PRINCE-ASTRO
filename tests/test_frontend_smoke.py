@@ -1,5 +1,9 @@
 import unittest
 from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
 
 
 class FrontendSmokeTests(unittest.TestCase):
@@ -37,6 +41,20 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('fetch("/api/daily-rashifal"', self.html)
         self.assertIn("googleTranslateElementInit", self.html)
         self.assertIn("google_translate_element", self.html)
+
+    def test_inline_javascript_parses_when_node_is_available(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js is not available in this test environment")
+        scripts = re.findall(r"<script>(.*?)</script>", self.html, flags=re.S)
+        self.assertTrue(scripts)
+        with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as handle:
+            handle.write("\n".join(scripts))
+            handle.flush()
+            result = subprocess.run(
+                [node, "--check", handle.name], capture_output=True, text=True
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":
