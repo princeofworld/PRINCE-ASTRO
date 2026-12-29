@@ -607,7 +607,15 @@ document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
  try{
   const response=await fetch("/api/avkahada",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await response.json();
-  if(!response.ok)throw new Error(data.detail||"Avkahada calculation failed");
+  if(!response.ok){
+   const detail=data.detail;
+   const message=Array.isArray(detail)
+    ? detail.map(item=>typeof item==="string"?item:[Array.isArray(item.loc)?item.loc.join("."):"",item.msg||JSON.stringify(item)].filter(Boolean).join(": ")).join("; ")
+    : typeof detail==="string"?detail
+    : detail&&typeof detail==="object"?JSON.stringify(detail)
+    : "Avkahada calculation failed";
+   throw new Error(message);
+  }
   out.replaceChildren();
   const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;out.appendChild(el);return el;};
   add("h3","Avkahada Chakra — Naming Letter");
