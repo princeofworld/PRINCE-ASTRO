@@ -639,6 +639,27 @@ _FRIENDS = {
     "शुक्र":{"मित्र":{"बुध","शनि"},"शत्रु":{"सूर्य","चंद्र"}},
     "शनि":{"मित्र":{"बुध","शुक्र"},"शत्रु":{"सूर्य","चंद्र","मंगल"}},
 }
+_MAITRI_ORDER = ["सूर्य", "चंद्र", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"]
+# Rows: bride's Moon-sign lord; columns: groom's Moon-sign lord.
+_MAITRI_MATRIX = [
+    [5, 5, 5, 4, 5, 0, 0],
+    [5, 5, 4, 1, 4, 0, 0],
+    [5, 4, 5, 0.5, 5, 3, 0.5],
+    [4, 1, 0.5, 5, 0.5, 5, 4],
+    [5, 4, 5, 0.5, 5, 0.5, 3],
+    [0, 0.5, 3, 5, 0.5, 5, 5],
+    [0, 0.5, 0.5, 4, 3, 5, 5],
+]
+_MAITRI_SCORE = {
+    bride: {groom: _MAITRI_MATRIX[i][j] for j, groom in enumerate(_MAITRI_ORDER)}
+    for i, bride in enumerate(_MAITRI_ORDER)
+}
+_GANA_SCORE = {
+    # Rows: bride's gana; columns: groom's gana.
+    "देव": {"देव": 6.0, "मनुष्य": 4.0, "राक्षस": 2.0},
+    "मनुष्य": {"देव": 5.0, "मनुष्य": 6.0, "राक्षस": 1.0},
+    "राक्षस": {"देव": 0.0, "मनुष्य": 0.0, "राक्षस": 6.0},
+}
 _VARNA = ["क्षत्रिय","वैश्य","शूद्र","ब्राह्मण","क्षत्रिय","वैश्य",
           "शूद्र","ब्राह्मण","क्षत्रिय","वैश्य","शूद्र","ब्राह्मण"]
 # Vashya grouping and scoring convention: five groups; Sagittarius/Capricorn split at 15 degrees.
@@ -714,18 +735,20 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
     tara = tara_score(mi, fi) + tara_score(fi, mi)
     my, fy = _YONI[mi], _YONI[fi]
     yoni = float(_YONI_MATRIX[_YONI_INDEX[fy]][_YONI_INDEX[my]])
-    gana = 6.0 if _GANA[mi] == _GANA[fi] else (
-        5.0 if {_GANA[mi],_GANA[fi]} == {"देव","मनुष्य"} else
-        1.0 if {_GANA[mi],_GANA[fi]} == {"मनुष्य","राक्षस"} else 0.0)
+    # Directional Gana scoring: bride's gana is the row, groom's is the column.
+    gana = _GANA_SCORE[_GANA[fi]][_GANA[mi]]
     nadi = 8.0 if _NADI[mi] != _NADI[fi] else 0.0
     nadi_dosha = nadi == 0.0
     nadi_exceptions = _nadi_cancellation_reasons(male, female) if nadi_dosha else []
     nadi_cancelled = bool(nadi_exceptions)
-    # Bhakoot: 2/12, 5/9 and 6/8 Moon-sign relationships are traditionally dosha pairs.
     distance = (fmoon - mmoon) % 12 + 1
     reverse_distance = (mmoon - fmoon) % 12 + 1
     bhakoot_bad = tuple(sorted((distance, reverse_distance))) in {(2,12),(5,9),(6,8)}
     ml, fl = _SIGN_LORD[mmoon], _SIGN_LORD[fmoon]
+    clean_nadi = (not nadi_dosha) or nadi_cancelled
+    bride_to_groom = (mmoon - fmoon) % 12 + 1
+    friendly_6_8 = ((fmoon % 2 == 0 and bride_to_groom == 8) or
+                    (fmoon % 2 == 1 and bride_to_groom == 6))
     if ml == fl:
         bhakoot_exception = "दोनों चंद्र राशियों का स्वामी एक ही ग्रह है।"
     else:
@@ -733,16 +756,13 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
         f_to_m = "मित्र" if ml in _FRIENDS[fl]["मित्र"] else "शत्रु" if ml in _FRIENDS[fl]["शत्रु"] else "सम"
         bhakoot_exception = ("दोनों चंद्र-राशि स्वामी परस्पर प्राकृतिक मित्र हैं।"
                              if m_to_f == f_to_m == "मित्र" else None)
-    bhakoot_cancelled = bool(bhakoot_bad and bhakoot_exception)
+    if friendly_6_8:
+        bhakoot_exception = "यह चुनी गई पद्धति के अनुसार अनुकूल 6/8 राशि-युग्म है।"
+    bhakoot_cancelled = bool(bhakoot_bad and clean_nadi and bhakoot_exception)
+    if not clean_nadi:
+        bhakoot_exception = None
     bhakoot = 0.0 if bhakoot_bad else 7.0
-    adjusted_nadi = 8.0 if nadi_cancelled else nadi
-    adjusted_bhakoot = 7.0 if bhakoot_cancelled else bhakoot
-    ml, fl = _SIGN_LORD[mmoon], _SIGN_LORD[fmoon]
-    if ml == fl: maitri = 5.0
-    else:
-        mf = "मित्र" if fl in _FRIENDS[ml]["मित्र"] else "शत्रु" if fl in _FRIENDS[ml]["शत्रु"] else "सम"
-        fm = "मित्र" if ml in _FRIENDS[fl]["मित्र"] else "शत्रु" if ml in _FRIENDS[fl]["शत्रु"] else "सम"
-        maitri = 5.0 if mf == fm == "मित्र" else 4.0 if "शत्रु" not in {mf,fm} else 1.0 if mf == fm == "शत्रु" else 0.5
+    maitri = _MAITRI_SCORE[fl][ml]
     items = [
         _koota("वर्ण / Varna",varna,1,"चंद्र राशि के पारंपरिक वर्ण वर्गीकरण से।"),
         _koota("वश्य / Vashya",vashya,2,"पाँच वश्य वर्ग; धनु/मकर में 15° विभाजन। चुनी गई दिशात्मक तालिका में पंक्ति वधू और स्तंभ वर है; अन्य ग्रंथों में मतभेद हैं।"),
@@ -754,7 +774,8 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
         _koota("नाड़ी / Nadi",nadi,8,"नक्षत्र की आदि, मध्य या अंत्य नाड़ी से।"),
     ]
     total = round(sum(x["score"] for x in items), 1)
-    adjusted_total = round(total - nadi + adjusted_nadi - bhakoot + adjusted_bhakoot, 1)
+    # Classical cancellation marks a zero as cancelled; it does not restore koota points.
+    adjusted_total = total
     dosha_findings = []
     if yoni == 0:
         dosha_findings.append({
