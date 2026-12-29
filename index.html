@@ -874,22 +874,27 @@ document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
   add("p","चंद्र राशि: "+data.moon.sign+" · Nakshatra: "+data.moon.nakshatra.name+" ("+data.moon.nakshatra.number+"/27) · Pada: "+data.moon.nakshatra.pada);
   const letter=add("h2",data.naming_syllable.devanagari+" · "+data.naming_syllable.romanized);
   letter.style.cssText="font-size:clamp(30px,7vw,48px);color:var(--gold2);margin:14px 0";
-  add("h3","नामकरण के चार पारंपरिक अक्षर — चारों विकल्प");
-  add("p","नीचे इसी व्यक्ति की जन्म-तिथि, सही जन्म-समय और जन्म-स्थान से निकले चंद्र नक्षत्र के चारों पादों के अक्षर हैं। “मुख्य” अक्षर जन्म के वास्तविक चंद्र-पाद का है; बाकी तीन “अतिरिक्त विकल्प” हैं। हर व्यक्ति के लिए ये चार अक्षर उसके अपने Moon Nakshatra और Pada से अलग-अलग निकलते हैं। परंपरागत अवकहड़ा चक्र में चार पाद होते हैं, इसलिए चार से अधिक अक्षर मानक सूची में नहीं जोड़े जाते।");
-  const padaGrid=document.createElement("div");
-  padaGrid.style.cssText="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 18px";
-  (data.naming_syllables||[]).forEach(item=>{
+  add("h3","नामकरण के 10 विकल्प — मुख्य अक्षर + राशि के 9 अक्षर");
+  add("p","मुख्य अक्षर जन्म के वास्तविक चंद्र नक्षत्र-पाद से निकला है। इसके साथ चंद्र राशि के सभी 9 पारंपरिक नामाक्षर दिए गए हैं। राशि की सूची में मुख्य अक्षर दोबारा आ सकता है; उसे अलग विकल्प न समझें। क्षेत्रीय पंचांगों में कुछ ध्वनियों के रूपांतर मिलते हैं।");
+  const mainTile=document.createElement("div");
+  mainTile.style.cssText="border:2px solid var(--gold);border-radius:14px;padding:14px;text-align:center;background:#80643c24;margin:12px 0";
+  const mainLabel=document.createElement("small");mainLabel.textContent="मुख्य नामाक्षर · जन्म का वास्तविक पाद";mainLabel.style.cssText="display:block;color:var(--gold2);font-weight:800";
+  const mainValue=document.createElement("strong");mainValue.textContent=data.naming_syllable.devanagari+" · "+data.naming_syllable.romanized;mainValue.style.cssText="display:block;font-size:clamp(28px,7vw,40px);color:var(--gold2);line-height:1.5";
+  mainTile.append(mainLabel,mainValue);out.appendChild(mainTile);
+  add("h3","चंद्र राशि के 9 पारंपरिक नामाक्षर");
+  const rashiGrid=document.createElement("div");
+  rashiGrid.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 18px";
+  (data.rashi_naming_syllables||[]).forEach((item,index)=>{
    const tile=document.createElement("div");
-   tile.style.cssText="border:1px solid "+(item.pada===data.moon.nakshatra.pada?"var(--gold)":"var(--line)")+";border-radius:12px;padding:12px 5px;text-align:center;background:"+(item.pada===data.moon.nakshatra.pada?"#80643c24":"#ffffff08");
-   const pada=document.createElement("small");pada.textContent="पाद "+item.pada;pada.style.cssText="display:block;color:var(--muted)";
-   const syllable=document.createElement("strong");syllable.textContent=item.devanagari;syllable.style.cssText="display:block;font-size:clamp(22px,5vw,32px);color:var(--gold2);line-height:1.5";
+   const matchesMain=item.devanagari===data.naming_syllable.devanagari;
+   tile.style.cssText="border:1px solid "+(matchesMain?"var(--gold)":"var(--line)")+";border-radius:12px;padding:12px 5px;text-align:center;background:"+(matchesMain?"#80643c24":"#ffffff08");
+   const syllable=document.createElement("strong");syllable.textContent=item.devanagari;syllable.style.cssText="display:block;font-size:clamp(22px,5vw,30px);color:var(--gold2);line-height:1.5";
    const roman=document.createElement("small");roman.textContent=item.romanized;roman.style.cssText="display:block;color:var(--muted)";
-   tile.append(pada,syllable,roman);
-   const selected=document.createElement("small");selected.textContent=item.pada===data.moon.nakshatra.pada?"मुख्य नामाक्षर":"अतिरिक्त विकल्प";selected.style.cssText="display:block;color:"+(item.pada===data.moon.nakshatra.pada?"var(--gold2)":"var(--muted)")+";font-weight:800;margin-top:4px";tile.appendChild(selected);
-   padaGrid.appendChild(tile);
+   const label=document.createElement("small");label.textContent=matchesMain?"मुख्य अक्षर भी":"राशि विकल्प";label.style.cssText="display:block;color:"+(matchesMain?"var(--gold2)":"var(--muted)")+";font-weight:750;margin-top:4px";
+   tile.append(syllable,roman,label);rashiGrid.appendChild(tile);
   });
-  out.appendChild(padaGrid);
-  add("p","Moon longitude: "+data.moon.longitude.toFixed(6)+"° · Ephemeris: "+data.moon.ephemeris_source);
+  out.appendChild(rashiGrid);
+  add("p","अवकहड़ा के मूल 4 पाद-अक्षर ऊपर की राशि-सूची में शामिल रहते हैं; अब उनके साथ पूरी चंद्र राशि के 9 अक्षर भी दिखते हैं।");  add("p","Moon longitude: "+data.moon.longitude.toFixed(6)+"° · Ephemeris: "+data.moon.ephemeris_source);
   add("p","Date/time used: "+data.birth_date+" "+data.birth_time_used+" · Timezone: "+data.timezone+" ("+data.timezone_source+")");
   add("p","Birth place: "+data.resolved_place);
   if(data.warnings&&data.warnings.length){
