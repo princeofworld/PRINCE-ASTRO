@@ -128,18 +128,14 @@ def calculate_ascendant_geometric_check(julian_day_ut: float, latitude: float,
                                         longitude: float, ayanamsha: float) -> float:
     """Independent spherical-horizon/ecliptic intersection check of the sidereal ascendant."""
     ecliptic = swe.calc_ut(julian_day_ut, swe.ECL_NUT, swe.FLG_SWIEPH)[0]
-    true_obliquity = math.radians(ecliptic[1])
-    # Convert Greenwich mean sidereal time to apparent sidereal time using nutation.
-    apparent_sidereal_degrees = (
-        swe.sidtime(julian_day_ut) * 15.0
-        + ecliptic[2] * math.cos(true_obliquity) * 1.0
-    ) % 360.0
-    local_sidereal_degrees = (apparent_sidereal_degrees + longitude) % 360.0
+    mean_obliquity = math.radians(ecliptic[0])
+    # pyswisseph sidtime() already returns Greenwich apparent sidereal time.
+    local_sidereal_degrees = (swe.sidtime(julian_day_ut) * 15.0 + longitude) % 360.0
     theta = math.radians(local_sidereal_degrees)
     phi = math.radians(latitude)
     a = math.cos(phi) * math.cos(theta)
-    b = (math.cos(phi) * math.sin(theta) * math.cos(true_obliquity)
-         + math.sin(phi) * math.sin(true_obliquity))
+    b = (math.cos(phi) * math.sin(theta) * math.cos(mean_obliquity)
+         + math.sin(phi) * math.sin(mean_obliquity))
     tropical_ascendant = math.degrees(math.atan2(a, -b)) % 360.0
     return norm(tropical_ascendant - ayanamsha)
 
