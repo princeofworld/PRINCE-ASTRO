@@ -44,7 +44,7 @@ class FrontendSmokeTests(unittest.TestCase):
 
     def test_rashi_disclaimer_is_single_and_header_translation_is_clean(self):
         self.assertEqual(self.html.count('id="rashiDisclaimer"'), 1)
-        self.assertEqual(self.html.count('भारतीय वैदिक पद्धति:'), 1)
+        self.assertEqual(self.html.count('भारतीय वैदिक निरयन पद्धति (लाहिड़ी अयनांश):'), 1)
         self.assertIn('aria-label="PRINCE ASTRO"', self.html)
         self.assertIn('class="brand-logo notranslate" translate="no"', self.html)
         self.assertIn('aria-label="Select language" title="Select language"', self.html)
