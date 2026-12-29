@@ -68,12 +68,14 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('latitude:document.getElementById(prefix+"Place").dataset.geoLat', self.html)
         self.assertIn('latitude:document.getElementById("place").dataset.geoLat', self.html)
 
-    def test_avkahada_compares_existing_name_with_birth_nakshatra_padas(self):
-        self.assertIn('id="avName"', self.html)
-        self.assertIn('const enteredName=value("avName")', self.html)
-        self.assertIn('matchedPada=(data.naming_syllables||[]).filter', self.html)
-        self.assertIn('जन्म-नक्षत्र के चार अक्षरों', self.html)
-        self.assertIn('Naam-Rashi और जन्म के चंद्रमा से निकली Janma Rashi अलग अवधारणाएँ हैं', self.html)
+    def test_avkahada_naming_letter_finder_only_asks_for_birth_details(self):
+        self.assertNotIn('id="avName"', self.html)
+        self.assertNotIn('const enteredName=value("avName")', self.html)
+        self.assertNotIn('Existing Name (optional)', self.html)
+        self.assertIn('id="avDob"', self.html)
+        self.assertIn('id="avTob"', self.html)
+        self.assertIn('id="avPlace"', self.html)
+        self.assertIn('Find Nakshatra & Naming Letter', self.html)
 
     def test_avkahada_menu_and_birthplace_only_form_are_wired(self):
         self.assertIn('data-open-tool="avkahada"', self.html)
