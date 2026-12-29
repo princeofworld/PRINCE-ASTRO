@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from timezonefinder import TimezoneFinder
 from avkahada import naming_syllable
+from location_directory import search_location_directory
 
 ROOT = Path(__file__).resolve().parent
 SIGNS = ["मेष", "वृषभ", "मिथुन", "कर्क", "सिंह", "कन्या",
@@ -633,6 +634,12 @@ def nakshatra_info(degrees: float) -> dict[str, Any]:
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "PRINCE ASTRO API"}
+
+@app.get("/api/locations/search")
+def search_locations(q: str = Query(min_length=2, max_length=100),
+                     limit: int = Query(default=20, ge=1, le=50)) -> dict[str, Any]:
+    """Search the optional locally imported worldwide GeoNames directory."""
+    return {"results": search_location_directory(q, limit), "source": "GeoNames local gazetteer"}
 
 
 def _geocoder_match_score(candidate: dict[str, Any], requested_parts: list[str]) -> tuple[int, int]:
