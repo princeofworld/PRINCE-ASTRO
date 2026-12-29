@@ -121,6 +121,14 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn("navigator.geolocation.getCurrentPosition", self.html)
         self.assertIn('fetch("/api/panchang?"+query.toString()', self.html)
 
+    def test_each_matching_person_report_shows_own_birth_paya_and_timezone_audit(self):
+        self.assertIn("person.birth_paya", self.html)
+        self.assertIn("person.utc_datetime", self.html)
+        self.assertIn("person.local_utc_offset_minutes", self.html)
+        self.assertIn("person.resolved_coordinates.latitude", self.html)
+        self.assertIn("renderChartDoshas(out,a", self.html)
+        self.assertIn("renderChartDoshas(out,b", self.html)
+
     def test_birth_chart_and_matching_render_d9_and_precise_degrees(self):
         self.assertIn("data.navamsa", self.html)
         self.assertIn("person.navamsa.planets", self.html)
