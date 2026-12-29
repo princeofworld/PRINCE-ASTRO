@@ -111,6 +111,7 @@ class NavamsaRegressionTests(unittest.TestCase):
         self.assertEqual(d9["chart"], "D9 Navamsa")
         self.assertEqual(len(d9["houses"]), 12)
         self.assertEqual(len(d9["planets"]), 9)
+        self.assertIn("degree_dms", d9["ascendant"])
         self.assertEqual([h["house"] for h in d9["houses"]], list(range(1, 13)))
         self.assertEqual(d9["seventh_house"]["house"], 7)
 
