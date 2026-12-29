@@ -183,5 +183,12 @@ class AshtakootaRegressionTests(unittest.TestCase):
         self.assertTrue(result["cancellation_checks"]["bhakoot"]["reasons"])
 
 
+    def test_bhakoot_dosha_pairs_are_detected_in_both_directions(self):
+        for first, second in [(0, 1), (1, 0), (0, 4), (4, 0), (0, 7), (7, 0)]:
+            with self.subTest(first=first, second=second):
+                result = main.ashtakoota_match(chart(1, first), chart(2, second))
+                self.assertTrue(result["bhakoot_dosha"])
+
+
 if __name__ == "__main__":
     unittest.main()
