@@ -18,6 +18,16 @@ class FrontendSmokeTests(unittest.TestCase):
             self.assertIn(f'data-open-tool="{tool}"', self.html)
             self.assertIn(f'data-tool-panel="{tool}"', self.html)
         self.assertIn("☰ Astrology Menu", self.html)
+        self.assertIn('data-open-tool="rashi"', self.html)
+        self.assertIn('data-tool-panel="rashi"', self.html)
+        self.assertIn('id="rashiDob"', self.html)
+        self.assertIn('id="rashiName"', self.html)
+        self.assertIn('id="rashiTime"', self.html)
+        self.assertIn('id="rashiPlace"', self.html)
+        self.assertIn('tropicalSunSign', self.html)
+        self.assertIn('lookupNaamRashi', self.html)
+        self.assertIn('fetch("/api/avkahada"', self.html)
+        self.assertIn('Exact Vedic Janma Rashi is not calculated', self.html)
 
 
     def test_avkahada_menu_and_birthplace_only_form_are_wired(self):
