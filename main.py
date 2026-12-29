@@ -1850,6 +1850,36 @@ def daily_rashifal(timezone_name: str = Query("Asia/Kolkata"),
     return build_daily_rashifal_for_date(today, timezone_name)
 
 
+@app.get("/robots.txt")
+def robots_txt() -> FileResponse:
+    return FileResponse(ROOT / "robots.txt", media_type="text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml() -> FileResponse:
+    return FileResponse(ROOT / "sitemap.xml", media_type="application/xml")
+
+
+@app.get("/privacy-policy")
+def privacy_policy() -> FileResponse:
+    return FileResponse(ROOT / "privacy-policy.html", media_type="text/html")
+
+
+@app.get("/terms")
+def terms_of_use() -> FileResponse:
+    return FileResponse(ROOT / "terms.html", media_type="text/html")
+
+
+@app.get("/about")
+def about_page() -> FileResponse:
+    return FileResponse(ROOT / "about.html", media_type="text/html")
+
+
+@app.get("/contact")
+def contact_page() -> FileResponse:
+    return FileResponse(ROOT / "contact.html", media_type="text/html")
+
+
 @app.get("/")
 def homepage() -> FileResponse:
     return FileResponse(ROOT / "index.html", headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0"})
