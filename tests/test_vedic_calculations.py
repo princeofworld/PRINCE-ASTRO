@@ -57,5 +57,29 @@ class VimshottariRegressionTests(unittest.TestCase):
         self.assertAlmostEqual(ayanamsha, published_degrees, delta=0.0001)
 
 
+    def test_mars_longitude_matches_published_jpl_horizons_crosscheck(self):
+        swe = main.swe
+        # JPL Horizons / Swiss Ephemeris comparison, 2016-10-25 00:00 TT.
+        # The corresponding UT Julian day is published in Swiss Ephemeris Appendix C.
+        jd_ut = 2457686.499207094
+        values, _ = swe.calc_ut(jd_ut, swe.MARS, swe.FLG_SWIEPH | swe.FLG_SPEED)
+        jpl_horizons_longitude = 288.9700709
+        self.assertAlmostEqual(values[0], jpl_horizons_longitude, delta=0.0001)
+
+    def test_sidereal_longitude_is_tropical_minus_lahiri_ayanamsha(self):
+        swe = main.swe
+        jd_ut = 2457686.499207094
+        swe.set_sid_mode(swe.SIDM_LAHIRI)
+        tropical = swe.calc_ut(jd_ut, swe.MARS, swe.FLG_SWIEPH | swe.FLG_SPEED)[0][0]
+        sidereal = swe.calc_ut(
+            jd_ut, swe.MARS, swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
+        )[0][0]
+        ayanamsha = swe.get_ayanamsa_ex_ut(
+            jd_ut, swe.FLG_SWIEPH | swe.FLG_SPEED
+        )[1]
+        expected = (tropical - ayanamsha) % 360.0
+        self.assertAlmostEqual(sidereal, expected, delta=0.000001)
+
+
 if __name__ == "__main__":
     unittest.main()
