@@ -240,7 +240,7 @@ function renderChartDoshas(parent,chart,label){
   const p=document.createElement("p");
   p.textContent=item.name+" — "+item.status+"। "+item.reason;
   parent.appendChild(p);
-  if(item.remedy_levels)renderRemedyLevels(parent,item.remedy_levels);
+  if(item.remedy_levels && /संकेत मिला/.test(item.status||"") && !/संकेत नहीं मिला/.test(item.status||""))renderRemedyLevels(parent,item.remedy_levels);
  });
  if(assessment.navamsa_review){
   const d9=assessment.navamsa_review;
