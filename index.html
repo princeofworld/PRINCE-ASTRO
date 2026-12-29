@@ -79,14 +79,11 @@ function attachBirthplaceAutocomplete(inputId){
   if(q.length<2)return;
   timer=setTimeout(async()=>{
    try{
-    const url="https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&limit=15&lang=en";
-    const response=await fetch(url,{headers:{Accept:"application/json"}});
-    if(!response.ok)throw new Error("Location search unavailable");
-    const data=await response.json();if(current!==sequence)return;
-    let features=data.features||[];
-    // Merge worldwide gazetteers and India's official LGD village directory.
-    // LGD supplies authoritative village hierarchy; Photon/Open-Meteo supply coordinates.
+    // Run every provider independently: one unavailable geocoder must not hide
+    // valid LGD village results from the suggestion list.
     const providers=[
+     fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&limit=15&lang=en",{headers:{Accept:"application/json"}})
+      .then(r=>r.ok?r.json():null).catch(()=>null),
      fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=15&language=en&format=json",{headers:{Accept:"application/json"}})
       .then(r=>r.ok?r.json():null).catch(()=>null),
      fetch("/api/locations/search?q="+encodeURIComponent(q)+"&limit=30",{headers:{Accept:"application/json"}})
@@ -94,8 +91,9 @@ function attachBirthplaceAutocomplete(inputId){
      q.length>=3?fetch("https://api.dharun.dev/v1/lgd/villages?q="+encodeURIComponent(q),{headers:{Accept:"application/json"}})
       .then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
     ];
-    const [fallbackData,directoryData,lgdData]=await Promise.all(providers);
+    const [photonData,fallbackData,directoryData,lgdData]=await Promise.all(providers);
     if(current!==sequence)return;
+    let features=photonData?.features||[];
     const extra=(fallbackData?.results||[]).map(item=>({
      properties:{name:item.name,district:item.admin2||item.admin3,state:item.admin1,country:item.country,type:item.feature||"settlement"},
      geometry:{coordinates:[item.longitude,item.latitude]}
@@ -113,12 +111,25 @@ function attachBirthplaceAutocomplete(inputId){
      const subdistrict=item.subdistrict_name||item.subdistrictName||item.sub_district_name_english||item.subDistrictNameEnglish||item.subdistrict_name_english||"";
      const state=item.state_name||item.stateName||item.state_name_english||item.stateNameEnglish||"";
      const label=[name,subdistrict,district,state,"India"].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
+     // LGD supplies the official village name and hierarchy; resolve coordinates
+     // with Photon first, then Open-Meteo if Photon has no match or is unavailable.
+     const geoLabel=label+", India";
      try{
-      const geo=await fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(label)+"&limit=1&lang=en",{headers:{Accept:"application/json"}});
+      const geo=await fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(geoLabel)+"&limit=3&lang=en",{headers:{Accept:"application/json"}});
+      if(geo.ok){
+       const resolved=await geo.json();
+       const match=(resolved.features||[]).find(x=>x.geometry?.coordinates?.length>=2);
+       if(match)return {properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village"},geometry:match.geometry};
+      }
+     }catch(geocodeError){}
+     try{
+      const geo=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(name)+"&count=10&language=en&format=json",{headers:{Accept:"application/json"}});
       if(!geo.ok)return null;
       const resolved=await geo.json();
-      const match=(resolved.features||[]).find(x=>x.geometry?.coordinates?.length>=2);
-      return match?{properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village"},geometry:match.geometry}:null;
+      const matches=(resolved.results||[]).filter(x=>x.latitude!=null&&x.longitude!=null);
+      const match=matches.find(x=>(x.country_code||"").toUpperCase()==="IN"&&(!state||String(x.admin1||"").toLowerCase()===String(state).toLowerCase()));
+      const selected=match||matches.find(x=>(x.country_code||"").toUpperCase()==="IN");
+      return selected?{properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village"},geometry:{type:"Point",coordinates:[selected.longitude,selected.latitude]}}:null;
      }catch(geocodeError){return null;}
     }));
     features=features.concat(officialMatches.filter(Boolean));
