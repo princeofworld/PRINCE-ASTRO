@@ -195,6 +195,11 @@ def build_navamsa_chart(planets: list[dict[str, Any]],
 app = FastAPI(title="PRINCE ASTRO API", version="0.3.0",
               description="Sidereal birth-chart calculations using Swiss Ephemeris.")
 
+
+@app.get("/healthz")
+def healthz() -> dict[str, str]:
+    return {"status": "ok"}
+
 class KundliRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     birth_date: date
