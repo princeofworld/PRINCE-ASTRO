@@ -58,11 +58,15 @@ class FrontendSmokeTests(unittest.TestCase):
 
     def test_worldwide_birthplace_autocomplete_is_shared_by_all_birth_forms(self):
         self.assertIn("https://photon.komoot.io/api/?q=", self.html)
+        self.assertIn('+"&limit=15&lang=en"', self.html)
         self.assertIn('["place","avPlace","rashiPlace","malePlace","femalePlace"]', self.html)
         self.assertIn('input.dataset.geoLat=String(coords[1])', self.html)
         self.assertIn('input.dataset.geoLon=String(coords[0])', self.html)
+        self.assertIn('const parts=[primary,p.district||p.county,p.state,p.country]', self.html)
         self.assertIn('latitude:document.getElementById("avPlace").dataset.geoLat', self.html)
         self.assertIn('latitude:document.getElementById("rashiPlace").dataset.geoLat', self.html)
+        self.assertIn('latitude:document.getElementById(prefix+"Place").dataset.geoLat', self.html)
+        self.assertIn('latitude:document.getElementById("place").dataset.geoLat', self.html)
 
     def test_avkahada_compares_existing_name_with_birth_nakshatra_padas(self):
         self.assertIn('id="avName"', self.html)
