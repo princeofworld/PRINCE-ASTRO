@@ -195,7 +195,7 @@ class AvkahadaMappingTests(unittest.TestCase):
         self.assertTrue(main._geocoder_match_score(complete, parts)[0])
 
     def test_geocoder_rejects_empty_place_with_clear_message(self):
-        with self.assertRaisesRegex(ValueError, "शहर, राज्य और देश"):
+        with self.assertRaisesRegex(ValueError, "गाँव या शहर"):
             main.geocode_birthplace(" ,  ")
 
     def test_rejects_invalid_nakshatra_and_pada(self):
