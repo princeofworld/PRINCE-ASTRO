@@ -56,12 +56,16 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('Your birth details remain in the form.', self.html)
         self.assertNotIn('out.textContent="Avkahada result could not be calculated: "+error.message', self.html)
 
-    def test_worldwide_birthplace_autocomplete_is_shared_by_all_birth_forms(self):
+    def test_india_only_birthplace_autocomplete_is_shared_by_all_birth_forms(self):
         self.assertIn("https://photon.komoot.io/api/?q=", self.html)
         self.assertIn('+"&limit=15&lang=en"', self.html)
         self.assertIn('geocoding-api.open-meteo.com/v1/search?name=', self.html)
         self.assertIn('api.dharun.dev/v1/lgd/villages?q=', self.html)
-        self.assertIn('const [fallbackData,directoryData,lgdData]=await Promise.all(providers)', self.html)
+        self.assertIn('const [photonData,fallbackData,directoryData,lgdData]=await Promise.all(providers)', self.html)
+        self.assertIn('encodeURIComponent(q+" India")', self.html)
+        self.assertIn('country_code||"").toUpperCase()==="IN"', self.html)
+        self.assertIn('countrycode||x.properties?.country_code||"").toUpperCase()==="IN"', self.html)
+        self.assertIn('const selected=match||(!state?matches.find', self.html)
         self.assertIn('/api/locations/search?q=', self.html)
         self.assertIn('directoryData?.results', self.html)
         self.assertIn('official LGD village', self.html)
