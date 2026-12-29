@@ -56,6 +56,13 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('Your birth details remain in the form.', self.html)
         self.assertNotIn('out.textContent="Avkahada result could not be calculated: "+error.message', self.html)
 
+    def test_avkahada_compares_existing_name_with_birth_nakshatra_padas(self):
+        self.assertIn('id="avName"', self.html)
+        self.assertIn('const enteredName=value("avName")', self.html)
+        self.assertIn('matchedPada=(data.naming_syllables||[]).filter', self.html)
+        self.assertIn('जन्म-नक्षत्र के चार अक्षरों', self.html)
+        self.assertIn('Naam-Rashi और जन्म के चंद्रमा से निकली Janma Rashi अलग अवधारणाएँ हैं', self.html)
+
     def test_avkahada_menu_and_birthplace_only_form_are_wired(self):
         self.assertIn('data-open-tool="avkahada"', self.html)
         self.assertIn('data-tool-panel="avkahada"', self.html)
