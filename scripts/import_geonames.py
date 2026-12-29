@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Build a local searchable GeoNames gazetteer from the official daily dump.
+"""Build a local searchable India-only GeoNames gazetteer from the official daily dump.
 
 Usage:
   python scripts/import_geonames.py
   LOCATION_DB_PATH=/var/data/prince_astro_locations.sqlite3 python scripts/import_geonames.py
 
-Downloads GeoNames allCountries.zip (CC BY 4.0), then streams populated-place
+Downloads GeoNames IN.zip (CC BY 4.0), then streams Indian populated-place
 and administrative features into SQLite with an FTS5 name/alternate-name index.
 The generated database belongs on a persistent disk; do not commit it to Git.
 """
@@ -18,7 +18,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-URL = "https://download.geonames.org/export/dump/allCountries.zip"
+URL = "https://download.geonames.org/export/dump/IN.zip"
 DB_PATH = Path(os.environ.get("LOCATION_DB_PATH", "/var/data/prince_astro_locations.sqlite3"))
 BATCH_SIZE = 5000
 
