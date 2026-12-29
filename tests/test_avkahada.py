@@ -1,5 +1,6 @@
 import unittest
 from datetime import date, time
+from unittest.mock import patch
 
 import main
 from avkahada import NAKSHATRA_PADAS, naming_syllable
@@ -54,6 +55,9 @@ class AvkahadaMappingTests(unittest.TestCase):
         payload = main.AvkahadaRequest(
             birth_date=date(2000, 1, 1),
             birth_time=time(12, 0),
+            place="Hyderabad, Telangana, India",
+            latitude=17.385,
+            longitude=78.4867,
             timezone_name="Asia/Kolkata",
             time_is_approximate=True,
         )
@@ -76,7 +80,7 @@ class AvkahadaMappingTests(unittest.TestCase):
             birth_time=time(12, 0),
             place="Medak, Telangana, India",
         )
-        with unittest.mock.patch.object(
+        with patch.object(
             main, "geocode_birthplace",
             return_value={"lat": "18.045", "lon": "78.265", "display_name": "Medak, Telangana, India"},
         ):
