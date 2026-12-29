@@ -132,6 +132,10 @@ class NavamsaRegressionTests(unittest.TestCase):
         self.assertTrue(report["navamsa_review"]["available"])
         self.assertIn("manglik_indicator_in_d9", report["navamsa_review"])
         self.assertIn("D9", report["items"][0]["reason"])
+        self.assertTrue(any("D9 में गुरु" in item
+                            for item in report["navamsa_review"]["manglik_cancellation_candidates"]))
+        self.assertEqual(report["rule_parameters"]["conjunction_orb_degrees"], 8)
+        self.assertEqual(report["rule_parameters"]["grahan_orb_degrees"], 12)
 
 
 if __name__ == "__main__":
