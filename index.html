@@ -42,7 +42,7 @@
 
 <section class="section tool-panel" id="avkahada" data-tool-panel="avkahada"><div class="wrap"><div class="section-head"><div class="eyebrow">NAKSHATRA • PADA • NAMAKARAN</div><h2>Avkahada Chakra / Naming Letter Finder</h2><p>Find the traditional starting syllable from the Moon’s sidereal position at birth.</p></div><form class="form-card" id="avkahadaForm"><div class="fields"><div class="field"><label for="avDob">Date of Birth</label><input id="avDob" type="date" required></div><div class="field"><label for="avTob">Exact Birth Time</label><input id="avTob" type="time" required><small style="display:block;color:var(--muted);margin-top:6px">सही पाद और नामकरण अक्षर के लिए जन्म का समय आवश्यक है।</small></div><div class="field wide"><label for="avPlace">Birth Place (Village / City)</label><input id="avPlace" placeholder="e.g. Medak, Telangana, India" autocomplete="off" required><small style="display:block;color:var(--muted);margin-top:6px">केवल गाँव / शहर, राज्य और देश लिखें। Latitude, Longitude और Timezone अपने आप खोजे जाएँगे।</small></div></div><label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:var(--muted);font-size:13px"><input id="avApprox" type="checkbox" style="width:auto;margin-top:4px"> Birth time is approximate (not exact)</label><button class="primary" type="submit">Find Nakshatra & Naming Letter →</button><div class="result" id="avkahadaResult" aria-live="polite"></div></form><p class="notice">If birth time is missing, local noon is used as an estimate. Moon pada and the suggested naming syllable can change near a pada boundary. Enter only the village or city name. The website looks up its coordinates and local timezone automatically.</p></div></section>
 <section class="section tool-panel" id="numerology" data-tool-panel="numerology"><div class="wrap"><div class="section-head"><div class="eyebrow">TRADITIONAL NUMBER STUDY</div><h2>Numerology Calculator</h2><p>मूलांक, भाग्यांक और नामांक की पारंपरिक गणना।</p></div><form class="form-card" id="numerologyForm"><div class="fields"><div class="field"><label for="numDob">जन्म तिथि</label><input id="numDob" type="date" required></div><div class="field"><label for="numName">पूरा नाम (English spelling)</label><input id="numName" type="text" maxlength="100" placeholder="Enter full name" required></div></div><button class="primary" type="submit">Calculate Numbers</button><div class="result" id="numerologyResult" aria-live="polite"></div><p class="notice">Numerology is a traditional belief system, not a scientifically validated prediction. Results depend on the spelling and method used.</p></form></div></section>
-<section class="section tool-panel" id="rashi" data-tool-panel="rashi"><div class="wrap"><div class="section-head"><div class="eyebrow">RASHI • NAME • DATE OF BIRTH</div><h2>Rashi Finder</h2><p>भारतीय निरयन ज्योतिष के अनुसार जन्म राशि, नक्षत्र और चरण; नाम के प्रथम उच्चारण से अलग पारंपरिक नाम-राशि।</p></div><form class="form-card" id="rashiForm"><div class="fields"><div class="field"><label for="rashiDob">Date of Birth (required)</label><input id="rashiDob" type="date" required></div><div class="field"><label for="rashiName">Name (required · first syllable)</label><input id="rashiName" type="text" maxlength="100" placeholder="e.g. भारत / Bharat" required></div><div class="field"><label for="rashiTime">जन्म समय · स्थानीय समय</label><input id="rashiTime" type="time" required></div><div class="field"><label for="rashiPlace">जन्म स्थान · ग्राम/नगर, जिला, राज्य, देश</label><input id="rashiPlace" type="text" placeholder="ग्राम/नगर, जिला, राज्य, भारत" required></div></div><button class="primary" type="submit">Check My Rashi →</button><div class="result" id="rashiResult" aria-live="polite"></div><p class="notice" id="rashiDisclaimer">भारतीय वैदिक निरयन पद्धति (लाहिड़ी अयनांश): जन्म राशि चंद्रमा की स्थिति से निकालने के लिए सही जन्म तारीख, स्थानीय जन्म समय और जन्म स्थान अनिवार्य हैं। जन्म राशि का परिणाम अवकहड़ा चक्र की गणना से समान रहेगा। नाम-राशि नाम के प्रथम उच्चारण पर आधारित अलग पारंपरिक मिलान है।</p></form></div></section>
+<section class="section tool-panel" id="rashi" data-tool-panel="rashi"><div class="wrap"><div class="section-head"><div class="eyebrow">JANMA RASHI • NAKSHATRA • NAMAKARAN</div><h2>Rashi Finder</h2><p>जन्म राशि, जन्म नक्षत्र, चरण और नामकरण अक्षर — केवल जन्म विवरण से।</p></div><form class="form-card" id="rashiForm"><div class="fields"><div class="field"><label for="rashiDob">Date of Birth</label><input id="rashiDob" type="date" required></div><div class="field"><label for="rashiTime">जन्म समय · स्थानीय समय</label><input id="rashiTime" type="time" required></div><div class="field wide"><label for="rashiPlace">जन्म स्थान · ग्राम/नगर, जिला, राज्य, देश</label><input id="rashiPlace" type="text" placeholder="ग्राम/नगर, जिला, राज्य, भारत" required></div></div><button class="primary" type="submit">Find Janma Rashi & Naming Letters →</button><div class="result" id="rashiResult" aria-live="polite"></div><p class="notice" id="rashiDisclaimer">भारतीय वैदिक निरयन पद्धति (लाहिड़ी अयनांश): जन्म राशि, नक्षत्र, चरण और मुख्य नामकरण अक्षर सही जन्म तारीख, स्थानीय जन्म समय और जन्म स्थान से निकाले जाते हैं। नाम का कोई प्रभाव गणना पर नहीं पड़ता। परिणाम अवकहड़ा चक्र की जन्म-गणना से समान रहेंगे।</p></form></div></section>
 <section class="section tool-panel" id="matching" data-tool-panel="matching"><div class="wrap"><div class="section-head"><div class="eyebrow">TRADITIONAL COMPATIBILITY</div><h2>Kundli Matching</h2><p>Enter both adults’ birth details for a preliminary Vedic compatibility overview.</p></div><form class="form-card" id="matchingForm"><div class="fields"><div class="field"><label for="maleName">Person 1 Name</label><input id="maleName" required placeholder="Full name"></div><div class="field"><label for="femaleName">Person 2 Name</label><input id="femaleName" required placeholder="Full name"></div><div class="field"><label for="maleDob">Person 1 Date of Birth</label><input id="maleDob" type="date" required></div><div class="field"><label for="femaleDob">Person 2 Date of Birth</label><input id="femaleDob" type="date" required></div><div class="field"><label for="maleTob">Person 1 Time of Birth</label><input id="maleTob" type="time" required></div><div class="field"><label for="femaleTob">Person 2 Time of Birth</label><input id="femaleTob" type="time" required></div><div class="field"><label for="malePlace">Person 1 Birthplace</label><input id="malePlace" required placeholder="City, State, Country"></div><div class="field"><label for="femalePlace">Person 2 Birthplace</label><input id="femalePlace" required placeholder="City, State, Country"></div></div><label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:var(--muted);font-size:13px"><input id="bothAdults" type="checkbox" required style="width:auto;margin-top:4px"> I confirm both people are adults and are voluntarily requesting this compatibility report.</label><button class="primary" type="submit">Generate Compatibility Report →</button><div class="result" id="matchingResult" aria-live="polite"></div></form><p class="notice">This is a traditional astrology overview, not a scientific prediction, legal assessment or instruction to marry. It cannot determine whether a marriage will succeed. Consent, safety, shared values and practical compatibility matter more than a score.</p></div></section>
 <section class="section tool-panel" id="choghadiya" data-tool-panel="choghadiya"><div class="wrap"><div class="section-head"><div class="eyebrow">BASED ON LOCAL SOLAR TIME</div><h2>Today’s Choghadiya</h2><p>Eight daytime and eight nighttime Choghadiya periods for your current location.</p></div><div class="form-card"><div id="choghadiyaStatus" aria-live="polite">Requesting location permission…</div><div id="choghadiyaContent"></div><button class="primary" id="refreshChoghadiya" type="button" style="width:100%;margin-top:16px">Use My Location</button></div></div></section>
 <section class="section tool-panel" id="panchang" data-tool-panel="panchang"><div class="wrap"><div class="section-head"><div class="eyebrow">LOCAL SUNRISE BASED</div><h2>Today’s Panchang</h2><p>Tithi, Nakshatra, Yoga and Karana calculated for your current location at local sunrise.</p></div><div class="form-card"><div id="panchangStatus" aria-live="polite">Tap Use My Location to calculate local Panchang.</div><div id="panchangContent"></div><button class="primary" id="refreshPanchang" type="button" style="width:100%;margin-top:16px">Use My Location</button></div><p class="notice">Panchang timings depend on the location, local time zone and sunrise. Traditional calendar information, not a scientific prediction.</p></div></section>
@@ -769,72 +769,50 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
 
 
  // Rashi Finder: Indian Vedic Janma Rashi and traditional Naam-Rashi.
- const rashiSyllableMap = [
-  ["मेष","Chu Che Cho La Li Lu Le Lo A"],["वृषभ","I U E O Va Vi Vu Ve Vo"],
-  ["मिथुन","Ka Ki Ku Gha Nga Chha Ke Ko Ha"],["कर्क","Hi Hu He Ho Da Di Du De Do"],
-  ["सिंह","Ma Mi Mu Me Mo Ta Ti Tu Te"],["कन्या","To Pa Pi Pu Sha Na Tha Pe Po"],
-  ["तुला","Ra Ri Ru Re Ro Ta Ti Tu Te"],["वृश्चिक","To Na Ni Nu Ne No Ya Yi Yu"],
-  ["धनु","Ye Yo Bha Bhi Bhu Dha Pha Dha Bhe"],["मकर","Bho Ja Ji Ju Je Jo Khi Khu Khe Kho Ga Gi"],
-  ["कुंभ","Gu Ge Go Sa Si Su Se So Da"],["मीन","Di Du Tha Jha De Do Cha Chi"]
- ].flatMap(([sign,syllables])=>syllables.split(" ").map(s=>({sign,roman:s.toLowerCase()})));
- const devanagariSyllables = [
-  ["चू","मेष"],["चे","मेष"],["चो","मेष"],["ला","मेष"],["ली","मेष"],["लू","मेष"],["ले","मेष"],["लो","मेष"],["अ","मेष"],
-  ["ई","वृषभ"],["उ","वृषभ"],["ए","वृषभ"],["ओ","वृषभ"],["वा","वृषभ"],["वी","वृषभ"],["वू","वृषभ"],["वे","वृषभ"],["वो","वृषभ"],
-  ["का","मिथुन"],["की","मिथुन"],["कु","मिथुन"],["घ","मिथुन"],["ङ","मिथुन"],["छ","मिथुन"],["के","मिथुन"],["को","मिथुन"],["हा","मिथुन"],
-  ["हि","कर्क"],["हु","कर्क"],["हे","कर्क"],["हो","कर्क"],["डा","कर्क"],["डि","कर्क"],["डु","कर्क"],["डे","कर्क"],["डो","कर्क"],
-  ["मा","सिंह"],["मी","सिंह"],["मू","सिंह"],["मे","सिंह"],["मो","सिंह"],["टा","सिंह"],["टी","सिंह"],["टू","सिंह"],["ते","सिंह"],
-  ["टो","कन्या"],["पा","कन्या"],["पी","कन्या"],["पू","कन्या"],["ष","कन्या"],["ण","कन्या"],["ठ","कन्या"],["पे","कन्या"],["पो","कन्या"],
-  ["रा","तुला"],["री","तुला"],["रू","तुला"],["रे","तुला"],["रो","तुला"],["ता","तुला"],["ती","तुला"],["तू","तुला"],["ते","तुला"],
-  ["तो","वृश्चिक"],["ना","वृश्चिक"],["नी","वृश्चिक"],["नू","वृश्चिक"],["ने","वृश्चिक"],["नो","वृश्चिक"],["या","वृश्चिक"],["यी","वृश्चिक"],["यू","वृश्चिक"],
-  ["ये","धनु"],["यो","धनु"],["भा","धनु"],["भी","धनु"],["भू","धनु"],["धा","धनु"],["फा","धनु"],["ढा","धनु"],["भे","धनु"],
-  ["भो","मकर"],["जा","मकर"],["जी","मकर"],["जू","मकर"],["जे","मकर"],["जो","मकर"],["खी","मकर"],["खु","मकर"],["खे","मकर"],["खो","मकर"],["गा","मकर"],["गी","मकर"],
-  ["गु","कुंभ"],["गे","कुंभ"],["गो","कुंभ"],["सा","कुंभ"],["सी","कुंभ"],["सू","कुंभ"],["से","कुंभ"],["सो","कुंभ"],["दा","कुंभ"],
-  ["दी","मीन"],["दू","मीन"],["थ","मीन"],["झ","मीन"],["दे","मीन"],["दो","मीन"],["चा","मीन"],["ची","मीन"]
- ];
- function lookupNaamRashi(name){
-  const value=name.trim();
-  if(!value)return null;
-  const lower=value.toLocaleLowerCase();
-  const candidates=[
-   ...rashiSyllableMap.filter(x=>lower.startsWith(x.roman) && (x.roman!=="a" || devanagariSyllables.some(([syllable,sign])=>syllable==="अ" && sign===x.sign))),
-   ...devanagariSyllables.filter(([syllable])=>value.startsWith(syllable)).map(([syllable,sign])=>({roman:syllable,sign}))
-  ];
-  if(!candidates.length)return {status:"unmatched"};
-  const longest=Math.max(...candidates.map(x=>x.roman.length));
-  const signs=[...new Set(candidates.filter(x=>x.roman.length===longest).map(x=>x.sign))];
-  const matched=candidates.filter(x=>x.roman.length===longest&&signs.includes(x.sign));
-  return signs.length===1?{status:"matched",sign:signs[0],syllable:matched[0].roman}:{status:"ambiguous",signs};
- }
  document.getElementById("rashiForm").addEventListener("submit",async event=>{
  event.preventDefault();
- const out=document.getElementById("rashiResult");out.className="result show";out.replaceChildren();
+ const out=document.getElementById("rashiResult");
+ out.className="result show";
+ out.replaceChildren();
  const value=id=>document.getElementById(id).value.trim();
- const dob=value("rashiDob"),name=value("rashiName"),birthTime=value("rashiTime"),place=value("rashiPlace");
+ const dob=value("rashiDob"),birthTime=value("rashiTime"),place=value("rashiPlace");
  const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;out.appendChild(el);return el;};
- if(!/^\d{4}-\d{2}-\d{2}$/.test(dob)){add("p","कृपया जन्म तारीख सही भरें।");return;}
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dob)){add("p","कृपया जन्म तारीख सही भरें।");return;}
  const parsed=new Date(dob+"T00:00:00Z");
  if(Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==dob||parsed>new Date()){add("p","कृपया मान्य जन्म तारीख भरें।");return;}
- if(!name){add("p","कृपया नाम भरें।");return;}
+ if(!birthTime||!place){add("p","जन्म नक्षत्र और नामकरण अक्षर निकालने के लिए सही जन्म समय और जन्म स्थान अनिवार्य हैं।");return;}
  add("h3","वैदिक जन्म राशि · चंद्र राशि");
- if(birthTime&&place){
-  const status=add("p","जन्म तारीख, समय और स्थान से गणना की जा रही है…");
-  try{
-   const response=await fetch("/api/avkahada",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({birth_date:dob,birth_time:birthTime,place,latitude:document.getElementById("rashiPlace").dataset.geoLat?Number(document.getElementById("rashiPlace").dataset.geoLat):null,longitude:document.getElementById("rashiPlace").dataset.geoLon?Number(document.getElementById("rashiPlace").dataset.geoLon):null})});
-   const data=await response.json();
-   if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"जन्म विवरण से गणना नहीं हो सकी।");
-   status.textContent="जन्म राशि: "+data.moon.sign+" · नक्षत्र: "+data.moon.nakshatra.name+" · चरण: "+data.moon.nakshatra.pada;
-   add("p","जन्म स्थान: "+data.resolved_place+" · समय क्षेत्र: "+data.timezone+" · चंद्रमा का निरयन अंश: "+data.moon.longitude.toFixed(6)+"°");
-  }catch(error){
-   status.textContent="जन्म राशि की गणना नहीं हो सकी। जन्म स्थान (गाँव/शहर, राज्य, देश) और सही स्थानीय जन्म समय जाँचकर दोबारा प्रयास करें।";
-  }
- }else{
-  add("p","वैदिक जन्म राशि निकालने के लिए जन्म तारीख के साथ सही जन्म समय और जन्म स्थान दोनों भरें।");
+ const status=add("p","जन्म तारीख, समय और स्थान से गणना की जा रही है…");
+ try{
+  const response=await fetch("/api/avkahada",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({birth_date:dob,birth_time:birthTime,place,latitude:document.getElementById("rashiPlace").dataset.geoLat?Number(document.getElementById("rashiPlace").dataset.geoLat):null,longitude:document.getElementById("rashiPlace").dataset.geoLon?Number(document.getElementById("rashiPlace").dataset.geoLon):null})});
+  const data=await response.json();
+  if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"जन्म विवरण से गणना नहीं हो सकी।");
+  status.textContent="जन्म राशि: "+data.moon.sign+" · नक्षत्र: "+data.moon.nakshatra.name+" · चरण: "+data.moon.nakshatra.pada;
+  add("p","जन्म स्थान: "+data.resolved_place+" · समय क्षेत्र: "+data.timezone+" · चंद्रमा का निरयन अंश: "+data.moon.longitude.toFixed(6)+"°");
+  add("h3","जन्म नक्षत्र-पाद से मुख्य नामकरण अक्षर");
+  const mainTile=document.createElement("div");
+  mainTile.style.cssText="border:2px solid var(--gold);border-radius:14px;padding:14px;text-align:center;background:#80643c24;margin:12px 0";
+  const mainLabel=document.createElement("small");mainLabel.textContent="मुख्य नामाक्षर · जन्म का वास्तविक नक्षत्र-पाद";mainLabel.style.cssText="display:block;color:var(--gold2);font-weight:800";
+  const mainValue=document.createElement("strong");mainValue.textContent=data.naming_syllable.devanagari+" · "+data.naming_syllable.romanized;mainValue.style.cssText="display:block;font-size:clamp(28px,7vw,40px);color:var(--gold2);line-height:1.5";
+  mainTile.append(mainLabel,mainValue);out.appendChild(mainTile);
+  add("h3","जन्म चंद्र राशि के 9 पारंपरिक नामाक्षर विकल्प");
+  add("p","मुख्य अक्षर नक्षत्र के वास्तविक चरण से है। नीचे उसी जन्म चंद्र राशि के पारंपरिक नामाक्षर विकल्प हैं।");
+  const rashiGrid=document.createElement("div");
+  rashiGrid.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 18px";
+  (data.rashi_naming_syllables||[]).forEach(item=>{
+   const tile=document.createElement("div");
+   const matchesMain=item.devanagari===data.naming_syllable.devanagari;
+   tile.style.cssText="border:1px solid "+(matchesMain?"var(--gold)":"var(--line)")+";border-radius:12px;padding:12px 5px;text-align:center;background:"+(matchesMain?"#80643c24":"#ffffff08");
+   const syllable=document.createElement("strong");syllable.textContent=item.devanagari;syllable.style.cssText="display:block;font-size:clamp(22px,5vw,30px);color:var(--gold2);line-height:1.5";
+   const roman=document.createElement("small");roman.textContent=item.romanized;roman.style.cssText="display:block;color:var(--muted)";
+   const label=document.createElement("small");label.textContent=matchesMain?"मुख्य अक्षर भी":"राशि विकल्प";label.style.cssText="display:block;color:"+(matchesMain?"var(--gold2)":"var(--muted)")+";font-weight:750;margin-top:4px";
+   tile.append(syllable,roman,label);rashiGrid.appendChild(tile);
+  });
+  out.appendChild(rashiGrid);
+  add("p","नामकरण अक्षर जन्म के चंद्र नक्षत्र और चरण से निर्धारित होते हैं; दर्ज नाम से नहीं।");
+ }catch(error){
+  status.textContent="जन्म राशि की गणना नहीं हो सकी। जन्म स्थान (गाँव/शहर, राज्य, देश) और सही स्थानीय जन्म समय जाँचकर दोबारा प्रयास करें।";
  }
- const naam=lookupNaamRashi(name);
- add("h3","नाम-राशि · नाम के शुरुआती उच्चारण से");
- if(naam.status==="matched")add("p","शुरुआती उच्चारण: "+naam.syllable.toUpperCase()+" · पारंपरिक नाम-राशि: "+naam.sign+". यह नाम के उच्चारण पर आधारित है, जन्म की चंद्र राशि नहीं।");
- else if(naam.status==="ambiguous")add("p","इस शुरुआती उच्चारण की नाम-राशि स्पष्ट नहीं है ("+naam.signs.join(", ")+")। क्षेत्रीय अक्षर-सूचियों में अंतर हो सकता है।");
- else add("p","इस नाम के शुरुआती उच्चारण का विश्वसनीय पारंपरिक मिलान नहीं मिला। नाम का हिंदी या रोमन शुरुआती उच्चारण जाँचें।");
 });
 
 // Avkahada Chakra: isolated UI handler; existing tools and GPS flows remain unchanged.
