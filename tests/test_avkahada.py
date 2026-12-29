@@ -158,6 +158,42 @@ class AvkahadaMappingTests(unittest.TestCase):
         self.assertEqual(location["display_name"], "Medak, Telangana, India")
         self.assertEqual((location["lat"], location["lon"]), ("18.045", "78.265"))
 
+
+    def test_bare_medak_city_resolves_with_open_meteo_fallback(self):
+        import json
+        from unittest.mock import Mock
+
+        payload = {
+            "results": [{
+                "name": "Medak", "admin1": "Telangana", "country": "India",
+                "latitude": 18.045, "longitude": 78.265,
+                "timezone": "Asia/Kolkata",
+            }]
+        }
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        response.read.return_value = json.dumps(payload).encode("utf-8")
+        with patch("main.urlopen", side_effect=[RuntimeError("Nominatim unavailable"),
+                                                RuntimeError("Photon unavailable"),
+                                                response]):
+            location = main.geocode_birthplace("Medak")
+        self.assertEqual(location["display_name"], "Medak, Telangana, India")
+        self.assertEqual((location["lat"], location["lon"]), ("18.045", "78.265"))
+
+    def test_geocoder_score_requires_each_requested_component(self):
+        partial = {
+            "display_name": "Medak, India",
+            "address": {"city": "Medak", "country": "India"},
+        }
+        complete = {
+            "display_name": "Medak, Telangana, India",
+            "address": {"city": "Medak", "state": "Telangana", "country": "India"},
+        }
+        parts = ["medak", "telangana", "india"]
+        self.assertFalse(main._geocoder_match_score(partial, parts)[0])
+        self.assertTrue(main._geocoder_match_score(complete, parts)[0])
+
     def test_geocoder_rejects_empty_place_with_clear_message(self):
         with self.assertRaisesRegex(ValueError, "शहर, राज्य और देश"):
             main.geocode_birthplace(" ,  ")
