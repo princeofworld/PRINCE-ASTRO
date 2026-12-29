@@ -82,7 +82,7 @@ function attachBirthplaceAutocomplete(inputId){
     // Run every provider independently: one unavailable geocoder must not hide
     // valid LGD village results from the suggestion list.
     const providers=[
-     fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&limit=15&lang=en",{headers:{Accept:"application/json"}})
+     fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(q+" India")+"&limit=15&lang=en",{headers:{Accept:"application/json"}})
       .then(r=>r.ok?r.json():null).catch(()=>null),
      fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=15&language=en&format=json",{headers:{Accept:"application/json"}})
       .then(r=>r.ok?r.json():null).catch(()=>null),
@@ -93,12 +93,12 @@ function attachBirthplaceAutocomplete(inputId){
     ];
     const [photonData,fallbackData,directoryData,lgdData]=await Promise.all(providers);
     if(current!==sequence)return;
-    let features=photonData?.features||[];
-    const extra=(fallbackData?.results||[]).map(item=>({
+    let features=(photonData?.features||[]).filter(x=>String(x.properties?.countrycode||x.properties?.country_code||"").toUpperCase()==="IN"||String(x.properties?.country||"").toLowerCase()==="india");
+    const extra=(fallbackData?.results||[]).filter(item=>(item.country_code||"").toUpperCase()==="IN").map(item=>({
      properties:{name:item.name,district:item.admin2||item.admin3,state:item.admin1,country:item.country,type:item.feature||"settlement"},
      geometry:{coordinates:[item.longitude,item.latitude]}
     }));
-    const directoryFeatures=(directoryData?.results||[]).map(item=>({
+    const directoryFeatures=(directoryData?.results||[]).filter(item=>(item.country_code||"").toUpperCase()==="IN").map(item=>({
      properties:{name:item.name,district:item.admin2_code,state:item.admin1_code,country:item.country_code,type:item.feature_code||"place",source:item.source},
      geometry:{coordinates:[item.longitude,item.latitude]}
     }));
@@ -118,7 +118,7 @@ function attachBirthplaceAutocomplete(inputId){
       const geo=await fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(geoLabel)+"&limit=3&lang=en",{headers:{Accept:"application/json"}});
       if(geo.ok){
        const resolved=await geo.json();
-       const match=(resolved.features||[]).find(x=>x.geometry?.coordinates?.length>=2);
+       const match=(resolved.features||[]).find(x=>x.geometry?.coordinates?.length>=2&&(String(x.properties?.countrycode||x.properties?.country_code||"").toUpperCase()==="IN"||String(x.properties?.country||"").toLowerCase()==="india"));
        if(match)return {properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village"},geometry:match.geometry};
       }
      }catch(geocodeError){}
@@ -128,7 +128,7 @@ function attachBirthplaceAutocomplete(inputId){
       const resolved=await geo.json();
       const matches=(resolved.results||[]).filter(x=>x.latitude!=null&&x.longitude!=null);
       const match=matches.find(x=>(x.country_code||"").toUpperCase()==="IN"&&(!state||String(x.admin1||"").toLowerCase()===String(state).toLowerCase()));
-      const selected=match||matches.find(x=>(x.country_code||"").toUpperCase()==="IN");
+      const selected=match||(!state?matches.find(x=>(x.country_code||"").toUpperCase()==="IN"):null);
       return selected?{properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village"},geometry:{type:"Point",coordinates:[selected.longitude,selected.latitude]}}:null;
      }catch(geocodeError){return null;}
     }));
