@@ -62,6 +62,14 @@ class KundliInputIsolationTests(unittest.TestCase):
         self.assertNotEqual(first["resolved_coordinates"], second["resolved_coordinates"])
         self.assertNotEqual(first["ascendant"], second["ascendant"])
 
+    def test_each_birth_chart_returns_paya_from_its_own_birth_chart(self):
+        report = self.calculate("A", None, date(1993, 9, 8), time(6, 30))
+        paya = report["birth_paya"]
+        self.assertIn(paya["metal"], {"सोना", "चाँदी", "ताँबा", "लोहा"})
+        self.assertEqual(paya["moon_sign"], report["moon_sign"])
+        self.assertEqual(paya["lagna_sign"], report["ascendant"]["sign"])
+        self.assertIn(paya["moon_house_from_lagna"], range(1, 13))
+
     def test_future_birth_date_is_rejected(self):
         with self.assertRaises(Exception):
             self.calculate("A", None, date(2099, 1, 1), time(6, 30))

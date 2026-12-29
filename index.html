@@ -663,6 +663,11 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   const addPersonReport=(person,label,manglik)=>{
    addHeading((label.includes("MALE")?"पुरुष की जन्म-कुंडली":"महिला की जन्म-कुंडली")+" — "+person.name,"h3");
    addText("जन्म तिथि: "+person.birth_date+" · समय: "+person.birth_time+" · जन्म स्थान: "+person.resolved_place+" · समय क्षेत्र: "+person.timezone);
+   addText("समय सत्यापन: स्थानीय जन्म समय "+person.birth_time+" · UTC समय "+person.utc_datetime+" · UTC offset "+person.local_utc_offset_minutes+" मिनट · निर्देशांक "+person.resolved_coordinates.latitude.toFixed(5)+", "+person.resolved_coordinates.longitude.toFixed(5)+".");
+   if(person.birth_paya){
+    addHeading("जन्म पाया — "+person.birth_paya.name+" ("+person.birth_paya.english+")","h4");
+    addText("धातु: "+person.birth_paya.metal+" · लग्न: "+person.birth_paya.lagna_sign+" · चंद्र राशि: "+person.birth_paya.moon_sign+" · लग्न से चंद्र: "+person.birth_paya.moon_house_from_lagna+"वाँ भाव। "+person.birth_paya.method+" "+person.birth_paya.note);
+   }
    addText("लग्न: "+person.ascendant.sign+" "+person.ascendant.degree.toFixed(2)+"° · चंद्र राशि: "+person.moon_sign+" · नक्षत्र: "+person.moon_nakshatra.name+" (चरण "+person.moon_nakshatra.pada+") · तिथि: "+person.tithi.paksha+" "+person.tithi.name);
    if(person.birth_paya){
     addHeading("जन्म पाया — "+person.birth_paya.name+" ("+person.birth_paya.english+")","h4");
