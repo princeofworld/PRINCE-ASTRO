@@ -233,6 +233,8 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
                     "केमद्रुम (चंद्र के 2/12, केंद्र, लग्न-केंद्र और पाराशरी दृष्टि)"],
         "items": items,
         "not_found": [label for key, label in {
+            "manglik": "मंगल दोष की प्रारंभिक जाँच",
+            "kaalsarpa": "कालसर्प योग/दोष",
             "grahan": "ग्रहण योग", "guru_chandal": "गुरु-चांडाल योग",
             "guru_ketu": "गुरु-केतु युति", "shrapit": "श्रापित योग",
             "angarak": "अंगारक योग", "kemadruma": "केमद्रुम योग"
