@@ -335,6 +335,66 @@ document.addEventListener("visibilitychange",()=>{
 });
 syncLocationPermission();
 
+const panchangStatus=document.getElementById("panchangStatus");
+const panchangContent=document.getElementById("panchangContent");
+let panchangBusy=false;
+function renderPanchang(data){
+ panchangContent.replaceChildren();
+ panchangStatus.textContent="GPS "+data.coordinates.latitude.toFixed(5)+", "+data.coordinates.longitude.toFixed(5)+" · "+data.date+" · "+data.timezone;
+ const localTime=value=>new Date(value).toLocaleTimeString("en-IN",{timeZone:data.timezone,hour:"2-digit",minute:"2-digit"});
+ const items=[
+  ["तिथि",data.tithi.paksha+" "+data.tithi.name,data.tithi.ends_at],
+  ["नक्षत्र",data.nakshatra.name+" · चरण "+data.nakshatra.pada,data.nakshatra.ends_at],
+  ["योग",data.yoga.name,data.yoga.ends_at],
+  ["करण",data.karana.name,data.karana.ends_at]
+ ];
+ const grid=document.createElement("div");
+ grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:16px";
+ items.forEach(([label,value,end])=>{
+  const card=document.createElement("article");
+  card.style.cssText="background:linear-gradient(145deg,#241d35,#191526);border:1px solid var(--line);border-radius:14px;padding:15px";
+  const h=document.createElement("h3");h.style.cssText="margin:0 0 8px;color:var(--gold2)";h.textContent=label;
+  const v=document.createElement("p");v.style.cssText="margin:0 0 8px;font-weight:750";v.textContent=value;
+  const e=document.createElement("p");e.style.cssText="margin:0;color:var(--muted);font-size:13px";e.textContent="समाप्ति: "+localTime(end);
+  card.append(h,v,e);grid.appendChild(card);
+ });
+ panchangContent.appendChild(grid);
+ const solar=document.createElement("p");
+ solar.style.cssText="margin-top:16px";
+ solar.textContent="सूर्योदय: "+localTime(data.sunrise)+" · सूर्यास्त: "+localTime(data.sunset)+" · सूर्य राशि: "+(EN[data.sun_sign]||data.sun_sign)+" · चंद्र राशि: "+(EN[data.moon_sign]||data.moon_sign);
+ panchangContent.appendChild(solar);
+ const method=document.createElement("p");method.className="notice";
+ method.textContent="अयनांश: "+data.ayanamsha_degrees.toFixed(6)+"° ("+data.ayanamsha_source+"). "+data.note;
+ panchangContent.appendChild(method);
+ addPdfButton(panchangContent);
+}
+function requestPanchangLocation(){
+ if(panchangBusy)return;
+ if(!window.isSecureContext){panchangStatus.textContent="GPS के लिए HTTPS वेबसाइट खोलें।";return;}
+ if(!navigator.geolocation){panchangStatus.textContent="इस ब्राउज़र में GPS उपलब्ध नहीं है।";return;}
+ panchangBusy=true;panchangStatus.textContent="आपकी वर्तमान GPS लोकेशन प्राप्त की जा रही है…";
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  const latitude=pos.coords.latitude,longitude=pos.coords.longitude;
+  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)){
+   panchangStatus.textContent="GPS ने मान्य निर्देशांक नहीं दिए। दोबारा प्रयास करें।";panchangBusy=false;return;
+  }
+  try{
+   const query=new URLSearchParams({latitude:String(latitude),longitude:String(longitude)});
+   const response=await fetch("/api/panchang?"+query.toString(),{cache:"no-store"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.detail||"Panchang could not be calculated");
+   renderPanchang(data);
+  }catch(error){panchangStatus.textContent="Panchang लोड नहीं हुआ: "+error.message;}
+  finally{panchangBusy=false;}
+ },err=>{
+  panchangStatus.textContent=err.code===1
+   ?"Location permission blocked. Browser site settings में Location allow करें।"
+   :"Phone GPS उपलब्ध नहीं है। Device Location चालू करके दोबारा प्रयास करें।";
+  panchangBusy=false;
+ },{enableHighAccuracy:true,timeout:20000,maximumAge:30000});
+}
+document.getElementById("refreshPanchang").addEventListener("click",requestPanchangLocation);
+
 
 document.getElementById("birthForm").addEventListener("submit",async e=>{e.preventDefault();const out=document.getElementById("result");const dobText=document.getElementById("dob").value.trim();const match=dobText.match(/^([0-9]{2})\/([0-9]{2})\/([0-9]{4})$/);if(!match){out.className="result show";out.textContent="Enter your date of birth as DD/MM/YYYY, for example 28/12/2000.";return;}const day=Number(match[1]),month=Number(match[2]),year=Number(match[3]);const checkDate=new Date(Date.UTC(year,month-1,day));if(checkDate.getUTCFullYear()!==year||checkDate.getUTCMonth()!==month-1||checkDate.getUTCDate()!==day||year<1800||new Date(Date.UTC(year,month-1,day))>new Date()){out.className="result show";out.textContent="Please enter a valid date of birth in DD/MM/YYYY format.";return;}out.className="result show";out.textContent="Calculating your birth chart…";const payload={name:document.getElementById("fullname").value.trim(),gender:({"Male":"पुरुष","Female":"महिला","Other":"अन्य"})[document.getElementById("gender").value]||null,birth_date:year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"),birth_time:document.getElementById("tob").value,place:document.getElementById("place").value.trim()};try{const response=await fetch("/api/kundli",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not generate birth chart");out.replaceChildren();const heading=document.createElement("h3");heading.textContent=payload.name+" — Birth Chart";out.appendChild(heading);const summary=document.createElement("p");summary.textContent="लग्न: "+data.ascendant.sign+" "+data.ascendant.degree.toFixed(2)+"° · चंद्र राशि: "+data.moon_sign+" · नक्षत्र: "+data.moon_nakshatra.name+" (चरण "+data.moon_nakshatra.pada+") · तिथि: "+data.tithi.paksha+" "+data.tithi.name;out.appendChild(summary);const birthInfo=document.createElement("p");birthInfo.textContent="जन्म तिथि: "+data.birth_date+" · समय: "+data.birth_time+" · जन्म स्थान: "+data.resolved_place+" · निर्देशांक: "+data.resolved_coordinates.latitude.toFixed(5)+", "+data.resolved_coordinates.longitude.toFixed(5)+" · समय क्षेत्र: "+data.timezone;out.appendChild(birthInfo);const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";const header=document.createElement("tr");["ग्रह","राशि","अंश","नक्षत्र","वक्री"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.textAlign="left";th.style.padding="8px";header.appendChild(th)});table.appendChild(header);data.planets.forEach(p=>{const tr=document.createElement("tr");[p.name,p.sign,p.degree.toFixed(2)+"°",p.nakshatra.name,p.retrograde?"हाँ":"नहीं"].forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.padding="8px";td.style.borderTop="1px solid #51445e";tr.appendChild(td)});table.appendChild(tr)});out.appendChild(table);
 const houseHeading=document.createElement("h4");houseHeading.textContent="12 भाव / Twelve Houses (D1 Whole-Sign Chart)";out.appendChild(houseHeading);
