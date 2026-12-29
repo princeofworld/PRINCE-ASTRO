@@ -45,7 +45,7 @@ class NavamsaRegressionTests(unittest.TestCase):
         planets = [
             {"name": "सूर्य", "longitude": 10, "sign_index": 0, "house": 1},
             {"name": "चंद्र", "longitude": 40, "sign_index": 1, "house": 2},
-            {"name": "मंगल", "longitude": 80, "sign_index": 2, "house": 3},
+            {"name": "मंगल", "longitude": 0, "sign_index": 0, "house": 1},
             {"name": "बुध", "longitude": 110, "sign_index": 3, "house": 4},
             {"name": "गुरु", "longitude": 140, "sign_index": 4, "house": 5},
             {"name": "शुक्र", "longitude": 170, "sign_index": 5, "house": 6},
