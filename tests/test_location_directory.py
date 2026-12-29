@@ -21,15 +21,17 @@ class LocationDirectoryTests(unittest.TestCase):
                 db.execute("""CREATE VIRTUAL TABLE locations_fts USING fts5(
                     geonameid UNINDEXED, names)""")
                 rows = [
-                    (1, "Springfield", "Springfield", "PPL", "US", "IL", "001", 39.8, -89.6, 100000),
-                    (2, "Springfield", "Springfield", "PPL", "US", "MA", "013", 42.1, -72.6, 150000),
+                    (1, "Springfield", "Springfield", "PPL", "IN", "TS", "001", 17.8, 79.0, 100000),
+                    (2, "Springfield", "Springfield", "PPL", "IN", "MH", "013", 19.1, 72.8, 150000),
+                    (3, "Springfield", "Springfield", "PPL", "US", "IL", "001", 39.8, -89.6, 100000),
                 ]
                 db.executemany("INSERT INTO locations VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
-                db.executemany("INSERT INTO locations_fts VALUES (?,?)", [(1, "Springfield"), (2, "Springfield")])
+                db.executemany("INSERT INTO locations_fts VALUES (?,?)", [(1, "Springfield"), (2, "Springfield"), (3, "Springfield")])
             with patch.object(location_directory, "DB_PATH", path):
                 results = location_directory.search_location_directory("Spring")
             self.assertEqual(len(results), 2)
-            self.assertEqual({item["admin1_code"] for item in results}, {"IL", "MA"})
+            self.assertEqual({item["admin1_code"] for item in results}, {"TS", "MH"})
+            self.assertTrue(all(item["country_code"] == "IN" for item in results))
 
     def test_missing_database_is_safe(self):
         with patch.object(location_directory, "DB_PATH", Path("/nonexistent/locations.sqlite3")):
