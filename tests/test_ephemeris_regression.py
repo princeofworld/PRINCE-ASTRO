@@ -1,5 +1,6 @@
 import unittest
 from datetime import date, time, timezone
+from unittest.mock import patch
 
 import swisseph as swe
 
@@ -74,6 +75,59 @@ class BirthChartAstronomyRegressionTests(unittest.TestCase):
         self.assertEqual(main.nakshatra_info(0)["name"], "अश्विनी")
         self.assertEqual(main.nakshatra_info(span / 4)["pada"], 2)
         self.assertEqual(main.nakshatra_info(360.0)["number"], 1)
+
+
+    def test_ascendant_geometry_cross_check_across_hemispheres(self):
+        samples = [
+            (1990, 1, 1, 6.5, 28.6139, 77.2090),
+            (2000, 6, 1, 0.0, 17.3850, 78.4867),
+            (2024, 4, 8, 18.25, 40.7128, -74.0060),
+            (2023, 9, 15, 2.0, -33.8688, 151.2093),
+            (2010, 2, 20, 12.0, 51.5074, -0.1278),
+        ]
+        for year, month, day, hour, lat, lon in samples:
+            jd = swe.julday(year, month, day, hour, swe.GREG_CAL)
+            swe.set_sid_mode(swe.SIDM_LAHIRI)
+            _, ayanamsha = swe.get_ayanamsa_ex_ut(
+                jd, swe.FLG_SWIEPH | swe.FLG_SPEED
+            )
+            _, angles = swe.houses_ex(jd, lat, lon, b"W", swe.FLG_SIDEREAL)
+            checked = main.calculate_ascendant_geometric_check(
+                jd, lat, lon, ayanamsha
+            )
+            difference = abs((checked - angles[0] + 180.0) % 360.0 - 180.0)
+            self.assertLessEqual(difference, 0.02)
+
+    def test_full_birth_chart_api_pipeline_returns_all_calculation_fields(self):
+        payload = main.KundliRequest(
+            name="Reference Test",
+            birth_date=date(1990, 1, 1),
+            birth_time=time(12, 0, 0, 123456),
+            place="Delhi, India",
+            gender=None,
+        )
+        with patch("main.geocode_birthplace", return_value={
+            "lat": "28.6139", "lon": "77.2090", "display_name": "Delhi, India"
+        }):
+            with patch("main.resolve_timezone", return_value="Asia/Kolkata"):
+                result = main.create_kundli(payload)
+
+        self.assertEqual(result["timezone"], "Asia/Kolkata")
+        self.assertEqual(result["local_utc_offset_minutes"], 330)
+        self.assertIn(".123456+00:00", result["utc_datetime"])
+        self.assertEqual(len(result["planets"]), 9)
+        self.assertEqual(len(result["house_signs"]), 12)
+        self.assertEqual(len(result["house_planets"]), 12)
+        self.assertEqual(len(result["house_cusps"]), 12)
+        self.assertEqual(len(result["whole_sign_house_cusps"]), 12)
+        self.assertEqual(len(result["navamsa"]["planets"]), 9)
+        self.assertEqual(len(result["navamsa"]["houses"]), 12)
+        self.assertIn("degree_dms", result["ascendant"])
+        self.assertIn("difference_degrees", result["ascendant_geometric_cross_check"])
+        self.assertTrue(result["ascendant_geometric_cross_check"]["within_0_02_degree"])
+        self.assertGreater(result["julian_day_tt"], result["julian_day_ut"])
+        self.assertIn("planet_sources", result["ephemeris_verification"])
+        self.assertEqual(result["planets"][-1]["name"], "केतु")
 
     def test_actual_ephemeris_backend_is_reported_from_returned_flags(self):
         self.assertEqual(main.ephemeris_source(swe.FLG_SWIEPH), "Swiss Ephemeris")
