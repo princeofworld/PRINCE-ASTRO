@@ -68,7 +68,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('item.village_name_english||item.villageNameEnglish', self.html)
         self.assertIn('item.district_name_english||item.districtNameEnglish', self.html)
         self.assertIn('item.state_name_english||item.stateNameEnglish', self.html)
-        self.assertIn('features=features.concat(extra)', self.html)
+        self.assertIn('features=features.concat(extra,directoryFeatures)', self.html)
         self.assertIn('const seenLocations=new Set()', self.html)
         self.assertIn('["place","avPlace","rashiPlace","malePlace","femalePlace"]', self.html)
         self.assertIn('input.dataset.geoLat=String(coords[1])', self.html)
