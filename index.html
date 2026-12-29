@@ -83,7 +83,21 @@ function attachBirthplaceAutocomplete(inputId){
     const response=await fetch(url,{headers:{Accept:"application/json"}});
     if(!response.ok)throw new Error("Location search unavailable");
     const data=await response.json();if(current!==sequence)return;
-    (data.features||[]).forEach(feature=>{
+    let features=data.features||[];
+    // Secondary global gazetteer helps when a small village is absent from Photon results.
+    if(!features.length){
+     const fallbackUrl="https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=15&language=en&format=json";
+     const fallbackResponse=await fetch(fallbackUrl,{headers:{Accept:"application/json"}});
+     if(fallbackResponse.ok){
+      const fallbackData=await fallbackResponse.json();
+      features=(fallbackData.results||[]).map(item=>({
+       properties:{name:item.name,district:item.admin2,state:item.admin1,country:item.country,type:"settlement"},
+       geometry:{coordinates:[item.longitude,item.latitude]}
+      }));
+     }
+    }
+    if(current!==sequence)return;
+    features.forEach(feature=>{
      const p=feature.properties||{},coords=feature.geometry&&feature.geometry.coordinates;
      if(!coords||coords.length<2)return;
      const primary=p.name||p.village||p.hamlet||p.town||p.city||p.locality;
