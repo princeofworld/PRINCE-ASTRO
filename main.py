@@ -566,12 +566,51 @@ _FRIENDS = {
 }
 _VARNA = ["क्षत्रिय","वैश्य","शूद्र","ब्राह्मण","क्षत्रिय","वैश्य",
           "शूद्र","ब्राह्मण","क्षत्रिय","वैश्य","शूद्र","ब्राह्मण"]
-_VASHYA = ["चतुष्पद","चतुष्पद","मानव","जलचर","वनचर","मानव",
-           "मानव","कीट","मानव","चतुष्पद","मानव","जलचर"]
-_VASHYA_FRIENDS = {
-    "चतुष्पद":{"चतुष्पद","मानव"}, "मानव":{"मानव","चतुष्पद"},
-    "जलचर":{"जलचर","कीट"}, "वनचर":{"वनचर","मानव"}, "कीट":{"कीट","जलचर"}
-}
+# Vashya grouping and scoring convention: five groups; Sagittarius/Capricorn split at 15 degrees.
+# Matrix orientation is bride (row) x groom (column); other classical tables differ.
+_VASHYA_ORDER = ["चतुष्पद", "मानव", "जलचर", "वनचर", "कीट"]
+_VASHYA_MATRIX = [
+    [2.0, 1.0, 1.0, 0.0, 1.0],
+    [1.0, 2.0, 0.5, 0.0, 1.0],
+    [1.0, 0.5, 2.0, 1.0, 1.0],
+    [0.0, 0.0, 1.0, 2.0, 0.0],
+    [1.0, 0.0, 1.0, 0.0, 2.0],
+]
+
+# Muhurta Chintamani-style 14-yoni scoring table, bride (row) x groom (column).
+_YONI_ORDER = ["घोड़ा", "भैंस", "सिंह", "हाथी", "भेड़", "बंदर", "नेवला",
+               "सर्प", "हिरण", "कुत्ता", "बिल्ली", "चूहा", "बाघ", "गाय"]
+_YONI_INDEX = {name: index for index, name in enumerate(_YONI_ORDER)}
+_YONI_MATRIX = [
+    [4,0,1,2,3,2,2,1,3,2,3,3,1,3],
+    [0,4,1,3,3,2,2,2,3,2,2,2,1,3],
+    [1,1,4,0,1,2,2,2,1,1,2,1,2,1],
+    [2,3,0,4,2,2,2,2,2,2,3,2,1,2],
+    [3,3,1,2,4,0,3,1,3,2,3,2,1,3],
+    [2,2,2,2,0,4,2,1,2,2,2,2,1,2],
+    [2,2,2,2,3,2,4,0,2,1,2,2,2,2],
+    [1,2,2,2,1,1,0,4,1,1,1,1,2,1],
+    [3,3,1,2,3,2,2,1,4,0,2,2,1,2],
+    [2,2,1,2,2,2,1,1,0,4,1,1,1,1],
+    [3,2,2,3,3,2,2,1,2,1,4,0,2,2],
+    [3,2,1,2,2,2,2,1,2,1,0,4,2,2],
+    [1,1,2,1,1,1,2,2,1,1,2,2,4,0],
+    [3,3,1,2,3,2,2,1,2,1,2,2,0,4],
+]
+
+def _vashya_group(sign_index: int, moon_longitude: float | None = None) -> str:
+    """Return the five-group Vashya class, splitting Sagittarius/Capricorn at 15°."""
+    sign = sign_index % 12
+    within_sign = (norm(moon_longitude) % 30.0) if moon_longitude is not None else 0.0
+    if sign in {0, 1}: return "चतुष्पद"
+    if sign in {2, 5, 6, 10}: return "मानव"
+    if sign in {3, 11}: return "जलचर"
+    if sign == 4: return "वनचर"
+    if sign == 7: return "कीट"
+    if sign == 8: return "मानव" if within_sign < 15.0 else "चतुष्पद"
+    if sign == 9: return "चतुष्पद" if within_sign < 15.0 else "जलचर"
+    raise ValueError("Invalid Moon sign index")
+
 def _adult_on(date_of_birth: date, today: date) -> bool:
     return (today.year, today.month, today.day) >= (
         date_of_birth.year + 18, date_of_birth.month, date_of_birth.day)
@@ -588,21 +627,18 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
     # Varna: bride's varna should not rank above the groom's in the classical rule.
     varna_order = {"ब्राह्मण":4,"क्षत्रिय":3,"वैश्य":2,"शूद्र":1}
     varna = 1.0 if varna_order[_VARNA[fmoon]] <= varna_order[_VARNA[mmoon]] else 0.0
-    # Vashya is a conventional category-based approximation; disclose its table basis.
-    mv, fv = _VASHYA[mmoon], _VASHYA[fmoon]
-    vashya = 2.0 if mv == fv else (1.0 if fv in _VASHYA_FRIENDS[mv] else 0.5)
+    male_moon = next(p for p in male["planets"] if p["name"] == "चंद्र")
+    female_moon = next(p for p in female["planets"] if p["name"] == "चंद्र")
+    mv = _vashya_group(mmoon, male_moon.get("longitude"))
+    fv = _vashya_group(fmoon, female_moon.get("longitude"))
+    vashya = _VASHYA_MATRIX[_VASHYA_ORDER.index(fv)][_VASHYA_ORDER.index(mv)]
     def tara_score(start: int, end: int) -> float:
         count = (end - start) % 27 + 1
         tara = (count - 1) % 9 + 1
         return 1.5 if tara in {2,4,6,8,9} else 0.0
     tara = tara_score(mi, fi) + tara_score(fi, mi)
-    # Yoni: same animal = full; paired same-species entries get high score;
-    # unlike animals are conservatively scored as neutral pending a full classical matrix.
     my, fy = _YONI[mi], _YONI[fi]
-    yoni = 4.0 if my == fy else (2.0 if {my,fy} in [
-        {"घोड़ा","हाथी"},{"भेड़","गाय"},{"सर्प","नेवला"},{"कुत्ता","हिरण"},
-        {"बिल्ली","चूहा"},{"बंदर","सिंह"},{"बाघ","हिरण"},{"भैंस","गाय"}
-    ] else 1.0)
+    yoni = float(_YONI_MATRIX[_YONI_INDEX[fy]][_YONI_INDEX[my]])
     gana = 6.0 if _GANA[mi] == _GANA[fi] else (
         5.0 if {_GANA[mi],_GANA[fi]} == {"देव","मनुष्य"} else
         1.0 if {_GANA[mi],_GANA[fi]} == {"मनुष्य","राक्षस"} else 0.0)
@@ -620,9 +656,9 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
         maitri = 5.0 if mf == fm == "मित्र" else 4.0 if "शत्रु" not in {mf,fm} else 1.0 if mf == fm == "शत्रु" else 0.5
     items = [
         _koota("वर्ण / Varna",varna,1,"चंद्र राशि के पारंपरिक वर्ण वर्गीकरण से।"),
-        _koota("वश्य / Vashya",vashya,2,"राशि-वश्य वर्गों की सरलीकृत तालिका से; पूर्ण परंपरागत मतभेद संभव।"),
+        _koota("वश्य / Vashya",vashya,2,"पाँच वश्य वर्ग; धनु/मकर में 15° विभाजन। चुनी गई दिशात्मक तालिका में पंक्ति वधू और स्तंभ वर है; अन्य ग्रंथों में मतभेद हैं।"),
         _koota("तारा / Tara",tara,3,"दोनों नक्षत्रों की परस्पर नवतारा गणना से।"),
-        _koota("योनि / Yoni",yoni,4,"नक्षत्र-योनि पशु वर्गों से; यह संस्करण सरलीकृत अनुकूलता तालिका उपयोग करता है।"),
+        _koota("योनि / Yoni",yoni,4,"27 नक्षत्रों की 14 योनियों और प्रकाशित 14×14 अंक तालिका से; 0 अंक सात पारंपरिक शत्रु-युग्म दर्शाते हैं।"),
         _koota("गण / Gana",gana,6,"देव, मनुष्य और राक्षस गण वर्गीकरण से।"),
         _koota("मैत्री / Graha Maitri",maitri,5,"दोनों चंद्र राशियों के स्वामियों की प्राकृतिक मित्रता से।"),
         _koota("भकूट / Bhakoot",bhakoot,7,"चंद्र राशियों के 2/12, 5/9 और 6/8 संबंधों से।"),
@@ -630,6 +666,13 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
     ]
     total = round(sum(x["score"] for x in items), 1)
     dosha_findings = []
+    if yoni == 0:
+        dosha_findings.append({
+            "name": "योनि दोष का पारंपरिक संकेत",
+            "reason": f"नक्षत्र-योनि युग्म {my}–{fy} चुनी गई तालिका में महान शत्रु युग्म है।",
+            "remedy": "यह केवल चुनी गई अष्टकूट तालिका का संकेत है; अलग परंपराओं में व्याख्या बदल सकती है। इसे किसी संबंध का अंतिम निर्णय न मानें।",
+            "remedy_levels": remedy_levels_for("nadi"),
+        })
     if _NADI[mi] == _NADI[fi]:
         dosha_findings.append({
             "name": "नाड़ी दोष का पारंपरिक संकेत",
@@ -649,7 +692,8 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
             "moon_signs":{"male":SIGNS[mmoon],"female":SIGNS[fmoon]},
             "nakshatras":{"male":male["moon_nakshatra"]["name"],"female":female["moon_nakshatra"]["name"]},
             "nadi_dosha":_NADI[mi] == _NADI[fi],
-            "bhakoot_dosha":bhakoot_bad}
+            "bhakoot_dosha":bhakoot_bad,
+            "yoni_dosha":yoni == 0}
 
 @app.post("/api/kundli-match")
 def kundli_match(payload: KundliMatchRequest) -> dict[str, Any]:
