@@ -132,6 +132,36 @@ class AvkahadaMappingTests(unittest.TestCase):
         self.assertEqual(result["timezone"], "Asia/Kolkata")
         self.assertAlmostEqual(result["coordinates"]["latitude"], 18.045)
 
+
+    def test_geocoder_prefers_full_city_state_country_match(self):
+        import json
+        from unittest.mock import Mock
+
+        results = [
+            {
+                "lat": "18.0", "lon": "78.0",
+                "display_name": "Medak, India",
+                "address": {"city": "Medak", "country": "India"},
+            },
+            {
+                "lat": "18.045", "lon": "78.265",
+                "display_name": "Medak, Telangana, India",
+                "address": {"city": "Medak", "state": "Telangana", "country": "India"},
+            },
+        ]
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        response.read.return_value = json.dumps(results).encode("utf-8")
+        with patch("main.urlopen", return_value=response):
+            location = main.geocode_birthplace("Medak, Telangana, India")
+        self.assertEqual(location["display_name"], "Medak, Telangana, India")
+        self.assertEqual((location["lat"], location["lon"]), ("18.045", "78.265"))
+
+    def test_geocoder_rejects_empty_place_with_clear_message(self):
+        with self.assertRaisesRegex(ValueError, "शहर, राज्य और देश"):
+            main.geocode_birthplace(" ,  ")
+
     def test_rejects_invalid_nakshatra_and_pada(self):
         with self.assertRaises(ValueError):
             naming_syllable(0, 1)
