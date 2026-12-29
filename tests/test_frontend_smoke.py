@@ -137,6 +137,19 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn("degree_dms", self.html)
         self.assertIn("navamsa_comparison", self.html)
 
+    def test_birth_chart_report_is_compact_and_keeps_calculation_sections(self):
+        self.assertIn('renderBirthChartDoshas(out,data)', self.html)
+        self.assertIn('दोषों की संक्षिप्त गणितीय जाँच', self.html)
+        self.assertIn('12 भाव / Twelve Houses (D1 Whole-Sign Chart)', self.html)
+        self.assertIn('नवांश D9 — पूरी ग्रह स्थिति', self.html)
+        self.assertIn('ग्रह गणना सत्यापन', self.html)
+        self.assertIn('जन्म-समय सत्यापन', self.html)
+        self.assertIn('जन्म पाया — ', self.html)
+        self.assertIn('function addPdfButton(target)', self.html)
+        self.assertNotIn('आपकी कुंडली को आसान भाषा में समझें', self.html)
+        self.assertNotIn('हर ग्रह का सरल अर्थ', self.html)
+        self.assertNotIn('उपाय के तीन स्तर', self.html[self.html.index('document.getElementById("birthForm")'):self.html.index('function hindiOrdinalForReport')])
+
     def test_birth_chart_shows_house_cusps_and_astronomical_verification(self):
         self.assertIn("data.house_cusps", self.html)
         self.assertIn("ascendant_geometric_cross_check", self.html)

@@ -252,6 +252,28 @@ function renderChartDoshas(parent,chart,label){
  note.textContent="जाँचे गए: "+(assessment.checked||[]).join(", ")+". संकेत नहीं मिला: "+(assessment.not_found||[]).join(", ")+". अभी गणना में शामिल नहीं: "+(assessment.not_assessed||[]).join(", ")+". "+(assessment.note||"");
  parent.appendChild(note);
 }
+function renderBirthChartDoshas(parent,chart){
+ const assessment=chart&&chart.dosha_assessment;
+ if(!assessment)return;
+ const heading=document.createElement("h4");
+ heading.textContent="दोषों की संक्षिप्त गणितीय जाँच";
+ heading.style.color="var(--gold2)";
+ parent.appendChild(heading);
+ (assessment.items||[]).forEach(item=>{
+  const p=document.createElement("p");
+  p.textContent=item.name+" — "+item.status+"। "+item.reason;
+  parent.appendChild(p);
+ });
+ if(assessment.navamsa_review){
+  const d9=assessment.navamsa_review;
+  const review=document.createElement("p");
+  review.textContent="D9 cross-check: "+(d9.manglik_indicator_in_d9===null?"उपलब्ध नहीं":d9.manglik_indicator_in_d9?"संकेत मिला":"संकेत नहीं मिला")+". "+(d9.note||"");
+  parent.appendChild(review);
+ }
+ const note=document.createElement("p");
+ note.textContent="जाँचे गए: "+(assessment.checked||[]).join(", ")+". अंतिम दोष-निर्णय परंपरा और पूरी कुंडली पर निर्भर करता है।";
+ parent.appendChild(note);
+}
 function renderRemedyLevels(parent,levels){
  if(!levels)return;
  const wrap=document.createElement("section");
@@ -546,7 +568,7 @@ if(data.birth_paya){
  const payaHeading=document.createElement("h4");payaHeading.textContent="जन्म पाया — "+data.birth_paya.name+" ("+data.birth_paya.english+")";payaHeading.style.color="#ffdf9a";out.appendChild(payaHeading);
  const payaText=document.createElement("p");payaText.textContent="धातु: "+data.birth_paya.metal+" · लग्न: "+data.birth_paya.lagna_sign+" · चंद्र राशि: "+data.birth_paya.moon_sign+" · लग्न से चंद्र: "+data.birth_paya.moon_house_from_lagna+"वाँ भाव। "+data.birth_paya.method+" "+data.birth_paya.note;out.appendChild(payaText);
 }
-renderChartDoshas(out,data,"जन्मकुंडली");
+renderBirthChartDoshas(out,data);
 if(data.house_cusps&&data.house_cusps.length){
  const cuspHeading=document.createElement("h4");cuspHeading.textContent="भाव-संधि डिग्री (सहायक Placidus संदर्भ)";cuspHeading.style.color="#ffdf9a";out.appendChild(cuspHeading);
  const cuspNote=document.createElement("p");cuspNote.textContent="प्रदर्शित D1 ग्रह-भाव Whole Sign पद्धति से हैं। नीचे की cusp तालिका केवल अतिरिक्त संदर्भ है: "+data.house_cusps_system+".";out.appendChild(cuspNote);
@@ -555,41 +577,6 @@ if(data.house_cusps&&data.house_cusps.length){
  data.house_cusps.forEach(h=>{const tr=document.createElement("tr");[h.house,h.sign,h.degree_dms?.text||h.degree.toFixed(4)+"°"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:7px;border-top:1px solid #51445e";tr.appendChild(td)});cuspTable.appendChild(tr)});out.appendChild(cuspTable);
 }
 
-// Plain-language interpretation layer: traditional meanings, not fixed predictions.
-const houseMeanings = [
- "स्वभाव, शरीर, आत्म-छवि और जीवन की शुरुआत",
- "परिवार, वाणी, बचत और जमा धन",
- "साहस, प्रयास, संवाद और भाई-बहन",
- "घर, माता, भावनात्मक आधार और संपत्ति",
- "शिक्षा, रचनात्मकता, प्रेम और संतान",
- "सेवा, दिनचर्या, प्रतिस्पर्धा और चुनौतियाँ",
- "विवाह, साझेदारी और सार्वजनिक व्यवहार",
- "परिवर्तन, साझा संसाधन, शोध और गूढ़ विषय",
- "उच्च शिक्षा, गुरु, धर्म-दर्शन और लंबी यात्राएँ",
- "कर्म, पेशा, जिम्मेदारी और प्रतिष्ठा",
- "मित्र, नेटवर्क, उपलब्धियाँ और आय के अवसर",
- "खर्च, विश्राम, एकांत, विदेश और आध्यात्मिकता"
-];
-const planetMeanings = {
- "सूर्य":"आत्मविश्वास, नेतृत्व, पहचान और जिम्मेदारी",
- "चंद्र":"मन, भावनाएँ, आदतें और मानसिक सहजता",
- "मंगल":"ऊर्जा, साहस, पहल और प्रतिस्पर्धा",
- "बुध":"सोच, सीखना, बातचीत और व्यापारिक समझ",
- "गुरु":"ज्ञान, मार्गदर्शन, विस्तार और आदर्श",
- "शुक्र":"रिश्ते, सौंदर्य, कला और सुख-सुविधाएँ",
- "शनि":"अनुशासन, धैर्य, मेहनत और दीर्घकालीन जिम्मेदारी",
- "राहु":"महत्त्वाकांक्षा, नई दिशा, असामान्य रुचि और तीव्र चाह",
- "केतु":"अंतर्मुखता, वैराग्य, विश्लेषण और भीतर की खोज"
-};
-const signMeanings = {
- "मेष":"पहल और तेज़ निर्णय", "वृषभ":"स्थिरता और धैर्य", "मिथुन":"जिज्ञासा और संवाद",
- "कर्क":"संवेदनशीलता और देखभाल", "सिंह":"आत्म-अभिव्यक्ति और नेतृत्व", "कन्या":"विश्लेषण और व्यवस्था",
- "तुला":"संतुलन और सहयोग", "वृश्चिक":"गहराई और परिवर्तन", "धनु":"सीखना और व्यापक दृष्टि",
- "मकर":"व्यवहारिकता और लक्ष्य", "कुंभ":"नवीन सोच और सामूहिकता", "मीन":"कल्पना और करुणा"
-};
-const addReportHeading=(text,level="h4")=>{const el=document.createElement(level);el.textContent=text;el.style.color="#ffdf9a";out.appendChild(el);return el;};
-const addReportText=(text)=>{const el=document.createElement("p");el.textContent=text;el.style.lineHeight="1.65";out.appendChild(el);return el;};
-const hindiOrdinal=(n)=>({1:"पहले",2:"दूसरे",3:"तीसरे",4:"चौथे",5:"पाँचवें",6:"छठे",7:"सातवें",8:"आठवें",9:"नौवें",10:"दसवें",11:"ग्यारहवें",12:"बारहवें"}[Number(n)]||String(n)+"वें");
 addReportHeading("ग्रह गणना सत्यापन");
 addReportText("लाहिड़ी अयनांश: "+data.ayanamsha_degrees.toFixed(8)+"° · अयनांश स्रोत: "+data.ayanamsha_source+". ग्रह स्रोत: "+Object.entries(data.ephemeris_verification.planet_sources).map(([planet,source])=>planet+" — "+source).join(" · "));
 addReportText(data.ephemeris_verification.note);
@@ -607,47 +594,13 @@ if(data.navamsa){
  const d9head=document.createElement("tr");["ग्रह","D9 राशि","D9 अंश","भाव"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9head.appendChild(th)});d9table.appendChild(d9head);
  data.navamsa.planets.forEach(p=>{const tr=document.createElement("tr");[p.name,p.sign,p.degree_dms.text,p.house].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e";tr.appendChild(td)});d9table.appendChild(tr)});out.appendChild(d9table);
 }
-addReportHeading("आपकी कुंडली को आसान भाषा में समझें","h4");
-addReportText("यह भाग ग्रहों और भावों के पारंपरिक वैदिक ज्योतिषीय अर्थ समझाता है। इसे निश्चित भविष्यवाणी, वैज्ञानिक निष्कर्ष या जीवन के बड़े फैसलों का अकेला आधार न मानें।");
-addReportHeading("तीन मुख्य बातें");
-addReportText("लग्न "+data.ascendant.sign+" ("+(signMeanings[data.ascendant.sign]||"विशेष स्वभाव-शैली")+") है। लग्न को पारंपरिक रूप से बाहरी व्यक्तित्व, जीवन के प्रति रवैये और शुरुआतों से जोड़ा जाता है।");
-addReportText("चंद्र राशि "+data.moon_sign+" ("+(signMeanings[data.moon_sign]||"विशेष भावनात्मक शैली")+") है। चंद्र राशि मन, भावनात्मक प्रतिक्रिया और सहज आदतों का पारंपरिक संकेत मानी जाती है।");
-addReportText("जन्म नक्षत्र "+data.moon_nakshatra.name+", चरण "+data.moon_nakshatra.pada+" है। नक्षत्र चंद्रमा की स्थिति को 27 भागों में समझने की पारंपरिक पद्धति है; इसका अर्थ पूरी कुंडली के साथ पढ़ा जाता है।");
-addReportHeading("हर ग्रह का सरल अर्थ");
-data.planets.forEach(p=>{
- const meaning=planetMeanings[p.name]||"जीवन के एक विशेष क्षेत्र का पारंपरिक संकेत";
- const signMeaning=signMeanings[p.sign]||"विशेष राशि-शैली";
- const houseText=houseMeanings[p.house-1]||"जीवन का एक क्षेत्र";
- addReportText(p.name+" — "+p.sign+" राशि, "+hindiOrdinal(p.house)+" भाव में: "+meaning+"। "+p.sign+" राशि इस ग्रह को "+signMeaning+" की शैली देती है। "+hindiOrdinal(p.house)+" भाव "+houseText+" से जुड़ा है। यह पारंपरिक संकेत है; फलादेश के लिए दृष्टि, युति, बल, दशा और पूरी कुंडली देखी जाती है।");
-});
-addReportHeading("12 भावों का अर्थ और आपकी कुंडली में उनकी स्थिति");
-data.house_planets.forEach(h=>{
- const placed=h.planets.length?h.planets.map(p=>p).join(", "):"इस भाव में कोई ग्रह स्थित नहीं";
- const meaning=houseMeanings[h.house-1];
- const line=h.planets.length
-  ? "इस भाव में "+placed+" हैं। "+h.planets.map(p=>(planetMeanings[p]||p)+" का संकेत").join(" और ")+" इस जीवन-क्षेत्र के साथ जुड़ता है।"
-  : "इस भाव में ग्रह नहीं है। इसका अर्थ यह नहीं कि यह क्षेत्र खाली या निष्क्रिय है; इसका स्वामी ग्रह, उसकी स्थिति और दृष्टियाँ भी देखी जाती हैं।";
- addReportText(hindiOrdinal(h.house)+" भाव ("+h.sign+"): "+meaning+"। "+line);
-});
-addReportHeading("मंगल स्थिति को कैसे समझें");
-const marsHouse=data.manglik.mars_house_from_lagna;
-addReportText("मंगल लग्न से "+hindiOrdinal(marsHouse)+" भाव में है। इस पारंपरिक जाँच में लग्न, चंद्र और शुक्र—तीनों से मंगल का भाव देखा जाता है।");
-if(data.manglik.placements){
- Object.entries(data.manglik.placements).forEach(([label,house])=>addReportText(({"Ascendant":"लग्न","लग्न / Ascendant":"लग्न","Moon":"चंद्रमा","चंद्र / Moon":"चंद्रमा","Venus":"शुक्र","शुक्र / Venus":"शुक्र"}[label]||label)+" से मंगल: "+hindiOrdinal(house)+" भाव — "+([1,2,4,7,8,12].includes(house)?"कुछ परंपराओं में इसे मंगल दोष की जाँच में गिना जाता है।":"इस सरलीकृत सूची में शामिल भाव नहीं है।")));
-}
-addReportText("मंगल दोष का अंतिम निर्णय केवल एक भाव देखकर नहीं किया जाता। अलग-अलग ज्योतिषीय परंपराओं में नियम और अपवाद अलग हैं; इसे विवाह या रिश्ते के बारे में डर या निश्चित निष्कर्ष न मानें।");
-if(data.dosha_assessment){
- addReportHeading("दोष की जाँच और पारंपरिक सरल उपाय");
- data.dosha_assessment.items.forEach(item=>{
-  addReportText(item.name+" — "+item.status+"। "+item.reason);
-  addReportText("सरल उपाय: "+item.remedy);
-  renderRemedyLevels(out,item.remedy_levels);
- });
- addReportText("इस रिपोर्ट में जाँचे गए विषय: "+data.dosha_assessment.checked.join(", ")+". संकेत नहीं मिला: "+(data.dosha_assessment.not_found||[]).join(", ")+". अभी गणना में शामिल नहीं: "+data.dosha_assessment.not_assessed.join(", ")+". "+data.dosha_assessment.note);
-}
-addReportHeading("रिपोर्ट पढ़ने का सही तरीका");
-addReportText("ग्रहों की तालिका गणना बताती है, जबकि ऊपर की व्याख्या पारंपरिक अर्थ बताती है। विस्तृत फलादेश में ग्रहों की दृष्टि और युति, ग्रह-बल, दशा-अंतर्दशा, नवांश (D9), जन्म समय की सटीकता और चुनी गई ज्योतिषीय परंपरा भी महत्त्वपूर्ण होती है।");
-const manglik=document.createElement("p");manglik.textContent="मंगल दोष की पारंपरिक जाँच: "+(data.manglik.traditional_indicator?"मंगल की स्थिति पारंपरिक जाँच में आती है":"इस सरल जाँच में सूचीबद्ध मंगल स्थिति नहीं मिली")+" · लग्न से मंगल: "+hindiOrdinal(data.manglik.mars_house_from_lagna)+" भाव। "+data.manglik.method_note;out.appendChild(manglik);const note=document.createElement("p");note.textContent=data.calculation_note;note.style.color="#b9afc6";note.style.fontSize="12px";out.appendChild(note);addPdfButton(out)}catch(err){out.textContent="Error: "+err.message+". Check the place name or enter more detail (such as city, state and country)."}});
+// Keep the report focused on computed chart data; omit repetitive generic interpretations and remedy advice.
+const note=document.createElement("p");
+note.textContent=data.calculation_note;
+note.style.color="#b9afc6";
+note.style.fontSize="12px";
+out.appendChild(note);
+addPdfButton(out)}catch(err){out.textContent="Error: "+err.message+". Check the place name or enter more detail (such as city, state and country)."}});
 
 function hindiOrdinalForReport(n){return ({1:"पहले",2:"दूसरे",3:"तीसरे",4:"चौथे",5:"पाँचवें",6:"छठे",7:"सातवें",8:"आठवें",9:"नौवें",10:"दसवें",11:"ग्यारहवें",12:"बारहवें"}[Number(n)]||String(n)+"वें");}
 document.getElementById("matchingForm").addEventListener("submit",async e=>{
