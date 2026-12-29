@@ -19,6 +19,20 @@ class FrontendSmokeTests(unittest.TestCase):
             self.assertIn(f'data-tool-panel="{tool}"', self.html)
         self.assertIn("☰ Astrology Menu", self.html)
 
+
+    def test_avkahada_menu_and_birthplace_only_form_are_wired(self):
+        self.assertIn('data-open-tool="avkahada"', self.html)
+        self.assertIn('data-tool-panel="avkahada"', self.html)
+        self.assertIn('id="avDob"', self.html)
+        self.assertIn('id="avTob"', self.html)
+        self.assertIn('id="avPlace"', self.html)
+        self.assertIn('required', self.html[self.html.index('id="avPlace"')-100:self.html.index('id="avPlace"')+300])
+        self.assertIn('fetch("/api/avkahada"', self.html)
+        self.assertIn('place:value("avPlace")', self.html)
+        self.assertNotIn('id="avLatitude"', self.html)
+        self.assertNotIn('id="avLongitude"', self.html)
+        self.assertNotIn('id="avTimezone"', self.html)
+
     def test_mobile_navigation_wraps_without_removing_menu(self):
         self.assertIn("@media(max-width:760px)", self.html)
         self.assertIn("flex-wrap:wrap", self.html)
