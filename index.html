@@ -622,6 +622,21 @@ document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
   add("p","चंद्र राशि: "+data.moon.sign+" · Nakshatra: "+data.moon.nakshatra.name+" ("+data.moon.nakshatra.number+"/27) · Pada: "+data.moon.nakshatra.pada);
   const letter=add("h2",data.naming_syllable.devanagari+" · "+data.naming_syllable.romanized);
   letter.style.cssText="font-size:clamp(30px,7vw,48px);color:var(--gold2);margin:14px 0";
+  add("h3","इस नक्षत्र के चारों नामकरण अक्षर");
+  add("p","मुख्य सुझाव पाद "+data.moon.nakshatra.pada+" का है। बाकी अक्षर भी नाम चुनने के विकल्प हैं।");
+  const padaGrid=document.createElement("div");
+  padaGrid.style.cssText="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 18px";
+  (data.naming_syllables||[]).forEach(item=>{
+   const tile=document.createElement("div");
+   tile.style.cssText="border:1px solid "+(item.pada===data.moon.nakshatra.pada?"var(--gold)":"var(--line)")+";border-radius:12px;padding:12px 5px;text-align:center;background:"+(item.pada===data.moon.nakshatra.pada?"#80643c24":"#ffffff08");
+   const pada=document.createElement("small");pada.textContent="पाद "+item.pada;pada.style.cssText="display:block;color:var(--muted)";
+   const syllable=document.createElement("strong");syllable.textContent=item.devanagari;syllable.style.cssText="display:block;font-size:clamp(22px,5vw,32px);color:var(--gold2);line-height:1.5";
+   const roman=document.createElement("small");roman.textContent=item.romanized;roman.style.cssText="display:block;color:var(--muted)";
+   tile.append(pada,syllable,roman);
+   if(item.pada===data.moon.nakshatra.pada){const selected=document.createElement("small");selected.textContent="मुख्य";selected.style.cssText="display:block;color:var(--gold2);font-weight:800;margin-top:4px";tile.appendChild(selected);}
+   padaGrid.appendChild(tile);
+  });
+  out.appendChild(padaGrid);
   add("p","Moon longitude: "+data.moon.longitude.toFixed(6)+"° · Ephemeris: "+data.moon.ephemeris_source);
   add("p","Date/time used: "+data.birth_date+" "+data.birth_time_used+" · Timezone: "+data.timezone+" ("+data.timezone_source+")");
   add("p","Birth place: "+data.resolved_place);

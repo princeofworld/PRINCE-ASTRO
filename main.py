@@ -764,6 +764,7 @@ def calculate_avkahada(payload: AvkahadaRequest) -> dict[str, Any]:
                 "ephemeris_source": ephemeris_source(returned_flags),
             },
             "naming_syllable": syllable,
+            "naming_syllables": [naming_syllable(nakshatra["number"], pada) for pada in range(1, 5)],
             "warnings": warnings,
             "calculation_note": "निरयन चंद्र स्थिति, लाहिड़ी अयनांश और 27 समान नक्षत्रों/प्रत्येक के चार पाद की गणना। अक्षर सामान्य अवकहड़ा चक्र परंपरा के अनुसार है; क्षेत्रीय रूपांतर संभव हैं।",
         }

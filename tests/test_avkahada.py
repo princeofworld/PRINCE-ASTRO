@@ -22,6 +22,29 @@ class AvkahadaMappingTests(unittest.TestCase):
                 self.assertTrue(result["devanagari"])
                 self.assertTrue(result["romanized"])
 
+    def test_api_returns_all_four_naming_syllables_for_calculated_nakshatra(self):
+        payload = main.AvkahadaRequest(
+            birth_date=date(2000, 1, 1),
+            birth_time=time(12, 0),
+            place="Hyderabad, Telangana, India",
+            latitude=17.385,
+            longitude=78.4867,
+            timezone_name="Asia/Kolkata",
+        )
+        result = main.calculate_avkahada(payload)
+        all_padas = result["naming_syllables"]
+        self.assertEqual([item["pada"] for item in all_padas], [1, 2, 3, 4])
+        expected = [naming_syllable(result["moon"]["nakshatra"]["number"], pada)
+                    for pada in range(1, 5)]
+        self.assertEqual(
+            [(item["devanagari"], item["romanized"]) for item in all_padas],
+            [(item["devanagari"], item["romanized"]) for item in expected],
+        )
+        self.assertEqual(
+            result["naming_syllable"],
+            all_padas[result["moon"]["nakshatra"]["pada"] - 1],
+        )
+
     def test_api_returns_moon_nakshatra_pada_and_syllable(self):
         payload = main.AvkahadaRequest(
             birth_date=date(2000, 1, 1),
