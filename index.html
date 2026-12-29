@@ -577,6 +577,23 @@ if(data.house_cusps&&data.house_cusps.length){
  data.house_cusps.forEach(h=>{const tr=document.createElement("tr");[h.house,h.sign,h.degree_dms?.text||h.degree.toFixed(4)+"°"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:7px;border-top:1px solid #51445e";tr.appendChild(td)});cuspTable.appendChild(tr)});out.appendChild(cuspTable);
 }
 
+addReportHeading("ग्रह गणना सत्यापन");
+addReportText("लाहिड़ी अयनांश: "+data.ayanamsha_degrees.toFixed(8)+"° · अयनांश स्रोत: "+data.ayanamsha_source+". ग्रह स्रोत: "+Object.entries(data.ephemeris_verification.planet_sources).map(([planet,source])=>planet+" — "+source).join(" · "));
+addReportText(data.ephemeris_verification.note);
+addReportText("जन्म-समय सत्यापन: UTC समय "+data.utc_datetime+" · स्थानीय UTC offset "+data.local_utc_offset_minutes+" मिनट · Julian Day UT "+data.julian_day_ut+" · Julian Day TT "+data.julian_day_tt+" · Delta T "+data.delta_t_seconds+" सेकंड.");
+if(data.ascendant_geometric_cross_check){
+ addReportText("लग्न का ज्यामितीय cross-check: "+data.ascendant_geometric_cross_check.longitude.toFixed(8)+"° · Swiss house calculation से अंतर "+data.ascendant_geometric_cross_check.difference_degrees.toFixed(8)+"° · "+(data.ascendant_geometric_cross_check.within_0_02_degree?"0.02° सीमा के भीतर":"0.02° सीमा से बाहर")+". "+data.ascendant_geometric_cross_check.method);
+}
+if(!data.ephemeris_verification.all_planets_use_swiss_ephemeris){
+ addReportText("स्रोत संबंधी सूचना: कुछ गणनाओं में Swiss Ephemeris का built-in Moshier मॉडल इस्तेमाल हुआ है। यह external .se1 डेटा-फ़ाइल वाला backend नहीं है; प्रत्येक ग्रह का वास्तविक स्रोत अलग दिखाया गया है।");
+}
+if(data.navamsa){
+ addReportHeading("नवांश D9 — पूरी ग्रह स्थिति");
+ addReportText("D9 लग्न: "+data.navamsa.ascendant.sign+" "+data.navamsa.ascendant.degree_dms.text+" · चंद्र राशि: "+data.navamsa.moon_sign+" · D9 भाव पद्धति: "+data.navamsa.house_method);
+ const d9table=document.createElement("table");d9table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
+ const d9head=document.createElement("tr");["ग्रह","D9 राशि","D9 अंश","भाव"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9head.appendChild(th)});d9table.appendChild(d9head);
+ data.navamsa.planets.forEach(p=>{const tr=document.createElement("tr");[p.name,p.sign,p.degree_dms.text,p.house].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e";tr.appendChild(td)});d9table.appendChild(tr)});out.appendChild(d9table);
+}
 // Keep the report focused on computed chart data; omit repetitive generic interpretations and remedy advice.
 const note=document.createElement("p");
 note.textContent=data.calculation_note;
