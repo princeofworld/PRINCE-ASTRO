@@ -292,9 +292,15 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
         )
         add("मंगल दोष", placements + "." + d9_summary + candidate_summary, "manglik")
     else:
+        d9_note = (
+            " D9 में मंगल के सूचीबद्ध भाव: " + ", ".join(
+                f"{label}: {house}वाँ" for label, house in d9_manglik_placements.items()
+            ) + ("; D9 में अलग संकेत मिला।" if d9_manglik else "; D9 में भी सूचीबद्ध भाव-संकेत नहीं मिला।")
+            if d9_manglik_placements else ""
+        )
         add("मंगल दोष की प्रारंभिक जाँच",
-            "लग्न, चंद्र और शुक्र से सूचीबद्ध भावों में इस सरल जाँच को संकेत नहीं मिला।",
-            "manglik", "इस सरल जाँच में संकेत नहीं मिला")
+            "D1 लग्न, चंद्र और शुक्र से सूचीबद्ध भावों में संकेत नहीं मिला।" + d9_note,
+            "manglik", "इस सरल D1 जाँच में संकेत नहीं मिला")
 
     rahu, ketu = by_name["राहु"]["longitude"], by_name["केतु"]["longitude"]
     classical = ["सूर्य", "चंद्र", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"]
