@@ -438,11 +438,16 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
    ["Nadi","नाड़ी","नक्षत्रों के आदि, मध्य और अंत्य वर्गों पर आधारित पारंपरिक स्वास्थ्य/प्रकृति-संबंधी मिलान। इसे चिकित्सकीय निष्कर्ष न समझें।"]
   ];
   kootaMeanings.forEach(([en,hi,meaning])=>{const found=m.kootas.find(k=>String(k.name).toLowerCase().includes(en.toLowerCase())||String(k.name).includes(hi));if(found)addText(found.name+" ("+found.score+"/"+found.maximum+") — "+meaning);});
-  addText("कुल स्कोर "+m.total+"/36 केवल इस वेबसाइट में लागू की गई पारंपरिक अष्टकूट तालिका का योग है। अलग-अलग परंपराओं और गणना-पद्धतियों में नियम या परिणाम बदल सकते हैं। कम या अधिक स्कोर किसी रिश्ते की सफलता, असफलता या विवाह का निश्चित निर्णय नहीं करता। बातचीत, सम्मान, सहमति, साझा मूल्य और वास्तविक जीवन की अनुकूलता अधिक महत्त्वपूर्ण हैं।");
-  addText("नाड़ी दोष: "+(m.nadi_dosha?"पारंपरिक संकेत मिला":"कोई पारंपरिक संकेत नहीं")+". भकूट दोष: "+(m.bhakoot_dosha?"पारंपरिक संकेत मिला":"कोई पारंपरिक संकेत नहीं")+".");
+  addText("कच्चा स्कोर "+m.total+"/36 है। चुने गए नाड़ी/भकूट दोष-भंग नियम लागू करने पर समायोजित स्कोर "+(m.adjusted_total??m.total)+"/36 है। कूट तालिका में मूल अंक अलग से दिखाए गए हैं। अलग-अलग परंपराओं और गणना-पद्धतियों में नियम या परिणाम बदल सकते हैं। यह स्कोर किसी रिश्ते की सफलता, असफलता या विवाह का निश्चित निर्णय नहीं करता। बातचीत, सम्मान, सहमति, साझा मूल्य और वास्तविक जीवन की अनुकूलता अधिक महत्त्वपूर्ण हैं।");
+  addText("नाड़ी दोष: "+(m.nadi_dosha?(m.nadi_cancelled?"संकेत मिला, लेकिन चुनी गई पद्धति में अपवाद लागू":"संकेत मिला, अपवाद नहीं मिला"):"कोई पारंपरिक संकेत नहीं")+". भकूट दोष: "+(m.bhakoot_dosha?(m.bhakoot_cancelled?"संकेत मिला, लेकिन चुनी गई पद्धति में अपवाद लागू":"संकेत मिला, अपवाद नहीं मिला"):"कोई पारंपरिक संकेत नहीं")+".");
+  if(m.cancellation_checks){
+   const checks=m.cancellation_checks;
+   if(checks.nadi.reasons.length)addText("नाड़ी दोष-भंग का कारण: "+checks.nadi.reasons.join(" "));
+   if(checks.bhakoot.reasons.length)addText("भकूट दोष-भंग का कारण: "+checks.bhakoot.reasons.join(" "));
+  }
   if(m.dosha_findings&&m.dosha_findings.length){
    addHeading("दोष के संकेत और पारंपरिक उपाय","h4");
-   m.dosha_findings.forEach(d=>{addText(d.name+" — "+d.reason);addText("सरल उपाय: "+d.remedy);renderRemedyLevels(out,d.remedy_levels);});
+   m.dosha_findings.forEach(d=>{addText(d.name+" — "+d.reason);if(d.status)addText("स्थिति: "+d.status);if(d.cancellation_reasons&&d.cancellation_reasons.length)addText("दोष-भंग: "+d.cancellation_reasons.join(" "));addText("सरल उपाय: "+d.remedy);renderRemedyLevels(out,d.remedy_levels);});
   }else{
    addText("इस अष्टकूट जाँच में नाड़ी या भकूट दोष का पारंपरिक संकेत नहीं मिला।");
   }
