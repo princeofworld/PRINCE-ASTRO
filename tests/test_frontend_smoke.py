@@ -59,6 +59,9 @@ class FrontendSmokeTests(unittest.TestCase):
     def test_worldwide_birthplace_autocomplete_is_shared_by_all_birth_forms(self):
         self.assertIn("https://photon.komoot.io/api/?q=", self.html)
         self.assertIn('+"&limit=15&lang=en"', self.html)
+        self.assertIn('geocoding-api.open-meteo.com/v1/search?name=', self.html)
+        self.assertIn('features=features.concat(extra)', self.html)
+        self.assertIn('const seenLocations=new Set()', self.html)
         self.assertIn('["place","avPlace","rashiPlace","malePlace","femalePlace"]', self.html)
         self.assertIn('input.dataset.geoLat=String(coords[1])', self.html)
         self.assertIn('input.dataset.geoLon=String(coords[0])', self.html)
