@@ -101,11 +101,11 @@ function attachBirthplaceAutocomplete(inputId){
     features=features.concat(extra);
     const officialVillages=(lgdData?.data||[]).slice(0,15);
     const officialMatches=await Promise.all(officialVillages.map(async item=>{
-     const name=item.village_name||item.villageName||item.name;
+     const name=item.village_name||item.villageName||item.village_name_english||item.villageNameEnglish||item.name_english||item.name||item.village_name_local||item.villageNameLocal;
      if(!name)return null;
-     const district=item.district_name||item.districtName||"";
-     const subdistrict=item.subdistrict_name||item.subdistrictName||"";
-     const state=item.state_name||item.stateName||"";
+     const district=item.district_name||item.districtName||item.district_name_english||item.districtNameEnglish||"";
+     const subdistrict=item.subdistrict_name||item.subdistrictName||item.sub_district_name_english||item.subDistrictNameEnglish||item.subdistrict_name_english||"";
+     const state=item.state_name||item.stateName||item.state_name_english||item.stateNameEnglish||"";
      const label=[name,subdistrict,district,state,"India"].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
      try{
       const geo=await fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(label)+"&limit=1&lang=en",{headers:{Accept:"application/json"}});
