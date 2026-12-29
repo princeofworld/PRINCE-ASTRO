@@ -44,6 +44,13 @@ class AvkahadaMappingTests(unittest.TestCase):
             result["naming_syllable"],
             all_padas[result["moon"]["nakshatra"]["pada"] - 1],
         )
+        self.assertEqual(len(result["rashi_naming_syllables"]), 9)
+        expected_rashi = [
+            naming_syllable((result["moon"]["sign_index"] * 9 + offset) // 4 + 1,
+                            (result["moon"]["sign_index"] * 9 + offset) % 4 + 1)
+            for offset in range(9)
+        ]
+        self.assertEqual(result["rashi_naming_syllables"], expected_rashi)
 
     def test_api_returns_moon_nakshatra_pada_and_syllable(self):
         payload = main.AvkahadaRequest(
