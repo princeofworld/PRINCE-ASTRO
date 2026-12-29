@@ -31,6 +31,12 @@ class FrontendSmokeTests(unittest.TestCase):
 
 
 
+
+    def test_naam_rashi_output_explains_name_syllable_is_not_birth_moon_sign(self):
+        self.assertIn('syllable:matched[0].roman', self.html)
+        self.assertIn('Opening sound: "+naam.syllable.toUpperCase()', self.html)
+        self.assertIn('This traditional name-syllable match is not the birth Moon sign (Janma Rashi).', self.html)
+
     def test_rashi_disclaimer_is_single_and_header_translation_is_clean(self):
         self.assertEqual(self.html.count('id="rashiDisclaimer"'), 1)
         self.assertEqual(self.html.count('Disclaimer: DOB-only result'), 1)
