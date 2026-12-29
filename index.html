@@ -401,6 +401,13 @@ const houseHeading=document.createElement("h4");houseHeading.textContent="12 भ
 const houseTable=document.createElement("table");houseTable.style.cssText="width:100%;border-collapse:collapse";
 const houseHead=document.createElement("tr");["भाव","राशि","ग्रह"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";houseHead.appendChild(th)});houseTable.appendChild(houseHead);
 data.house_planets.forEach(h=>{const tr=document.createElement("tr");[h.house,h.sign,h.planets.length?h.planets.join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:7px;border-top:1px solid #51445e";tr.appendChild(td)});houseTable.appendChild(tr)});out.appendChild(houseTable);
+if(data.house_cusps&&data.house_cusps.length){
+ addReportHeading("भाव-संधि डिग्री (सहायक Placidus संदर्भ)","h4");
+ addReportText("प्रदर्शित D1 ग्रह-भाव Whole Sign पद्धति से हैं। नीचे की cusp तालिका केवल अतिरिक्त संदर्भ है: "+data.house_cusps_system+".");
+ const cuspTable=document.createElement("table");cuspTable.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
+ const cuspHead=document.createElement("tr");["भाव","राशि","भाव-संधि डिग्री"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";cuspHead.appendChild(th)});cuspTable.appendChild(cuspHead);
+ data.house_cusps.forEach(h=>{const tr=document.createElement("tr");[h.house,h.sign,h.degree_dms?.text||h.degree.toFixed(4)+"°"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:7px;border-top:1px solid #51445e";tr.appendChild(td)});cuspTable.appendChild(tr)});out.appendChild(cuspTable);
+}
 
 // Plain-language interpretation layer: traditional meanings, not fixed predictions.
 const houseMeanings = [
@@ -440,6 +447,10 @@ const hindiOrdinal=(n)=>({1:"पहले",2:"दूसरे",3:"तीसर�
 addReportHeading("ग्रह गणना सत्यापन");
 addReportText("लाहिड़ी अयनांश: "+data.ayanamsha_degrees.toFixed(8)+"° · अयनांश स्रोत: "+data.ayanamsha_source+". ग्रह स्रोत: "+Object.entries(data.ephemeris_verification.planet_sources).map(([planet,source])=>planet+" — "+source).join(" · "));
 addReportText(data.ephemeris_verification.note);
+addReportText("जन्म-समय सत्यापन: UTC समय "+data.utc_datetime+" · स्थानीय UTC offset "+data.local_utc_offset_minutes+" मिनट · Julian Day UT "+data.julian_day_ut+" · Julian Day TT "+data.julian_day_tt+" · Delta T "+data.delta_t_seconds+" सेकंड.");
+if(data.ascendant_geometric_cross_check){
+ addReportText("लग्न का ज्यामितीय cross-check: "+data.ascendant_geometric_cross_check.longitude.toFixed(8)+"° · Swiss house calculation से अंतर "+data.ascendant_geometric_cross_check.difference_degrees.toFixed(8)+"° · "+(data.ascendant_geometric_cross_check.within_0_02_degree?"0.02° सीमा के भीतर":"0.02° सीमा से बाहर")+". "+data.ascendant_geometric_cross_check.method);
+}
 if(!data.ephemeris_verification.all_planets_use_swiss_ephemeris){
  addReportText("स्रोत संबंधी सूचना: कुछ ग्रहों के लिए Moshier fallback इस्तेमाल हुआ है; ऊपर हर ग्रह का वास्तविक स्रोत अलग दिखाया गया है।");
 }
