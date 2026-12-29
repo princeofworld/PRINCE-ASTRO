@@ -166,5 +166,22 @@ class AshtakootaRegressionTests(unittest.TestCase):
         self.assertFalse(main._parashari_aspects_sign("शुक्र", 5))
 
 
+    def test_nadi_exception_is_explained_and_adjusted_total_is_separate(self):
+        result = main.ashtakoota_match(chart(1, 0), chart(4, 0))
+        self.assertTrue(result["nadi_dosha"])
+        self.assertTrue(result["nadi_cancelled"])
+        self.assertEqual(result["kootas"][7]["score"], 0)
+        self.assertEqual(result["adjusted_total"], result["total"] + 8)
+        self.assertTrue(result["cancellation_checks"]["nadi"]["reasons"])
+
+    def test_bhakoot_same_sign_lord_exception_is_reported(self):
+        result = main.ashtakoota_match(chart(1, 0), chart(2, 7))
+        self.assertTrue(result["bhakoot_dosha"])
+        self.assertTrue(result["bhakoot_cancelled"])
+        self.assertEqual(result["kootas"][6]["score"], 0)
+        self.assertEqual(result["adjusted_total"], result["total"] + 7)
+        self.assertTrue(result["cancellation_checks"]["bhakoot"]["reasons"])
+
+
 if __name__ == "__main__":
     unittest.main()
