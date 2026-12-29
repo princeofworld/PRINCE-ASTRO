@@ -453,7 +453,7 @@ if(data.ascendant_geometric_cross_check){
  addReportText("लग्न का ज्यामितीय cross-check: "+data.ascendant_geometric_cross_check.longitude.toFixed(8)+"° · Swiss house calculation से अंतर "+data.ascendant_geometric_cross_check.difference_degrees.toFixed(8)+"° · "+(data.ascendant_geometric_cross_check.within_0_02_degree?"0.02° सीमा के भीतर":"0.02° सीमा से बाहर")+". "+data.ascendant_geometric_cross_check.method);
 }
 if(!data.ephemeris_verification.all_planets_use_swiss_ephemeris){
- addReportText("स्रोत संबंधी सूचना: कुछ ग्रहों के लिए Moshier fallback इस्तेमाल हुआ है; ऊपर हर ग्रह का वास्तविक स्रोत अलग दिखाया गया है।");
+ addReportText("स्रोत संबंधी सूचना: कुछ गणनाओं में Swiss Ephemeris का built-in Moshier मॉडल इस्तेमाल हुआ है। यह external .se1 डेटा-फ़ाइल वाला backend नहीं है; प्रत्येक ग्रह का वास्तविक स्रोत अलग दिखाया गया है।");
 }
 if(data.navamsa){
  addReportHeading("नवांश D9 — पूरी ग्रह स्थिति");

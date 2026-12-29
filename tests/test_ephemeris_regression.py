@@ -131,7 +131,7 @@ class BirthChartAstronomyRegressionTests(unittest.TestCase):
 
     def test_actual_ephemeris_backend_is_reported_from_returned_flags(self):
         self.assertEqual(main.ephemeris_source(swe.FLG_SWIEPH), "Swiss Ephemeris")
-        self.assertEqual(main.ephemeris_source(swe.FLG_MOSEPH), "Moshier fallback")
+        self.assertEqual(main.ephemeris_source(swe.FLG_MOSEPH), "Swiss Ephemeris · Moshier model")
         self.assertEqual(main.ephemeris_source(swe.FLG_JPLEPH), "JPL")
 
 

@@ -39,6 +39,26 @@ class AvkahadaMappingTests(unittest.TestCase):
         self.assertTrue(result["naming_syllable"]["romanized"])
         self.assertFalse(any("जन्म समय" in warning for warning in result["warnings"]))
 
+    def test_moon_longitude_matches_lahiri_reference_for_avkahada(self):
+        # Synthetic adult reference: 1990-01-01 12:00 Asia/Kolkata = 06:30 UTC.
+        payload = main.AvkahadaRequest(
+            birth_date=date(1990, 1, 1),
+            birth_time=time(12, 0),
+            place="Hyderabad, Telangana, India",
+            latitude=17.385,
+            longitude=78.4867,
+            timezone_name="Asia/Kolkata",
+        )
+        result = main.calculate_avkahada(payload)
+        self.assertAlmostEqual(result["moon"]["longitude"], 306.4652949, delta=0.0002)
+        self.assertEqual(result["moon"]["sign"], "कुंभ")
+        self.assertEqual(result["moon"]["nakshatra"]["name"], "धनिष्ठा")
+        self.assertEqual(result["moon"]["nakshatra"]["pada"], 4)
+        self.assertIn(
+            result["moon"]["ephemeris_source"],
+            {"Swiss Ephemeris", "Swiss Ephemeris · Moshier model", "JPL"},
+        )
+
     def test_api_warns_when_birth_time_is_missing(self):
         payload = main.AvkahadaRequest(
             birth_date=date(2000, 1, 1),

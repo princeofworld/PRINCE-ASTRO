@@ -70,7 +70,7 @@ def ephemeris_source(returned_flags: int) -> str:
     if returned_flags & swe.FLG_SWIEPH:
         return "Swiss Ephemeris"
     if returned_flags & swe.FLG_MOSEPH:
-        return "Moshier fallback"
+        return "Swiss Ephemeris · Moshier model"
     return "Unknown"
 
 
