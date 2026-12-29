@@ -39,8 +39,8 @@ jobs:
           import re
           from pathlib import Path
           html = Path("index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, re.I | re.S)
-          Path("/tmp/prince-astro-inline.js").write_text("\\n".join(scripts), encoding="utf-8")
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, re.I | re.S)
+          Path("/tmp/prince-astro-inline.js").write_text("\n".join(scripts), encoding="utf-8")
           PY
           node --check /tmp/prince-astro-inline.js
       - name: Run birth chart regression tests
