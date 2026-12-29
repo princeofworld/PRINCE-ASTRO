@@ -36,7 +36,7 @@ class FrontendSmokeTests(unittest.TestCase):
     def test_mobile_navigation_wraps_without_removing_menu(self):
         self.assertIn("@media(max-width:760px)", self.html)
         self.assertIn("flex-wrap:wrap", self.html)
-        self.assertIn(".astro-menu{margin-left:auto}", self.html)
+        self.assertRegex(self.html, r"\.astro-menu\{[^}]*margin-left:auto(?:;|})")
 
     def test_panchang_uses_live_gps_and_backend_endpoint(self):
         self.assertIn('id="panchangStatus"', self.html)
