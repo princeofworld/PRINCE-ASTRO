@@ -63,6 +63,50 @@
 <script>
 function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:"en",autoDisplay:false,multilanguagePage:true},"google_translate_element");}
 (function(){const t=document.createElement("script");t.src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";t.async=true;document.head.appendChild(t)})();
+// Worldwide city/town/village autocomplete. Photon returns OpenStreetMap place records.
+function attachBirthplaceAutocomplete(inputId){
+ const input=document.getElementById(inputId);if(!input)return;
+ const wrap=document.createElement("div");wrap.style.cssText="position:relative;width:100%";
+ input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);
+ const list=document.createElement("div");list.hidden=true;list.setAttribute("role","listbox");
+ list.style.cssText="position:absolute;z-index:1000;left:0;right:0;top:calc(100% + 4px);max-height:250px;overflow:auto;background:#171321;border:1px solid #80643c;border-radius:10px;box-shadow:0 12px 28px #0008";
+ wrap.appendChild(list);
+ let timer=null,sequence=0;
+ const clearChoice=()=>{delete input.dataset.geoLat;delete input.dataset.geoLon;};
+ input.addEventListener("input",()=>{
+  clearChoice();const q=input.value.trim();const current=++sequence;
+  if(timer)clearTimeout(timer);list.replaceChildren();list.hidden=true;
+  if(q.length<2)return;
+  timer=setTimeout(async()=>{
+   try{
+    const url="https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&limit=8&lang=en";
+    const response=await fetch(url,{headers:{Accept:"application/json"}});
+    if(!response.ok)throw new Error("Location search unavailable");
+    const data=await response.json();if(current!==sequence)return;
+    (data.features||[]).forEach(feature=>{
+     const p=feature.properties||{},coords=feature.geometry&&feature.geometry.coordinates;
+     if(!coords||coords.length<2)return;
+     const primary=p.name||p.city||p.town||p.village||p.hamlet||p.locality;
+     if(!primary)return;
+     const parts=[primary,p.district,p.state,p.country].filter((v,i,a)=>v&&a.indexOf(v)===i);
+     const label=parts.join(", ");
+     const option=document.createElement("button");option.type="button";option.setAttribute("role","option");
+     option.style.cssText="display:block;width:100%;padding:10px 12px;text-align:left;color:#f6f0ff;background:transparent;border:0;border-bottom:1px solid #ffffff18;cursor:pointer";
+     const strong=document.createElement("strong");strong.textContent=primary;option.appendChild(strong);
+     const detail=document.createElement("small");detail.textContent=parts.slice(1).join(", ")+(p.type?" · "+p.type:"");detail.style.cssText="display:block;color:#c2b7d0;margin-top:3px";option.appendChild(detail);
+     option.addEventListener("click",()=>{input.value=label;input.dataset.geoLat=String(coords[1]);input.dataset.geoLon=String(coords[0]);list.hidden=true;input.dispatchEvent(new Event("change",{bubbles:true}));});
+     list.appendChild(option);
+    });
+    list.hidden=list.childElementCount===0;
+   }catch(error){if(current===sequence){list.replaceChildren();list.hidden=true;}}
+  },280);
+ });
+ input.addEventListener("keydown",event=>{if(event.key==="Escape")list.hidden=true;});
+ document.addEventListener("click",event=>{if(!wrap.contains(event.target))list.hidden=true;});
+ input.setAttribute("autocomplete","off");
+ input.setAttribute("aria-autocomplete","list");
+}
+["place","avPlace","rashiPlace","malePlace","femalePlace"].forEach(attachBirthplaceAutocomplete);
 function openAstroTool(tool){
  const panel=document.querySelector('[data-tool-panel="'+tool+'"]');
  if(!panel)return;
@@ -731,7 +775,7 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
    add("h3","Vedic Janma Rashi · sidereal Moon");
    const status=add("p","Calculating from the supplied birth details…");
    try{
-    const response=await fetch("/api/avkahada",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({birth_date:dob,birth_time:birthTime,place})});
+    const response=await fetch("/api/avkahada",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({birth_date:dob,birth_time:birthTime,place,latitude:document.getElementById("rashiPlace").dataset.geoLat?Number(document.getElementById("rashiPlace").dataset.geoLat):null,longitude:document.getElementById("rashiPlace").dataset.geoLon?Number(document.getElementById("rashiPlace").dataset.geoLon):null})});
     const data=await response.json();
     if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"Birth details could not be resolved.");
     status.textContent="Janma Rashi (sidereal Moon): "+data.moon.sign+" · Nakshatra: "+data.moon.nakshatra.name+" · Pada: "+data.moon.nakshatra.pada;
@@ -754,6 +798,8 @@ document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
   birth_date:value("avDob"),
   birth_time:value("avTob")||null,
   place:value("avPlace"),
+  latitude:document.getElementById("avPlace").dataset.geoLat?Number(document.getElementById("avPlace").dataset.geoLat):null,
+  longitude:document.getElementById("avPlace").dataset.geoLon?Number(document.getElementById("avPlace").dataset.geoLon):null,
   time_is_approximate:document.getElementById("avApprox").checked
  };
  try{
