@@ -1101,4 +1101,4 @@ def daily_rashifal() -> dict[str, Any]:
 
 @app.get("/")
 def homepage() -> FileResponse:
-    return FileResponse(ROOT / "index.html")
+    return FileResponse(ROOT / "index.html", headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache", "Expires": "0"})
