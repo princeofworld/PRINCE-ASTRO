@@ -50,23 +50,38 @@ class KundliRequest(BaseModel):
 
 
 def manglik_assessment(planets: list[dict[str, Any]], asc_sign_index: int) -> dict[str, Any]:
-    """Traditional Mars-house screening from Lagna, Moon and Venus; interpretations vary."""
+    """Screen Mars placements and report common mitigation rules without overstating them."""
     mars = next(p for p in planets if p["name"] == "मंगल")
-    mars_sign = mars["sign_index"]
+    mars_sign = mars["sign_index"] % 12
+    moon = next(p for p in planets if p["name"] == "चंद्र")
+    venus = next(p for p in planets if p["name"] == "शुक्र")
+    jupiter = next(p for p in planets if p["name"] == "गुरु")
     references = {
         "लग्न / Ascendant": asc_sign_index,
-        "चंद्र / Moon": next(p["sign_index"] for p in planets if p["name"] == "चंद्र"),
-        "शुक्र / Venus": next(p["sign_index"] for p in planets if p["name"] == "शुक्र"),
+        "चंद्र / Moon": moon["sign_index"],
+        "शुक्र / Venus": venus["sign_index"],
     }
     considered = {1, 2, 4, 7, 8, 12}
     placements = {label: ((mars_sign - sign_index) % 12) + 1
                   for label, sign_index in references.items()}
     flags = {label: house in considered for label, house in placements.items()}
+    mitigation_candidates = []
+    if mars_sign in {0, 7}:
+        mitigation_candidates.append("मंगल अपनी राशि मेष/वृश्चिक में है; कुछ परंपराएँ इसे दोष-शमन मानती हैं।")
+    if mars_sign == 9:
+        mitigation_candidates.append("मंगल उच्च राशि मकर में है; कुछ परंपराएँ इसे दोष-शमन मानती हैं।")
+    jupiter_to_mars = (mars_sign - (jupiter["sign_index"] % 12)) % 12 + 1
+    if jupiter_to_mars in {1, 5, 7, 9}:
+        mitigation_candidates.append("गुरु की युति/पाराशरी 5वीं, 7वीं या 9वीं दृष्टि मंगल पर है; कुछ परंपराएँ इसे दोष-शमन मानती हैं।")
+    if mars_sign == (moon["sign_index"] % 12):
+        mitigation_candidates.append("मंगल और चंद्र एक राशि में हैं; इस अपवाद को कुछ परंपराएँ मानती हैं।")
     return {
         "mars_house_from_lagna": placements["लग्न / Ascendant"],
         "placements": placements,
         "flags": flags,
         "traditional_indicator": any(flags.values()),
+        "mitigation_candidates": mitigation_candidates,
+        "mitigation_note": "ये संभावित शमन-स्थितियाँ हैं, सार्वभौमिक दोष-भंग या स्वतः रद्दीकरण नहीं। अलग ग्रंथ/क्षेत्रीय पद्धतियाँ अलग परिणाम दे सकती हैं।",
         "method_note": "मंगल के 1, 2, 4, 7, 8 या 12वें भाव में होने की पारंपरिक जाँच; लग्न, चंद्र और शुक्र से अलग-अलग मत प्रचलित हैं। यह सरलीकृत संकेत है, अंतिम दोष-निर्णय नहीं।"
     }
 
@@ -84,9 +99,33 @@ def _within_node_axis(planet_longitudes: list[float], rahu: float, ketu: float) 
     return all(value <= span for value in distances) or all(value >= span for value in distances)
 
 
+def _parashari_aspects_sign(planet_name: str, distance: int) -> bool:
+    """Sign-based Parashari graha drishti; Rahu/Ketu special aspects are omitted."""
+    aspects = {"मंगल": {4, 7, 8}, "गुरु": {5, 7, 9}, "शनि": {3, 7, 10}}
+    return distance in aspects.get(planet_name, {7})
+
+
+def _nadi_cancellation_reasons(male: dict[str, Any], female: dict[str, Any]) -> list[str]:
+    """Common Nadi exceptions; disputed Pada-Vedha pairs are not auto-cancelled."""
+    mn, fn = male["moon_nakshatra"], female["moon_nakshatra"]
+    mp = next(p for p in male["planets"] if p["name"] == "चंद्र")
+    fp = next(p for p in female["planets"] if p["name"] == "चंद्र")
+    ms, fs = mp["sign_index"] % 12, fp["sign_index"] % 12
+    reasons = []
+    if ms == fs and mn["number"] != fn["number"]:
+        reasons.append("दोनों चंद्र राशियाँ समान, नक्षत्र अलग — प्रचलित नाड़ी-दोष अपवाद।")
+    if mn["number"] == fn["number"] and ms != fs:
+        reasons.append("नक्षत्र समान, चंद्र राशियाँ अलग — प्रचलित नाड़ी-दोष अपवाद।")
+    if mn["number"] == fn["number"] and mn["pada"] != fn["pada"]:
+        pada_pair = tuple(sorted((mn["pada"], fn["pada"])))
+        if pada_pair not in {(1, 4), (2, 3)}:
+            reasons.append("नक्षत्र समान लेकिन पाद अलग और 1–4/2–3 वेध-जोड़ी नहीं — चुनी गई परंपरा में नाड़ी-दोष अपवाद।")
+    return reasons
+
+
 def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[str, Any]],
                                   asc_sign_index: int) -> dict[str, Any]:
-    """Screen selected widely-used traditional indicators; never present this as exhaustive."""
+    """Screen selected D1 indicators and disclose the specific cancellation checks used."""
     items = []
     detected_keys: set[str] = set()
     by_name = {p["name"]: p for p in planets}
@@ -103,6 +142,8 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
             if house in {1, 2, 4, 7, 8, 12}
         )
         add("मंगल दोष", placements, "manglik")
+        items[-1]["mitigation_candidates"] = manglik.get("mitigation_candidates", [])
+        items[-1]["mitigation_note"] = manglik.get("mitigation_note", "")
     else:
         add("मंगल दोष की प्रारंभिक जाँच",
             "लग्न, चंद्र और शुक्र से सूचीबद्ध भावों में इस सरल जाँच को संकेत नहीं मिला।",
@@ -113,21 +154,28 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
     classical_longitudes = [by_name[n]["longitude"] for n in classical]
     if _within_node_axis(classical_longitudes, rahu, ketu):
         add("कालसर्प योग/दोष का संभावित संकेत",
-            "सात पारंपरिक ग्रह राहु-केतु के एक ही अर्ध-चाप में आते हैं। पूर्ण नियम और अपवाद परंपरा के अनुसार बदलते हैं।",
+            "सात पारंपरिक ग्रह राहु-केतु के एक ही अर्ध-चाप में आते हैं। कुछ पद्धतियाँ राहु/केतु के साथ युति, ग्रह की अक्ष से दूरी या अपूर्ण कालसर्प को अलग तरह से देखती हैं।",
             "kaalsarpa")
     else:
         items.append({"name":"कालसर्प योग/दोष", "status":"इस गणितीय जाँच में संकेत नहीं मिला",
                       "reason":"सात पारंपरिक ग्रह राहु-केतु के एक ही अर्ध-चाप में नहीं हैं।",
                       "remedy":"कोई विशेष उपाय आवश्यक नहीं बताया जा रहा।"})
 
+    grahan_found = False
     for luminary in ("सूर्य", "चंद्र"):
         for node in ("राहु", "केतु"):
             gap = _angle_distance(by_name[luminary]["longitude"], by_name[node]["longitude"])
             if gap <= 12:
-                add("ग्रहण योग का संभावित संकेत",
-                    f"{luminary} और {node} के बीच लगभग {gap:.1f}° का अंतर है; प्रयुक्त सीमा 12° है।",
-                    "grahan")
+                if not grahan_found:
+                    add("ग्रहण योग का संभावित संकेत",
+                        f"{luminary} और {node} के बीच लगभग {gap:.1f}° का अंतर है; प्रयुक्त सीमा 12° है।",
+                        "grahan")
+                    grahan_found = True
                 break
+    if not grahan_found:
+        items.append({"name":"ग्रहण योग", "status":"प्रयुक्त 12° सीमा में संकेत नहीं मिला",
+                      "reason":"सूर्य/चंद्र और राहु/केतु के बीच कोई कोणीय दूरी 12° या कम नहीं मिली।",
+                      "remedy":"यह केवल चुनी गई सीमा की जाँच है।"})
 
     for title, first, second, key in [
         ("गुरु-चांडाल योग", "गुरु", "राहु", "guru_chandal"),
@@ -138,34 +186,61 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
         gap = _angle_distance(by_name[first]["longitude"], by_name[second]["longitude"])
         if gap <= 8:
             add(title, f"{first} और {second} के बीच लगभग {gap:.1f}° की युति (सरल 8° सीमा)।", key)
+        else:
+            items.append({"name":title, "status":"प्रयुक्त 8° सीमा में युति नहीं मिली",
+                          "reason":f"{first} और {second} के बीच कोणीय दूरी {gap:.1f}° है।",
+                          "remedy":"यह केवल चुनी गई युति-सीमा की जाँच है।"})
 
-    moon_house = by_name["चंद्र"]["house"]
+    moon = by_name["चंद्र"]
+    moon_house = moon["house"]
     excluded = {"सूर्य", "चंद्र", "राहु", "केतु"}
     adjacent_houses = {(moon_house % 12) + 1, ((moon_house - 2) % 12) + 1}
     occupied_adjacent = [p["name"] for p in planets
                          if p["name"] not in excluded and p["house"] in adjacent_houses]
     kendras_from_moon = {moon_house, ((moon_house + 2) % 12) + 1,
                          ((moon_house + 5) % 12) + 1, ((moon_house + 8) % 12) + 1}
-    occupied_kendras = [p["name"] for p in planets
-                        if p["name"] not in excluded and p["house"] in kendras_from_moon]
-    if not occupied_adjacent and not occupied_kendras:
+    occupied_moon_kendras = [p["name"] for p in planets
+                             if p["name"] not in excluded and p["house"] in kendras_from_moon]
+    occupied_lagna_kendras = [p["name"] for p in planets
+                              if p["name"] not in excluded and p["house"] in {1, 4, 7, 10}]
+    aspecting_moon = []
+    for p in planets:
+        if p["name"] in excluded:
+            continue
+        distance = ((moon["sign_index"] - p["sign_index"]) % 12) + 1
+        if _parashari_aspects_sign(p["name"], distance):
+            aspecting_moon.append(p["name"])
+    kemadruma_exceptions = []
+    if occupied_lagna_kendras:
+        kemadruma_exceptions.append("लग्न से केंद्र में ग्रह: " + ", ".join(occupied_lagna_kendras))
+    if occupied_moon_kendras:
+        kemadruma_exceptions.append("चंद्र से केंद्र में ग्रह: " + ", ".join(occupied_moon_kendras))
+    if aspecting_moon:
+        kemadruma_exceptions.append("चंद्र पर पाराशरी ग्रह-दृष्टि: " + ", ".join(aspecting_moon))
+    if not occupied_adjacent and not occupied_moon_kendras and not occupied_lagna_kendras and not aspecting_moon:
         add("केमद्रुम योग का संभावित संकेत",
-            "चंद्रमा से दूसरे/बारहवें भाव में पारंपरिक ग्रह नहीं और केंद्र में भी ग्रह नहीं मिले; शास्त्रीय अपवादों की पूरी जाँच अलग है।",
+            "चंद्र से दूसरे/बारहवें भाव में ग्रह नहीं, चंद्र से/लग्न से केंद्र खाली हैं और चुनी गई पाराशरी दृष्टि-जाँच में चंद्र पर ग्रह-दृष्टि नहीं मिली।",
             "kemadruma")
+    else:
+        items.append({"name":"केमद्रुम योग", "status":"चुनी गई अपवाद-जाँच से योग नहीं बनता/शमन संकेत",
+                      "reason":"; ".join(kemadruma_exceptions) if kemadruma_exceptions else
+                               "चंद्र से दूसरे या बारहवें भाव में पारंपरिक ग्रह उपस्थित हैं।",
+                      "remedy":"यह चुनी गई पाराशरी जाँच है; अलग ग्रंथों में नियमों का दायरा बदलता है।"})
 
     return {
         "checked": ["मंगल", "कालसर्प (राहु-केतु अक्ष)", "ग्रहण (सूर्य/चंद्र-राहु/केतु)",
                     "गुरु-चांडाल", "गुरु-केतु युति", "श्रापित (शनि-राहु)", "अंगारक (मंगल-राहु)",
-                    "केमद्रुम (सरल चंद्र-आधारित जाँच)"],
+                    "केमद्रुम (चंद्र के 2/12, केंद्र, लग्न-केंद्र और पाराशरी दृष्टि)"],
         "items": items,
         "not_found": [label for key, label in {
             "grahan": "ग्रहण योग", "guru_chandal": "गुरु-चांडाल योग",
             "guru_ketu": "गुरु-केतु युति", "shrapit": "श्रापित योग",
             "angarak": "अंगारक योग", "kemadruma": "केमद्रुम योग"
         }.items() if key not in detected_keys],
-        "not_assessed": ["पितृ दोष (एक सार्वभौमिक गणितीय नियम नहीं)", "नवांश/D9 आधारित दोष-भंग",
-                         "दशा-आधारित दोष", "विभिन्न क्षेत्रीय/परंपरागत दोष और अपवाद"],
-        "note": "ये केवल सीमित D1/राशि-आधारित पारंपरिक संकेत हैं। ग्रह-बल, दृष्टि, युति के अलग नियम, नवांश, दशा, दोष-भंग और परंपरा की पुष्टि के बिना अंतिम निर्णय न मानें।",
+        "not_assessed": ["पितृ दोष (एक सार्वभौमिक गणितीय नियम नहीं)", "D9/नवांश में दोष-भंग",
+                         "दशा-आधारित दोष", "राहु-केतु के वैकल्पिक दृष्टि-मत", "विभिन्न क्षेत्रीय नियम"],
+        "cancellation_method": "Nadi: same-rashi/different-nakshatra, same-nakshatra/different-rashi, and different-pada except 1-4/2-3 Pada-Vedha pairs. Manglik: report own/exalted Mars and Jupiter conjunction/Parashari aspect as mitigation candidates, not automatic cancellation. Kemadruma: Moon 2/12, Moon/Lagna kendras and sign-based Parashari aspects.",
+        "note": "ये चुनी हुई पारंपरिक D1 जाँचें हैं, सार्वभौमिक निर्णय नहीं। ग्रह-बल, पूर्ण दृष्टि, नवांश, दशा, दोष-भंग और क्षेत्रीय परंपरा के बिना अंतिम निष्कर्ष न मानें।",
     }
 
 
