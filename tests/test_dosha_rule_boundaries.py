@@ -5,12 +5,12 @@ import main
 
 def sample_planets(
     sun=10.0, moon=200.0, mars=80.0, mercury=110.0,
-    jupiter=140.0, venus=170.0, saturn=250.0, rahu=220.0,
+    jupiter=140.0, venus=170.0, saturn=250.0, rahu=220.0, mars_sign_index=2,
 ):
     values = [
         ("सूर्य", sun, 0, 4),
         ("चंद्र", moon, 1, 2),
-        ("मंगल", mars, 2, 6),
+        ("मंगल", mars, mars_sign_index, 6),
         ("बुध", mercury, 3, 6),
         ("गुरु", jupiter, 4, 9),
         ("शुक्र", venus, 5, 9),
@@ -46,7 +46,7 @@ class DoshaRuleBoundaryTests(unittest.TestCase):
         ))
 
     def test_grahan_indicator_excludes_values_outside_12_degree_boundary(self):
-        planets = sample_planets(sun=10, rahu=22.01)
+        planets = sample_planets(sun=10, moon=50, rahu=22.01)
         report = main.build_kundli_dosha_assessment(
             {"traditional_indicator": False, "placements": {}}, planets, 0
         )
@@ -76,7 +76,7 @@ class DoshaRuleBoundaryTests(unittest.TestCase):
         ))
 
     def test_manglik_cancellation_candidate_does_not_erase_d1_indicator(self):
-        planets = sample_planets(mars=10)
+        planets = sample_planets(mars=10, mars_sign_index=0)
         manglik = {
             "traditional_indicator": True,
             "placements": {"लग्न": 1, "चंद्र": 12, "शुक्र": 7},
