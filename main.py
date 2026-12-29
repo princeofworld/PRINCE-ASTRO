@@ -1850,6 +1850,11 @@ def daily_rashifal(timezone_name: str = Query("Asia/Kolkata"),
     return build_daily_rashifal_for_date(today, timezone_name)
 
 
+@app.get("/googlef224ab4eb4986f61.html")
+def google_site_verification() -> FileResponse:
+    return FileResponse(ROOT / "googlef224ab4eb4986f61.html", media_type="text/html")
+
+
 @app.get("/robots.txt")
 def robots_txt() -> FileResponse:
     return FileResponse(ROOT / "robots.txt", media_type="text/plain")
