@@ -609,8 +609,8 @@ def sign_info(degrees: float) -> dict[str, Any]:
     return {
         "sign": SIGNS[sign_index],
         "sign_index": sign_index,
-        "degree": round(within, 4),
-        "longitude": round(value, 4),
+        "degree": round(within, 8),
+        "longitude": round(value, 8),
     }
 
 
