@@ -145,7 +145,7 @@ class AshtakootaRegressionTests(unittest.TestCase):
         female["moon_nakshatra"]["pada"] = 2
         self.assertTrue(main._nadi_cancellation_reasons(male, female))
         female["moon_nakshatra"]["pada"] = 4
-        self.assertEqual(main._nadi_cancellation_reasons(male, female), [])
+        self.assertTrue(main._nadi_cancellation_reasons(male, female))
 
     def test_manglik_reports_jupiter_and_own_sign_mitigation_candidates(self):
         planets = [
@@ -167,19 +167,19 @@ class AshtakootaRegressionTests(unittest.TestCase):
 
 
     def test_nadi_exception_is_explained_and_adjusted_total_is_separate(self):
-        result = main.ashtakoota_match(chart(1, 0), chart(4, 0))
+        result = main.ashtakoota_match(chart(3, 1), chart(4, 1))
         self.assertTrue(result["nadi_dosha"])
         self.assertTrue(result["nadi_cancelled"])
         self.assertEqual(result["kootas"][7]["score"], 0)
-        self.assertEqual(result["adjusted_total"], result["total"] + 8)
+        self.assertEqual(result["adjusted_total"], result["total"])
         self.assertTrue(result["cancellation_checks"]["nadi"]["reasons"])
 
     def test_bhakoot_same_sign_lord_exception_is_reported(self):
-        result = main.ashtakoota_match(chart(1, 0), chart(2, 7))
+        result = main.ashtakoota_match(chart(1, 0), chart(3, 7))
         self.assertTrue(result["bhakoot_dosha"])
         self.assertTrue(result["bhakoot_cancelled"])
         self.assertEqual(result["kootas"][6]["score"], 0)
-        self.assertEqual(result["adjusted_total"], result["total"] + 7)
+        self.assertEqual(result["adjusted_total"], result["total"])
         self.assertTrue(result["cancellation_checks"]["bhakoot"]["reasons"])
 
 
@@ -188,6 +188,32 @@ class AshtakootaRegressionTests(unittest.TestCase):
             with self.subTest(first=first, second=second):
                 result = main.ashtakoota_match(chart(1, first), chart(2, second))
                 self.assertTrue(result["bhakoot_dosha"])
+
+
+    def test_nadi_sequence_uses_classical_six_star_zigzag(self):
+        expected = [
+            "आदि", "मध्य", "अंत्य", "अंत्य", "मध्य", "आदि",
+            "आदि", "मध्य", "अंत्य", "अंत्य", "मध्य", "आदि",
+            "आदि", "मध्य", "अंत्य", "अंत्य", "मध्य", "आदि",
+            "आदि", "मध्य", "अंत्य", "अंत्य", "मध्य", "आदि",
+            "आदि", "मध्य", "अंत्य",
+        ]
+        self.assertEqual(main._NADI, expected)
+
+    def test_bhakoot_same_lord_does_not_cancel_when_nadi_dosha_stands(self):
+        result = main.ashtakoota_match(chart(1, 0), chart(7, 7))
+        self.assertTrue(result["nadi_dosha"])
+        self.assertFalse(result["nadi_cancelled"])
+        self.assertTrue(result["bhakoot_dosha"])
+        self.assertFalse(result["bhakoot_cancelled"])
+
+    def test_gana_and_maitri_use_directional_reference_tables(self):
+        self.assertEqual(main._GANA_SCORE["मनुष्य"]["देव"], 5.0)
+        self.assertEqual(main._GANA_SCORE["देव"]["मनुष्य"], 4.0)
+        self.assertEqual(main._GANA_SCORE["देव"]["राक्षस"], 2.0)
+        self.assertEqual(main._GANA_SCORE["राक्षस"]["देव"], 0.0)
+        self.assertEqual(main._MAITRI_SCORE["मंगल"]["गुरु"], 5.0)
+        self.assertEqual(main._MAITRI_SCORE["गुरु"]["मंगल"], 5.0)
 
 
 if __name__ == "__main__":
