@@ -68,10 +68,9 @@ class NavamsaRegressionTests(unittest.TestCase):
             place="Test birthplace"
         )
         payload = main.KundliMatchRequest(male=male, female=female)
-        place_response = FakeResponse([{
+        with patch("main.geocode_birthplace", return_value={
             "lat": "28.6139", "lon": "77.2090", "display_name": "Delhi, India"
-        }])
-        with patch("main.urlopen", return_value=place_response):
+        }):
             with patch("main.resolve_timezone", return_value="Asia/Kolkata"):
                 result = main.kundli_match(payload)
         self.assertIn("navamsa_comparison", result)
