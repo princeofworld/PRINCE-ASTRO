@@ -684,6 +684,8 @@ def calculate_avkahada(payload: AvkahadaRequest) -> dict[str, Any]:
             raise ValueError("जन्म तारीख भविष्य की नहीं हो सकती।")
         if payload.birth_date.year < 1800:
             raise ValueError("इस संस्करण में 1800 से पहले की तारीख समर्थित नहीं है।")
+        if not (payload.place or "").strip() and payload.latitude is None:
+            raise ValueError("कृपया जन्म का गाँव या शहर लिखें। निर्देशांक भरने की जरूरत नहीं है।")
         if (payload.latitude is None) != (payload.longitude is None):
             raise ValueError("Latitude और longitude दोनों साथ दें।")
 
