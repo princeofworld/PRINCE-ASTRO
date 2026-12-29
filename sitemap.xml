@@ -5,4 +5,10 @@
   <url><loc>https://prince-astro.onrender.com/privacy-policy</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
   <url><loc>https://prince-astro.onrender.com/terms</loc><changefreq>yearly</changefreq><priority>0.4</priority></url>
   <url><loc>https://prince-astro.onrender.com/contact</loc><changefreq>yearly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://prince-astro.onrender.com/kundli</loc><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://prince-astro.onrender.com/daily-rashifal</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://prince-astro.onrender.com/kundli-matching</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://prince-astro.onrender.com/choghadiya</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://prince-astro.onrender.com/panchang</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://prince-astro.onrender.com/avkahada</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
 </urlset>
