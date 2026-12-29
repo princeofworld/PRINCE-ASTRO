@@ -128,8 +128,8 @@ class AshtakootaRegressionTests(unittest.TestCase):
 
 
     def test_nadi_exception_same_sign_different_nakshatra(self):
-        male = chart(1, 0)
-        female = chart(2, 0)
+        male = chart(3, 1)
+        female = chart(4, 1)
         reasons = main._nadi_cancellation_reasons(male, female)
         self.assertTrue(any("चंद्र राशियाँ समान" in x for x in reasons))
 
@@ -139,7 +139,7 @@ class AshtakootaRegressionTests(unittest.TestCase):
         reasons = main._nadi_cancellation_reasons(male, female)
         self.assertTrue(any("चंद्र राशियाँ अलग" in x for x in reasons))
 
-    def test_nadi_different_pada_exception_excludes_pada_vedha_pairs(self):
+    def test_nadi_different_pada_exception_is_applied_as_fallback(self):
         male, female = chart(1, 0), chart(1, 0)
         male["moon_nakshatra"]["pada"] = 1
         female["moon_nakshatra"]["pada"] = 2
