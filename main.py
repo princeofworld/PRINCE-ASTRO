@@ -633,43 +633,76 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "PRINCE ASTRO API"}
 
 
+def _geocoder_match_score(candidate: dict[str, Any], requested_parts: list[str]) -> tuple[int, int]:
+    """Score a geocoder result against city, state and country query components."""
+    address = candidate.get("address") or candidate.get("properties") or {}
+    values = [str(candidate.get("display_name") or "")]
+    if isinstance(address, dict):
+        values.extend(str(value) for value in address.values() if value)
+    haystack = " | ".join(values).casefold()
+    matched = sum(1 for part in requested_parts if part.casefold() in haystack)
+    return (int(matched == len(requested_parts)), matched)
+
+
 def geocode_birthplace(place: str) -> dict[str, Any]:
-    """Use a secondary free geocoder when the primary service is unavailable or rate-limited."""
-    query = quote(place.strip())
+    """Resolve full city/state/country queries, preferring the closest textual match."""
+    cleaned_place = ", ".join(part.strip() for part in place.split(",") if part.strip())
+    if not cleaned_place:
+        raise ValueError("कृपया जन्मस्थान का शहर, राज्य और देश लिखें।")
+    requested_parts = [part.casefold() for part in cleaned_place.split(",") if part.strip()]
+    query = quote(cleaned_place, safe=",")
     nominatim = Request(
-        "https://nominatim.openstreetmap.org/search?q=" + query + "&format=jsonv2&addressdetails=1&limit=5",
+        "https://nominatim.openstreetmap.org/search?q=" + query + "&format=jsonv2&addressdetails=1&limit=10",
         headers={"User-Agent": "PrinceAstro/1.0 (birth chart location lookup)", "Accept": "application/json"}
     )
     try:
         with urlopen(nominatim, timeout=12) as response:
             matches = json.loads(response.read().decode("utf-8"))
         if matches:
-            return matches[0]
+            ranked = sorted(
+                (item for item in matches if isinstance(item, dict)),
+                key=lambda item: _geocoder_match_score(item, requested_parts),
+                reverse=True,
+            )
+            if ranked and _geocoder_match_score(ranked[0], requested_parts)[1] > 0:
+                return ranked[0]
     except Exception:
         pass
 
     photon = Request(
-        "https://photon.komoot.io/api/?q=" + query + "&limit=5",
+        "https://photon.komoot.io/api/?q=" + query + "&limit=10",
         headers={"User-Agent": "PrinceAstro/1.0 (birth chart location lookup)", "Accept": "application/json"}
     )
     try:
         with urlopen(photon, timeout=12) as response:
             result = json.loads(response.read().decode("utf-8"))
         features = result.get("features") or []
-        if features:
-            feature = features[0]
+        ranked_features = []
+        for feature in features:
+            if not isinstance(feature, dict):
+                continue
             coordinates = feature.get("geometry", {}).get("coordinates", [])
-            if len(coordinates) >= 2:
-                properties = feature.get("properties", {})
-                label = ", ".join(str(properties[k]) for k in
-                                  ("name", "city", "state", "country")
-                                  if properties.get(k))
-                return {"lat": str(coordinates[1]), "lon": str(coordinates[0]),
-                        "display_name": label or place.strip()}
+            properties = feature.get("properties", {})
+            if len(coordinates) < 2:
+                continue
+            label = ", ".join(str(properties[k]) for k in
+                              ("name", "city", "state", "country")
+                              if properties.get(k))
+            candidate = {
+                "lat": str(coordinates[1]), "lon": str(coordinates[0]),
+                "display_name": label or cleaned_place, "address": properties,
+            }
+            ranked_features.append((_geocoder_match_score(candidate, requested_parts), candidate))
+        if ranked_features:
+            ranked_features.sort(key=lambda item: item[0], reverse=True)
+            if ranked_features[0][0][1] > 0:
+                return ranked_features[0][1]
     except Exception:
         pass
-    raise ValueError("जन्मस्थान नहीं मिला या लोकेशन सेवा उपलब्ध नहीं है। शहर, राज्य और देश लिखकर दोबारा प्रयास करें।")
-
+    raise ValueError(
+        "जन्मस्थान नहीं मिला। कृपया सही City, State, Country लिखें "
+        "(उदाहरण: Medak, Telangana, India) और दोबारा प्रयास करें।"
+    )
 
 class AvkahadaRequest(BaseModel):
     birth_date: date
