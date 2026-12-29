@@ -1526,6 +1526,147 @@ def build_choghadiya(local_day: date, latitude: float, longitude: float) -> dict
             "night": periods(sunset, next_sunrise, CHOGHADIYA_NIGHT),
             "note": "स्थानीय सूर्योदय से सूर्यास्त और सूर्यास्त से अगले सूर्योदय तक के समय को आठ बराबर भागों में बाँटा गया है। क्रम आपके भेजे हुए चौघड़िया चार्ट के अनुसार है।"}
 
+PANCHANG_YOGA_NAMES = [
+    "विष्कम्भ", "प्रीति", "आयुष्मान", "सौभाग्य", "शोभन", "अतिगण्ड",
+    "सुकर्मा", "धृति", "शूल", "गण्ड", "वृद्धि", "ध्रुव", "व्याघात",
+    "हर्षण", "वज्र", "सिद्धि", "व्यतीपात", "वरीयान", "परिघ", "शिव",
+    "सिद्ध", "साध्य", "शुभ", "शुक्ल", "ब्रह्म", "इन्द्र", "वैधृति"
+]
+KARANA_MOVABLE_NAMES = [
+    "बव", "बालव", "कौलव", "तैतिल", "गर", "वणिज", "विष्टि"
+]
+KARANA_FIXED_NAMES = ["शकुनि", "चतुष्पद", "नाग"]
+
+
+def _panchang_angles(jd_ut: float) -> tuple[float, float, float]:
+    swe.set_sid_mode(swe.SIDM_LAHIRI)
+    sun_values, _ = swe.calc_ut(jd_ut, swe.SUN, FLAGS)
+    moon_values, _ = swe.calc_ut(jd_ut, swe.MOON, FLAGS)
+    sun_longitude, moon_longitude = norm(sun_values[0]), norm(moon_values[0])
+    return sun_longitude, moon_longitude, norm(moon_longitude - sun_longitude)
+
+
+def _next_angle_boundary(jd_start: float, timezone_name: str,
+                         angle_function: Any, step_degrees: float) -> str:
+    """Find the next increasing angular boundary after local sunrise."""
+    start_angle = angle_function(jd_start)
+    remaining = step_degrees - (start_angle % step_degrees)
+    if remaining < 1e-8:
+        remaining = step_degrees
+
+    previous_jd = jd_start
+    upper_jd = None
+    for interval in range(1, 193):  # up to 48 hours, sampled every 15 minutes
+        candidate_jd = jd_start + interval / 96.0
+        progress = (angle_function(candidate_jd) - start_angle) % 360.0
+        if progress >= remaining:
+            upper_jd = candidate_jd
+            break
+        previous_jd = candidate_jd
+    if upper_jd is None:
+        raise ValueError("पंचांग की अगली सीमा का समय निर्धारित नहीं हो पाया।")
+
+    lower_jd = previous_jd
+    for _ in range(42):
+        middle_jd = (lower_jd + upper_jd) / 2.0
+        progress = (angle_function(middle_jd) - start_angle) % 360.0
+        if progress >= remaining:
+            upper_jd = middle_jd
+        else:
+            lower_jd = middle_jd
+    return _jd_to_local(upper_jd, timezone_name).isoformat()
+
+
+def build_panchang(local_day: date, latitude: float, longitude: float) -> dict[str, Any]:
+    """Build sunrise-based five-limb Panchang and local end times."""
+    timezone_name = resolve_timezone(latitude, longitude)
+    if not timezone_name:
+        raise ValueError("इस लोकेशन का समय क्षेत्र निर्धारित नहीं हो पाया।")
+    day_start = _local_julian_day(local_day, timezone_name)
+    sunrise_jd = _sun_event(day_start, latitude, longitude, swe.CALC_RISE)
+    sunset_jd = _sun_event(sunrise_jd + 0.0001, latitude, longitude, swe.CALC_SET)
+    sunrise = _jd_to_local(sunrise_jd, timezone_name)
+    sunset = _jd_to_local(sunset_jd, timezone_name)
+
+    sun_longitude, moon_longitude, elongation = _panchang_angles(sunrise_jd)
+    tithi_lunar_number = int(elongation // 12.0) + 1
+    tithi_number = ((tithi_lunar_number - 1) % 15) + 1
+    paksha = "शुक्ल पक्ष" if elongation < 180.0 else "कृष्ण पक्ष"
+    nakshatra_number = min(27, int(moon_longitude / (360.0 / 27.0)) + 1)
+    yoga_angle = norm(sun_longitude + moon_longitude)
+    yoga_number = min(27, int(yoga_angle / (360.0 / 27.0)) + 1)
+    karana_number = min(60, int(elongation // 6.0) + 1)
+    if karana_number == 1:
+        karana_name = "किंस्तुघ्न"
+    elif karana_number <= 57:
+        karana_name = KARANA_MOVABLE_NAMES[(karana_number - 2) % 7]
+    else:
+        karana_name = KARANA_FIXED_NAMES[karana_number - 58]
+
+    def elongation_at(jd_value: float) -> float:
+        return _panchang_angles(jd_value)[2]
+
+    def moon_at(jd_value: float) -> float:
+        return _panchang_angles(jd_value)[1]
+
+    def yoga_at(jd_value: float) -> float:
+        sun, moon, _ = _panchang_angles(jd_value)
+        return norm(sun + moon)
+
+    tithi_end = _next_angle_boundary(sunrise_jd, timezone_name, elongation_at, 12.0)
+    nakshatra_end = _next_angle_boundary(
+        sunrise_jd, timezone_name, moon_at, 360.0 / 27.0
+    )
+    yoga_end = _next_angle_boundary(
+        sunrise_jd, timezone_name, yoga_at, 360.0 / 27.0
+    )
+    karana_end = _next_angle_boundary(sunrise_jd, timezone_name, elongation_at, 6.0)
+    swe.set_sid_mode(swe.SIDM_LAHIRI)
+    ayanamsha_flags, ayanamsha = swe.get_ayanamsa_ex_ut(
+        sunrise_jd, swe.FLG_SWIEPH | swe.FLG_SPEED
+    )
+    return {
+        "date": local_day.isoformat(),
+        "weekday": WEEKDAYS_HI[local_day.weekday()],
+        "timezone": timezone_name,
+        "coordinates": {"latitude": round(latitude, 6), "longitude": round(longitude, 6)},
+        "sunrise": sunrise.isoformat(),
+        "sunset": sunset.isoformat(),
+        "calculated_at": "स्थानीय सूर्योदय",
+        "tithi": {
+            "name": TITHI_NAMES[tithi_number - 1], "paksha": paksha,
+            "number": tithi_number, "lunar_day_number": tithi_lunar_number,
+            "ends_at": tithi_end,
+        },
+        "nakshatra": {
+            **nakshatra_info(moon_longitude), "ends_at": nakshatra_end,
+        },
+        "yoga": {"name": PANCHANG_YOGA_NAMES[yoga_number - 1],
+                 "number": yoga_number, "ends_at": yoga_end},
+        "karana": {"name": karana_name, "number": karana_number,
+                   "ends_at": karana_end},
+        "sun_sign": SIGNS[int(sun_longitude // 30.0)],
+        "moon_sign": SIGNS[int(moon_longitude // 30.0)],
+        "ayanamsha_degrees": round(ayanamsha, 8),
+        "ayanamsha_source": ephemeris_source(ayanamsha_flags),
+        "note": "तिथि, नक्षत्र, योग और करण स्थानीय सूर्योदय के समय की निरयन लाहिड़ी गणना पर आधारित हैं। समाप्ति समय अनुमानित खगोलीय सीमा-पार समय है; स्थान और समय-क्षेत्र की शुद्धता आवश्यक है। यह पारंपरिक पंचांग है, वैज्ञानिक भविष्यवाणी नहीं।",
+    }
+
+
+@app.get("/api/panchang")
+def panchang(latitude: float = Query(..., ge=-90, le=90),
+             longitude: float = Query(..., ge=-180, le=180),
+             target_date: date | None = None) -> dict[str, Any]:
+    timezone_name = resolve_timezone(latitude, longitude)
+    if not timezone_name:
+        raise HTTPException(status_code=422, detail="लोकेशन का समय क्षेत्र नहीं मिल पाया।")
+    local_day = target_date or datetime.now(ZoneInfo(timezone_name)).date()
+    try:
+        return build_panchang(local_day, latitude, longitude)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.get("/api/choghadiya")
 def choghadiya(latitude: float = Query(..., ge=-90, le=90),
                longitude: float = Query(..., ge=-180, le=180),
