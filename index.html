@@ -89,16 +89,22 @@ function attachBirthplaceAutocomplete(inputId){
     const providers=[
      fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=15&language=en&format=json",{headers:{Accept:"application/json"}})
       .then(r=>r.ok?r.json():null).catch(()=>null),
+     fetch("/api/locations/search?q="+encodeURIComponent(q)+"&limit=30",{headers:{Accept:"application/json"}})
+      .then(r=>r.ok?r.json():null).catch(()=>null),
      q.length>=3?fetch("https://api.dharun.dev/v1/lgd/villages?q="+encodeURIComponent(q),{headers:{Accept:"application/json"}})
       .then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
     ];
-    const [fallbackData,lgdData]=await Promise.all(providers);
+    const [fallbackData,directoryData,lgdData]=await Promise.all(providers);
     if(current!==sequence)return;
     const extra=(fallbackData?.results||[]).map(item=>({
      properties:{name:item.name,district:item.admin2||item.admin3,state:item.admin1,country:item.country,type:item.feature||"settlement"},
      geometry:{coordinates:[item.longitude,item.latitude]}
     }));
-    features=features.concat(extra);
+    const directoryFeatures=(directoryData?.results||[]).map(item=>({
+     properties:{name:item.name,district:item.admin2_code,state:item.admin1_code,country:item.country_code,type:item.feature_code||"place",source:item.source},
+     geometry:{coordinates:[item.longitude,item.latitude]}
+    }));
+    features=features.concat(extra,directoryFeatures);
     const officialVillages=(lgdData?.data||[]).slice(0,15);
     const officialMatches=await Promise.all(officialVillages.map(async item=>{
      const name=item.village_name||item.villageName||item.village_name_english||item.villageNameEnglish||item.name_english||item.name||item.village_name_local||item.villageNameLocal;
