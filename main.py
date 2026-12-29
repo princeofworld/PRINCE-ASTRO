@@ -1850,6 +1850,36 @@ def daily_rashifal(timezone_name: str = Query("Asia/Kolkata"),
     return build_daily_rashifal_for_date(today, timezone_name)
 
 
+@app.get("/kundli")
+def kundli_page() -> FileResponse:
+    return FileResponse(ROOT / "kundli.html", media_type="text/html")
+
+
+@app.get("/daily-rashifal")
+def daily_rashifal_page() -> FileResponse:
+    return FileResponse(ROOT / "daily-rashifal.html", media_type="text/html")
+
+
+@app.get("/kundli-matching")
+def kundli_matching_page() -> FileResponse:
+    return FileResponse(ROOT / "kundli-matching.html", media_type="text/html")
+
+
+@app.get("/choghadiya")
+def choghadiya_guide_page() -> FileResponse:
+    return FileResponse(ROOT / "choghadiya.html", media_type="text/html")
+
+
+@app.get("/panchang")
+def panchang_guide_page() -> FileResponse:
+    return FileResponse(ROOT / "panchang.html", media_type="text/html")
+
+
+@app.get("/avkahada")
+def avkahada_guide_page() -> FileResponse:
+    return FileResponse(ROOT / "avkahada.html", media_type="text/html")
+
+
 @app.get("/googlef224ab4eb4986f61.html")
 def google_site_verification() -> FileResponse:
     return FileResponse(ROOT / "googlef224ab4eb4986f61.html", media_type="text/html")
