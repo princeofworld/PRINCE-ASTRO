@@ -90,6 +90,43 @@ class AshtakootaRegressionTests(unittest.TestCase):
         self.assertEqual(deva_groom["kootas"][4]["score"], 5)
         self.assertEqual(manushya_groom["kootas"][4]["score"], 4)
 
+    def test_bhakoot_2_12_is_cancelled_by_full_tara_score(self):
+        result = main.ashtakoota_match(chart(1, 0), chart(2, 1))
+        self.assertTrue(result["bhakoot_dosha_present"])
+        self.assertTrue(result["bhakoot_dosha_cancelled"])
+        self.assertFalse(result["bhakoot_dosha"])
+        self.assertIn("तारा कूट", " ".join(result["bhakoot_exception_reasons"]))
+
+    def test_bhakoot_and_gana_remain_active_without_selected_exceptions(self):
+        result = main.ashtakoota_match(chart(3, 0), chart(1, 1))
+        self.assertTrue(result["bhakoot_dosha"])
+        self.assertTrue(result["gana_dosha"])
+        self.assertFalse(result["bhakoot_dosha_cancelled"])
+        self.assertFalse(result["gana_dosha_cancelled"])
+
+    def test_gana_dosha_is_cancelled_by_mutual_friendship_of_moon_lords(self):
+        result = main.ashtakoota_match(chart(3, 0), chart(1, 4))
+        self.assertTrue(result["gana_dosha_present"])
+        self.assertTrue(result["gana_dosha_cancelled"])
+        self.assertFalse(result["gana_dosha"])
+        self.assertIn("परस्पर मित्र", " ".join(result["gana_exception_reasons"]))
+
+    def test_nadi_exception_for_same_star_different_padas(self):
+        groom = chart(1, 0)
+        bride = chart(1, 0)
+        groom["moon_nakshatra"]["pada"] = 1
+        bride["moon_nakshatra"]["pada"] = 3
+        result = main.ashtakoota_match(groom, bride)
+        self.assertTrue(result["nadi_dosha_present"])
+        self.assertTrue(result["nadi_dosha_cancelled"])
+        self.assertFalse(result["nadi_dosha"])
+
+    def test_nadi_exception_for_same_star_crossing_moon_sign_boundary(self):
+        result = main.ashtakoota_match(chart(3, 0), chart(3, 1))
+        self.assertTrue(result["nadi_dosha_present"])
+        self.assertTrue(result["nadi_dosha_cancelled"])
+        self.assertFalse(result["nadi_dosha"])
+
     def test_nadi_sequence_uses_traditional_star_groups(self):
         self.assertEqual(main._NADI, [
             "आदि","मध्य","अंत्य","अंत्य","मध्य","आदि","आदि","मध्य","अंत्य",
