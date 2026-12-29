@@ -30,7 +30,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertNotIn('tropicalSunSign', self.html)
         self.assertNotIn('Western Tropical Sun Sign', self.html)
         self.assertIn('fetch("/api/avkahada"', self.html)
-        self.assertIn('वैदिक जन्म राशि निकालने के लिए जन्म तारीख के साथ सही जन्म समय और जन्म स्थान दोनों भरें।', self.html)
+        self.assertIn('जन्म नक्षत्र और नामकरण अक्षर निकालने के लिए सही जन्म समय और जन्म स्थान अनिवार्य हैं।', self.html)
 
 
 
