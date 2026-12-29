@@ -9,7 +9,7 @@ DB_PATH = Path(os.environ.get("LOCATION_DB_PATH", "/var/data/prince_astro_locati
 
 
 def search_location_directory(query: str, limit: int = 20) -> list[dict[str, Any]]:
-    """Search the optional locally imported GeoNames gazetteer.
+    """Search the optional locally imported India-only GeoNames gazetteer.
 
     The database is populated by scripts/import_geonames.py. Missing data is
     treated as an empty result so the existing live geocoders remain available.
@@ -30,7 +30,7 @@ def search_location_directory(query: str, limit: int = 20) -> list[dict[str, Any
                        g.latitude, g.longitude
                 FROM locations_fts f
                 JOIN locations g ON g.geonameid = f.geonameid
-                WHERE locations_fts MATCH ?
+                WHERE locations_fts MATCH ? AND g.country_code = 'IN'
                 ORDER BY
                   CASE WHEN lower(g.name) = lower(?) THEN 0
                        WHEN lower(g.name) LIKE lower(?) THEN 1 ELSE 2 END,
