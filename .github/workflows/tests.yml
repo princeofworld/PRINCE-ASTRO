@@ -2,7 +2,7 @@ name: PRINCE ASTRO tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/astrology-accuracy-audit]
   pull_request:
     branches: [main]
 
@@ -33,5 +33,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+      - name: Validate inline frontend JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, re.I | re.S)
+          Path("/tmp/prince-astro-inline.js").write_text("\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/prince-astro-inline.js
       - name: Run birth chart regression tests
         run: python -m unittest discover -s tests -v

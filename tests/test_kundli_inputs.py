@@ -67,6 +67,24 @@ class KundliInputIsolationTests(unittest.TestCase):
             self.calculate("A", None, date(2099, 1, 1), time(6, 30))
 
 
+    def test_chart_returns_all_twelve_houses_cusps_and_nine_planets(self):
+        result = self.calculate("A", None, date(1993, 9, 8), time(6, 30))
+        self.assertEqual(len(result["house_signs"]), 12)
+        self.assertEqual(len(result["house_planets"]), 12)
+        self.assertEqual(len(result["house_cusps"]), 12)
+        self.assertEqual(len(result["planets"]), 9)
+        self.assertTrue(all("longitude" in planet and "nakshatra" in planet
+                            and "house" in planet for planet in result["planets"]))
+        self.assertGreater(result["ayanamsha_degrees"], 20)
+        self.assertLess(result["ayanamsha_degrees"], 30)
+        self.assertEqual(result["timezone"], "Asia/Kolkata")
+        self.assertTrue(result["utc_datetime"].endswith("01:00:00+00:00"))
+
+    def test_timezonefinder_resolves_india_and_dst_regions(self):
+        self.assertEqual(main.resolve_timezone(17.385, 78.486), "Asia/Kolkata")
+        self.assertEqual(main.resolve_timezone(40.7128, -74.0060), "America/New_York")
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -98,3 +116,13 @@ class DailyRashifalRegressionTests(unittest.TestCase):
         self.assertEqual(len(report["transits"]), 9)
         self.assertIn("अलग खगोलीय इंजन", report["calculation_note"])
         self.assertIn("verification", report["transits"][0])
+
+    def test_daily_snapshot_uses_requested_local_timezone(self):
+        report = main.build_daily_rashifal_for_date(date(2026, 12, 28), "America/New_York")
+        self.assertEqual(report["snapshot_time"], "12:00 America/New_York")
+
+    def test_daily_endpoint_rejects_unknown_timezone(self):
+        from fastapi import HTTPException
+        with self.assertRaises(HTTPException) as caught:
+            main.daily_rashifal("Not/A_Timezone")
+        self.assertEqual(caught.exception.status_code, 422)

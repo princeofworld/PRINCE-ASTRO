@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timezone, timedelta
 from zoneinfo import ZoneInfo
 import json
+import re
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 from pathlib import Path
@@ -49,23 +50,40 @@ class KundliRequest(BaseModel):
 
 
 def manglik_assessment(planets: list[dict[str, Any]], asc_sign_index: int) -> dict[str, Any]:
-    """Traditional Mars-house screening from Lagna, Moon and Venus; interpretations vary."""
+    """Screen Mars placements and report common mitigation rules without overstating them."""
     mars = next(p for p in planets if p["name"] == "मंगल")
-    mars_sign = mars["sign_index"]
+    mars_sign = mars["sign_index"] % 12
+    moon = next(p for p in planets if p["name"] == "चंद्र")
+    venus = next(p for p in planets if p["name"] == "शुक्र")
+    jupiter = next(p for p in planets if p["name"] == "गुरु")
     references = {
         "लग्न / Ascendant": asc_sign_index,
-        "चंद्र / Moon": next(p["sign_index"] for p in planets if p["name"] == "चंद्र"),
-        "शुक्र / Venus": next(p["sign_index"] for p in planets if p["name"] == "शुक्र"),
+        "चंद्र / Moon": moon["sign_index"],
+        "शुक्र / Venus": venus["sign_index"],
     }
     considered = {1, 2, 4, 7, 8, 12}
     placements = {label: ((mars_sign - sign_index) % 12) + 1
                   for label, sign_index in references.items()}
     flags = {label: house in considered for label, house in placements.items()}
+    mitigation_candidates = []
+    if mars_sign in {0, 7}:
+        mitigation_candidates.append("मंगल अपनी राशि मेष/वृश्चिक में है; कुछ परंपराएँ इसे दोष-शमन मानती हैं।")
+    if mars_sign == 9:
+        mitigation_candidates.append("मंगल उच्च राशि मकर में है; कुछ परंपराएँ इसे दोष-शमन मानती हैं।")
+    jupiter_to_mars = (mars_sign - (jupiter["sign_index"] % 12)) % 12 + 1
+    if jupiter_to_mars in {1, 5, 7, 9}:
+        mitigation_candidates.append("गुरु की युति/पाराशरी 5वीं, 7वीं या 9वीं दृष्टि मंगल पर है; कुछ परंपराएँ इसे दोष-शमन मानती हैं।")
+    if mars_sign == (moon["sign_index"] % 12):
+        mitigation_candidates.append("मंगल और चंद्र एक राशि में हैं; इस अपवाद को कुछ परंपराएँ मानती हैं।")
+    if placements["लग्न / Ascendant"] == 2 and mars_sign in {2, 5}:
+        mitigation_candidates.append("मंगल लग्न से दूसरे भाव में मिथुन/कन्या राशि में है; यह एक प्रचलित क्षेत्रीय दोष-शमन नियम है।")
     return {
         "mars_house_from_lagna": placements["लग्न / Ascendant"],
         "placements": placements,
         "flags": flags,
         "traditional_indicator": any(flags.values()),
+        "mitigation_candidates": mitigation_candidates,
+        "mitigation_note": "ये संभावित शमन-स्थितियाँ हैं, सार्वभौमिक दोष-भंग या स्वतः रद्दीकरण नहीं। अलग ग्रंथ/क्षेत्रीय पद्धतियाँ अलग परिणाम दे सकती हैं। उम्र 28 पर स्वतः दोष समाप्त मानने का नियम लागू नहीं किया गया है।",
         "method_note": "मंगल के 1, 2, 4, 7, 8 या 12वें भाव में होने की पारंपरिक जाँच; लग्न, चंद्र और शुक्र से अलग-अलग मत प्रचलित हैं। यह सरलीकृत संकेत है, अंतिम दोष-निर्णय नहीं।"
     }
 
@@ -83,9 +101,31 @@ def _within_node_axis(planet_longitudes: list[float], rahu: float, ketu: float) 
     return all(value <= span for value in distances) or all(value >= span for value in distances)
 
 
+def _parashari_aspects_sign(planet_name: str, distance: int) -> bool:
+    """Sign-based Parashari graha drishti; Rahu/Ketu special aspects are omitted."""
+    aspects = {"मंगल": {4, 7, 8}, "गुरु": {5, 7, 9}, "शनि": {3, 7, 10}}
+    return distance in aspects.get(planet_name, {7})
+
+
+def _nadi_cancellation_reasons(male: dict[str, Any], female: dict[str, Any]) -> list[str]:
+    """Common Nadi exceptions; disputed Pada-Vedha pairs are not auto-cancelled."""
+    mn, fn = male["moon_nakshatra"], female["moon_nakshatra"]
+    mp = next(p for p in male["planets"] if p["name"] == "चंद्र")
+    fp = next(p for p in female["planets"] if p["name"] == "चंद्र")
+    ms, fs = mp["sign_index"] % 12, fp["sign_index"] % 12
+    reasons = []
+    if ms == fs and mn["number"] != fn["number"]:
+        reasons.append("दोनों चंद्र राशियाँ समान, नक्षत्र अलग — प्रचलित नाड़ी-दोष अपवाद।")
+    if mn["number"] == fn["number"] and ms != fs:
+        reasons.append("नक्षत्र समान, चंद्र राशियाँ अलग — प्रचलित नाड़ी-दोष अपवाद।")
+    if not reasons and mn["number"] == fn["number"] and ms == fs and mn["pada"] != fn["pada"]:
+        reasons.append("नक्षत्र और चंद्र राशि समान, पाद अलग — अन्य अपवाद न होने पर चुनी गई परंपरा का अंतिम नाड़ी-दोष अपवाद।")
+    return reasons
+
+
 def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[str, Any]],
                                   asc_sign_index: int) -> dict[str, Any]:
-    """Screen selected widely-used traditional indicators; never present this as exhaustive."""
+    """Screen selected D1 indicators and disclose the specific cancellation checks used."""
     items = []
     detected_keys: set[str] = set()
     by_name = {p["name"]: p for p in planets}
@@ -102,6 +142,8 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
             if house in {1, 2, 4, 7, 8, 12}
         )
         add("मंगल दोष", placements, "manglik")
+        items[-1]["mitigation_candidates"] = manglik.get("mitigation_candidates", [])
+        items[-1]["mitigation_note"] = manglik.get("mitigation_note", "")
     else:
         add("मंगल दोष की प्रारंभिक जाँच",
             "लग्न, चंद्र और शुक्र से सूचीबद्ध भावों में इस सरल जाँच को संकेत नहीं मिला।",
@@ -112,21 +154,28 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
     classical_longitudes = [by_name[n]["longitude"] for n in classical]
     if _within_node_axis(classical_longitudes, rahu, ketu):
         add("कालसर्प योग/दोष का संभावित संकेत",
-            "सात पारंपरिक ग्रह राहु-केतु के एक ही अर्ध-चाप में आते हैं। पूर्ण नियम और अपवाद परंपरा के अनुसार बदलते हैं।",
+            "सात पारंपरिक ग्रह राहु-केतु के एक ही अर्ध-चाप में आते हैं। कुछ पद्धतियाँ राहु/केतु के साथ युति, ग्रह की अक्ष से दूरी या अपूर्ण कालसर्प को अलग तरह से देखती हैं।",
             "kaalsarpa")
     else:
         items.append({"name":"कालसर्प योग/दोष", "status":"इस गणितीय जाँच में संकेत नहीं मिला",
                       "reason":"सात पारंपरिक ग्रह राहु-केतु के एक ही अर्ध-चाप में नहीं हैं।",
                       "remedy":"कोई विशेष उपाय आवश्यक नहीं बताया जा रहा।"})
 
+    grahan_found = False
     for luminary in ("सूर्य", "चंद्र"):
         for node in ("राहु", "केतु"):
             gap = _angle_distance(by_name[luminary]["longitude"], by_name[node]["longitude"])
             if gap <= 12:
-                add("ग्रहण योग का संभावित संकेत",
-                    f"{luminary} और {node} के बीच लगभग {gap:.1f}° का अंतर है; प्रयुक्त सीमा 12° है।",
-                    "grahan")
+                if not grahan_found:
+                    add("ग्रहण योग का संभावित संकेत",
+                        f"{luminary} और {node} के बीच लगभग {gap:.1f}° का अंतर है; प्रयुक्त सीमा 12° है।",
+                        "grahan")
+                    grahan_found = True
                 break
+    if not grahan_found:
+        items.append({"name":"ग्रहण योग", "status":"प्रयुक्त 12° सीमा में संकेत नहीं मिला",
+                      "reason":"सूर्य/चंद्र और राहु/केतु के बीच कोई कोणीय दूरी 12° या कम नहीं मिली।",
+                      "remedy":"यह केवल चुनी गई सीमा की जाँच है।"})
 
     for title, first, second, key in [
         ("गुरु-चांडाल योग", "गुरु", "राहु", "guru_chandal"),
@@ -137,34 +186,63 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
         gap = _angle_distance(by_name[first]["longitude"], by_name[second]["longitude"])
         if gap <= 8:
             add(title, f"{first} और {second} के बीच लगभग {gap:.1f}° की युति (सरल 8° सीमा)।", key)
+        else:
+            items.append({"name":title, "status":"प्रयुक्त 8° सीमा में युति नहीं मिली",
+                          "reason":f"{first} और {second} के बीच कोणीय दूरी {gap:.1f}° है।",
+                          "remedy":"यह केवल चुनी गई युति-सीमा की जाँच है।"})
 
-    moon_house = by_name["चंद्र"]["house"]
+    moon = by_name["चंद्र"]
+    moon_house = moon["house"]
     excluded = {"सूर्य", "चंद्र", "राहु", "केतु"}
     adjacent_houses = {(moon_house % 12) + 1, ((moon_house - 2) % 12) + 1}
     occupied_adjacent = [p["name"] for p in planets
                          if p["name"] not in excluded and p["house"] in adjacent_houses]
     kendras_from_moon = {moon_house, ((moon_house + 2) % 12) + 1,
                          ((moon_house + 5) % 12) + 1, ((moon_house + 8) % 12) + 1}
-    occupied_kendras = [p["name"] for p in planets
-                        if p["name"] not in excluded and p["house"] in kendras_from_moon]
-    if not occupied_adjacent and not occupied_kendras:
+    occupied_moon_kendras = [p["name"] for p in planets
+                             if p["name"] not in excluded and p["house"] in kendras_from_moon]
+    occupied_lagna_kendras = [p["name"] for p in planets
+                              if p["name"] not in excluded and p["house"] in {1, 4, 7, 10}]
+    aspecting_moon = []
+    for p in planets:
+        if p["name"] in {"चंद्र", "राहु", "केतु"}:
+            continue
+        distance = ((moon["sign_index"] - p["sign_index"]) % 12) + 1
+        if _parashari_aspects_sign(p["name"], distance):
+            aspecting_moon.append(p["name"])
+    kemadruma_exceptions = []
+    if occupied_lagna_kendras:
+        kemadruma_exceptions.append("लग्न से केंद्र में ग्रह: " + ", ".join(occupied_lagna_kendras))
+    if occupied_moon_kendras:
+        kemadruma_exceptions.append("चंद्र से केंद्र में ग्रह: " + ", ".join(occupied_moon_kendras))
+    if aspecting_moon:
+        kemadruma_exceptions.append("चंद्र पर पाराशरी ग्रह-दृष्टि: " + ", ".join(aspecting_moon))
+    if not occupied_adjacent and not occupied_moon_kendras and not occupied_lagna_kendras and not aspecting_moon:
         add("केमद्रुम योग का संभावित संकेत",
-            "चंद्रमा से दूसरे/बारहवें भाव में पारंपरिक ग्रह नहीं और केंद्र में भी ग्रह नहीं मिले; शास्त्रीय अपवादों की पूरी जाँच अलग है।",
+            "चंद्र से दूसरे/बारहवें भाव में ग्रह नहीं, चंद्र से/लग्न से केंद्र खाली हैं और चुनी गई पाराशरी दृष्टि-जाँच में चंद्र पर ग्रह-दृष्टि नहीं मिली।",
             "kemadruma")
+    else:
+        items.append({"name":"केमद्रुम योग", "status":"चुनी गई अपवाद-जाँच से योग नहीं बनता/शमन संकेत",
+                      "reason":"; ".join(kemadruma_exceptions) if kemadruma_exceptions else
+                               "चंद्र से दूसरे या बारहवें भाव में पारंपरिक ग्रह उपस्थित हैं।",
+                      "remedy":"यह चुनी गई पाराशरी जाँच है; अलग ग्रंथों में नियमों का दायरा बदलता है।"})
 
     return {
         "checked": ["मंगल", "कालसर्प (राहु-केतु अक्ष)", "ग्रहण (सूर्य/चंद्र-राहु/केतु)",
                     "गुरु-चांडाल", "गुरु-केतु युति", "श्रापित (शनि-राहु)", "अंगारक (मंगल-राहु)",
-                    "केमद्रुम (सरल चंद्र-आधारित जाँच)"],
+                    "केमद्रुम (चंद्र के 2/12, केंद्र, लग्न-केंद्र और पाराशरी दृष्टि)"],
         "items": items,
         "not_found": [label for key, label in {
+            "manglik": "मंगल दोष की प्रारंभिक जाँच",
+            "kaalsarpa": "कालसर्प योग/दोष",
             "grahan": "ग्रहण योग", "guru_chandal": "गुरु-चांडाल योग",
             "guru_ketu": "गुरु-केतु युति", "shrapit": "श्रापित योग",
             "angarak": "अंगारक योग", "kemadruma": "केमद्रुम योग"
         }.items() if key not in detected_keys],
-        "not_assessed": ["पितृ दोष (एक सार्वभौमिक गणितीय नियम नहीं)", "नवांश/D9 आधारित दोष-भंग",
-                         "दशा-आधारित दोष", "विभिन्न क्षेत्रीय/परंपरागत दोष और अपवाद"],
-        "note": "ये केवल सीमित D1/राशि-आधारित पारंपरिक संकेत हैं। ग्रह-बल, दृष्टि, युति के अलग नियम, नवांश, दशा, दोष-भंग और परंपरा की पुष्टि के बिना अंतिम निर्णय न मानें।",
+        "not_assessed": ["पितृ दोष (एक सार्वभौमिक गणितीय नियम नहीं)", "D9/नवांश में दोष-भंग",
+                         "दशा-आधारित दोष", "राहु-केतु के वैकल्पिक दृष्टि-मत", "विभिन्न क्षेत्रीय नियम"],
+        "cancellation_method": "Nadi: same-rashi/different-nakshatra, same-nakshatra/different-rashi, and different-pada except 1-4/2-3 Pada-Vedha pairs. Manglik: report own/exalted Mars and Jupiter conjunction/Parashari aspect as mitigation candidates, not automatic cancellation. Kemadruma: Moon 2/12, Moon/Lagna kendras and sign-based Parashari aspects.",
+        "note": "ये चुनी हुई पारंपरिक D1 जाँचें हैं, सार्वभौमिक निर्णय नहीं। ग्रह-बल, पूर्ण दृष्टि, नवांश, दशा, दोष-भंग और क्षेत्रीय परंपरा के बिना अंतिम निष्कर्ष न मानें।",
     }
 
 
@@ -314,6 +392,64 @@ def nakshatra_info(degrees: float) -> dict[str, Any]:
     return {"name": NAKSHATRAS[index], "number": index + 1, "pada": pada}
 
 
+def navamsa_info(degrees: float) -> dict[str, Any]:
+    """Calculate D9 sign using the classical movable/fixed/dual sign sequence."""
+    value = norm(degrees)
+    sign_index = int(value // 30)
+    within_sign = value % 30
+    navamsa_part = min(8, int(within_sign / (30.0 / 9.0)))
+    modality = sign_index % 3
+    start_sign = sign_index if modality == 0 else (sign_index + 8) % 12 if modality == 1 else (sign_index + 4) % 12
+    navamsa_sign = (start_sign + navamsa_part) % 12
+    return {
+        "sign": SIGNS[navamsa_sign],
+        "sign_index": navamsa_sign,
+        "navamsa_number_in_sign": navamsa_part + 1,
+        "degree": min(29.9999, round((within_sign % (30.0 / 9.0)) * 9.0, 4)),
+    }
+
+
+VIMSHOTTARI_SEQUENCE = [
+    ("केतु", 7), ("शुक्र", 20), ("सूर्य", 6), ("चंद्र", 10), ("मंगल", 7),
+    ("राहु", 18), ("गुरु", 16), ("शनि", 19), ("बुध", 17),
+]
+
+
+def build_vimshottari_dasha(moon_longitude: float, birth_utc: datetime,
+                            periods_to_show: int = 9) -> dict[str, Any]:
+    """Calculate starting Mahadasha balance and subsequent periods (365.2425-day year)."""
+    span = 360.0 / 27.0
+    position = norm(moon_longitude) / span
+    nakshatra_index = min(26, int(position))
+    progress = position - nakshatra_index
+    lord_index = nakshatra_index % 9
+    lord, years = VIMSHOTTARI_SEQUENCE[lord_index]
+    balance_years = years * (1.0 - progress)
+    cursor = birth_utc
+    periods = []
+    for offset in range(min(periods_to_show, 9)):
+        sequence_index = (lord_index + offset) % 9
+        current_lord, full_years = VIMSHOTTARI_SEQUENCE[sequence_index]
+        duration_years = balance_years if offset == 0 else full_years
+        end = cursor + timedelta(days=duration_years * 365.2425)
+        periods.append({
+            "lord": current_lord,
+            "start": cursor.isoformat(),
+            "end": end.isoformat(),
+            "duration_years": round(duration_years, 6),
+            "is_birth_balance": offset == 0,
+        })
+        cursor = end
+    return {
+        "system": "विंशोत्तरी महादशा (120-वर्षीय क्रम)",
+        "birth_nakshatra": NAKSHATRAS[nakshatra_index],
+        "birth_nakshatra_progress": round(progress, 8),
+        "balance_at_birth_years": round(balance_years, 6),
+        "periods": periods,
+        "method_note": "गणना चंद्रमा के जन्म नक्षत्र और उसके भीतर की स्थिति से की गई है। अवधि के लिए 365.2425 दिन का वर्ष लिया गया है; अलग पंचांग/सॉफ्टवेयर में वर्ष-परिभाषा और अयनांश से मामूली अंतर संभव है। यह केवल महादशा क्रम है, पूर्ण अंतर्दशा/प्रत्यंतर दशा या फलादेश नहीं।",
+    }
+
+
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "PRINCE ASTRO API"}
@@ -443,6 +579,13 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
                 for planet in planets
             ],
             "house_cusps": [sign_info(float(cusp)) for cusp in cusps],
+            "navamsa": {
+                "ascendant": navamsa_info(ascendant),
+                "planets": [{ "name": planet["name"], **navamsa_info(planet["longitude"]) }
+                            for planet in planets],
+                "house_method": "D9 whole-sign houses from Navamsa Lagna",
+            },
+            "vimshottari_dasha": build_vimshottari_dasha(longitudes["चंद्र"], utc_dt),
             "house_signs": [
                 {"house": house, "sign": SIGNS[(int(ascendant // 30) + house - 1) % 12]}
                 for house in range(1, 13)
@@ -487,7 +630,7 @@ _YONI = [
     "चूहा","चूहा","गाय","भैंस","बाघ","भैंस","बाघ","हिरण","हिरण","कुत्ता",
     "बंदर","नेवला","बंदर","सिंह","घोड़ा","सिंह","गाय","हाथी"
 ]
-_NADI = ["आदि","मध्य","अंत्य"] * 9
+_NADI = ["आदि","मध्य","अंत्य","अंत्य","मध्य","आदि"] * 4 + ["आदि","मध्य","अंत्य"]
 _SIGN_LORD = ["मंगल","शुक्र","बुध","चंद्र","सूर्य","बुध","शुक्र","मंगल","गुरु","शनि","शनि","गुरु"]
 _FRIENDS = {
     "सूर्य":{"मित्र":{"चंद्र","मंगल","गुरु"},"शत्रु":{"शुक्र","शनि"}},
@@ -498,14 +641,74 @@ _FRIENDS = {
     "शुक्र":{"मित्र":{"बुध","शनि"},"शत्रु":{"सूर्य","चंद्र"}},
     "शनि":{"मित्र":{"बुध","शुक्र"},"शत्रु":{"सूर्य","चंद्र","मंगल"}},
 }
+_MAITRI_ORDER = ["सूर्य", "चंद्र", "मंगल", "बुध", "गुरु", "शुक्र", "शनि"]
+# Rows: bride's Moon-sign lord; columns: groom's Moon-sign lord.
+_MAITRI_MATRIX = [
+    [5, 5, 5, 4, 5, 0, 0],
+    [5, 5, 4, 1, 4, 0.5, 0.5],
+    [5, 4, 5, 0.5, 5, 3, 0.5],
+    [4, 1, 0.5, 5, 0.5, 5, 4],
+    [5, 4, 5, 0.5, 5, 0.5, 3],
+    [0, 0.5, 3, 5, 0.5, 5, 5],
+    [0, 0.5, 0.5, 4, 3, 5, 5],
+]
+_MAITRI_SCORE = {
+    bride: {groom: _MAITRI_MATRIX[i][j] for j, groom in enumerate(_MAITRI_ORDER)}
+    for i, bride in enumerate(_MAITRI_ORDER)
+}
+_GANA_SCORE = {
+    # Rows: bride's gana; columns: groom's gana.
+    "देव": {"देव": 6.0, "मनुष्य": 4.0, "राक्षस": 2.0},
+    "मनुष्य": {"देव": 5.0, "मनुष्य": 6.0, "राक्षस": 1.0},
+    "राक्षस": {"देव": 0.0, "मनुष्य": 0.0, "राक्षस": 6.0},
+}
 _VARNA = ["क्षत्रिय","वैश्य","शूद्र","ब्राह्मण","क्षत्रिय","वैश्य",
           "शूद्र","ब्राह्मण","क्षत्रिय","वैश्य","शूद्र","ब्राह्मण"]
-_VASHYA = ["चतुष्पद","चतुष्पद","मानव","जलचर","वनचर","मानव",
-           "मानव","कीट","मानव","चतुष्पद","मानव","जलचर"]
-_VASHYA_FRIENDS = {
-    "चतुष्पद":{"चतुष्पद","मानव"}, "मानव":{"मानव","चतुष्पद"},
-    "जलचर":{"जलचर","कीट"}, "वनचर":{"वनचर","मानव"}, "कीट":{"कीट","जलचर"}
-}
+# Vashya grouping and scoring convention: five groups; Sagittarius/Capricorn split at 15 degrees.
+# Matrix orientation is bride (row) x groom (column); other classical tables differ.
+_VASHYA_ORDER = ["चतुष्पद", "मानव", "जलचर", "वनचर", "कीट"]
+_VASHYA_MATRIX = [
+    [2.0, 1.0, 1.0, 0.0, 1.0],
+    [1.0, 2.0, 0.5, 0.0, 1.0],
+    [1.0, 0.5, 2.0, 1.0, 1.0],
+    [0.0, 0.0, 1.0, 2.0, 0.0],
+    [1.0, 0.0, 1.0, 0.0, 2.0],
+]
+
+# Muhurta Chintamani-style 14-yoni scoring table, bride (row) x groom (column).
+_YONI_ORDER = ["घोड़ा", "भैंस", "सिंह", "हाथी", "भेड़", "बंदर", "नेवला",
+               "सर्प", "हिरण", "कुत्ता", "बिल्ली", "चूहा", "बाघ", "गाय"]
+_YONI_INDEX = {name: index for index, name in enumerate(_YONI_ORDER)}
+_YONI_MATRIX = [
+    [4,0,1,2,3,2,2,1,3,2,3,3,1,3],
+    [0,4,1,3,3,2,2,2,3,2,2,2,1,3],
+    [1,1,4,0,1,2,2,2,1,1,2,1,2,1],
+    [2,3,0,4,2,2,2,2,2,2,3,2,1,2],
+    [3,3,1,2,4,0,3,1,3,2,3,2,1,3],
+    [2,2,2,2,0,4,2,1,2,2,2,2,1,2],
+    [2,2,2,2,3,2,4,0,2,1,2,2,2,2],
+    [1,2,2,2,1,1,0,4,1,1,1,1,2,1],
+    [3,3,1,2,3,2,2,1,4,0,2,2,1,2],
+    [2,2,1,2,2,2,1,1,0,4,1,1,1,1],
+    [3,2,2,3,3,2,2,1,2,1,4,0,2,2],
+    [3,2,1,2,2,2,2,1,2,1,0,4,2,2],
+    [1,1,2,1,1,1,2,2,1,1,2,2,4,0],
+    [3,3,1,2,3,2,2,1,2,1,2,2,0,4],
+]
+
+def _vashya_group(sign_index: int, moon_longitude: float | None = None) -> str:
+    """Return the five-group Vashya class, splitting Sagittarius/Capricorn at 15°."""
+    sign = sign_index % 12
+    within_sign = (norm(moon_longitude) % 30.0) if moon_longitude is not None else 0.0
+    if sign in {0, 1}: return "चतुष्पद"
+    if sign in {2, 5, 6, 10}: return "मानव"
+    if sign in {3, 11}: return "जलचर"
+    if sign == 4: return "वनचर"
+    if sign == 7: return "कीट"
+    if sign == 8: return "मानव" if within_sign < 15.0 else "चतुष्पद"
+    if sign == 9: return "चतुष्पद" if within_sign < 15.0 else "जलचर"
+    raise ValueError("Invalid Moon sign index")
+
 def _adult_on(date_of_birth: date, today: date) -> bool:
     return (today.year, today.month, today.day) >= (
         date_of_birth.year + 18, date_of_birth.month, date_of_birth.day)
@@ -522,68 +725,95 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
     # Varna: bride's varna should not rank above the groom's in the classical rule.
     varna_order = {"ब्राह्मण":4,"क्षत्रिय":3,"वैश्य":2,"शूद्र":1}
     varna = 1.0 if varna_order[_VARNA[fmoon]] <= varna_order[_VARNA[mmoon]] else 0.0
-    # Vashya is a conventional category-based approximation; disclose its table basis.
-    mv, fv = _VASHYA[mmoon], _VASHYA[fmoon]
-    vashya = 2.0 if mv == fv else (1.0 if fv in _VASHYA_FRIENDS[mv] else 0.5)
+    male_moon = next(p for p in male["planets"] if p["name"] == "चंद्र")
+    female_moon = next(p for p in female["planets"] if p["name"] == "चंद्र")
+    mv = _vashya_group(mmoon, male_moon.get("longitude"))
+    fv = _vashya_group(fmoon, female_moon.get("longitude"))
+    vashya = _VASHYA_MATRIX[_VASHYA_ORDER.index(fv)][_VASHYA_ORDER.index(mv)]
     def tara_score(start: int, end: int) -> float:
         count = (end - start) % 27 + 1
         tara = (count - 1) % 9 + 1
         return 1.5 if tara in {2,4,6,8,9} else 0.0
     tara = tara_score(mi, fi) + tara_score(fi, mi)
-    # Yoni: same animal = full; paired same-species entries get high score;
-    # unlike animals are conservatively scored as neutral pending a full classical matrix.
     my, fy = _YONI[mi], _YONI[fi]
-    yoni = 4.0 if my == fy else (2.0 if {my,fy} in [
-        {"घोड़ा","हाथी"},{"भेड़","गाय"},{"सर्प","नेवला"},{"कुत्ता","हिरण"},
-        {"बिल्ली","चूहा"},{"बंदर","सिंह"},{"बाघ","हिरण"},{"भैंस","गाय"}
-    ] else 1.0)
-    gana = 6.0 if _GANA[mi] == _GANA[fi] else (
-        5.0 if {_GANA[mi],_GANA[fi]} == {"देव","मनुष्य"} else
-        1.0 if {_GANA[mi],_GANA[fi]} == {"मनुष्य","राक्षस"} else 0.0)
+    yoni = float(_YONI_MATRIX[_YONI_INDEX[fy]][_YONI_INDEX[my]])
+    # Directional Gana scoring: bride's gana is the row, groom's is the column.
+    gana = _GANA_SCORE[_GANA[fi]][_GANA[mi]]
     nadi = 8.0 if _NADI[mi] != _NADI[fi] else 0.0
-    # Bhakoot: 2/12, 5/9 and 6/8 Moon-sign relationships are traditionally dosha pairs.
+    nadi_dosha = nadi == 0.0
+    nadi_exceptions = _nadi_cancellation_reasons(male, female) if nadi_dosha else []
+    nadi_cancelled = bool(nadi_exceptions)
     distance = (fmoon - mmoon) % 12 + 1
     reverse_distance = (mmoon - fmoon) % 12 + 1
-    bhakoot_bad = (distance, reverse_distance) in {(2,12),(5,9),(6,8)}
-    bhakoot = 0.0 if bhakoot_bad else 7.0
+    bhakoot_bad = tuple(sorted((distance, reverse_distance))) in {(2,12),(5,9),(6,8)}
     ml, fl = _SIGN_LORD[mmoon], _SIGN_LORD[fmoon]
-    if ml == fl: maitri = 5.0
+    clean_nadi = (not nadi_dosha) or nadi_cancelled
+    bride_to_groom = (mmoon - fmoon) % 12 + 1
+    friendly_6_8 = ((fmoon % 2 == 0 and bride_to_groom == 8) or
+                    (fmoon % 2 == 1 and bride_to_groom == 6))
+    if ml == fl:
+        bhakoot_exception = "दोनों चंद्र राशियों का स्वामी एक ही ग्रह है।"
     else:
-        mf = "मित्र" if fl in _FRIENDS[ml]["मित्र"] else "शत्रु" if fl in _FRIENDS[ml]["शत्रु"] else "सम"
-        fm = "मित्र" if ml in _FRIENDS[fl]["मित्र"] else "शत्रु" if ml in _FRIENDS[fl]["शत्रु"] else "सम"
-        maitri = 5.0 if mf == fm == "मित्र" else 4.0 if "शत्रु" not in {mf,fm} else 1.0 if mf == fm == "शत्रु" else 0.5
+        m_to_f = "मित्र" if fl in _FRIENDS[ml]["मित्र"] else "शत्रु" if fl in _FRIENDS[ml]["शत्रु"] else "सम"
+        f_to_m = "मित्र" if ml in _FRIENDS[fl]["मित्र"] else "शत्रु" if ml in _FRIENDS[fl]["शत्रु"] else "सम"
+        bhakoot_exception = ("दोनों चंद्र-राशि स्वामी परस्पर प्राकृतिक मित्र हैं।"
+                             if m_to_f == f_to_m == "मित्र" else None)
+    if friendly_6_8:
+        bhakoot_exception = "यह चुनी गई पद्धति के अनुसार अनुकूल 6/8 राशि-युग्म है।"
+    bhakoot_cancelled = bool(bhakoot_bad and clean_nadi and bhakoot_exception)
+    if not clean_nadi:
+        bhakoot_exception = None
+    bhakoot = 0.0 if bhakoot_bad else 7.0
+    maitri = _MAITRI_SCORE[fl][ml]
     items = [
         _koota("वर्ण / Varna",varna,1,"चंद्र राशि के पारंपरिक वर्ण वर्गीकरण से।"),
-        _koota("वश्य / Vashya",vashya,2,"राशि-वश्य वर्गों की सरलीकृत तालिका से; पूर्ण परंपरागत मतभेद संभव।"),
+        _koota("वश्य / Vashya",vashya,2,"पाँच वश्य वर्ग; धनु/मकर में 15° विभाजन। चुनी गई दिशात्मक तालिका में पंक्ति वधू और स्तंभ वर है; अन्य ग्रंथों में मतभेद हैं।"),
         _koota("तारा / Tara",tara,3,"दोनों नक्षत्रों की परस्पर नवतारा गणना से।"),
-        _koota("योनि / Yoni",yoni,4,"नक्षत्र-योनि पशु वर्गों से; यह संस्करण सरलीकृत अनुकूलता तालिका उपयोग करता है।"),
+        _koota("योनि / Yoni",yoni,4,"27 नक्षत्रों की 14 योनियों और प्रकाशित 14×14 अंक तालिका से; 0 अंक सात पारंपरिक शत्रु-युग्म दर्शाते हैं।"),
         _koota("गण / Gana",gana,6,"देव, मनुष्य और राक्षस गण वर्गीकरण से।"),
         _koota("मैत्री / Graha Maitri",maitri,5,"दोनों चंद्र राशियों के स्वामियों की प्राकृतिक मित्रता से।"),
         _koota("भकूट / Bhakoot",bhakoot,7,"चंद्र राशियों के 2/12, 5/9 और 6/8 संबंधों से।"),
         _koota("नाड़ी / Nadi",nadi,8,"नक्षत्र की आदि, मध्य या अंत्य नाड़ी से।"),
     ]
     total = round(sum(x["score"] for x in items), 1)
+    # Classical cancellation marks a zero as cancelled; it does not restore koota points.
+    adjusted_total = total
     dosha_findings = []
-    if _NADI[mi] == _NADI[fi]:
+    if yoni == 0:
+        dosha_findings.append({
+            "name": "योनि दोष का पारंपरिक संकेत",
+            "reason": f"नक्षत्र-योनि युग्म {my}–{fy} चुनी गई तालिका में महान शत्रु युग्म है।",
+            "remedy": "यह केवल चुनी गई अष्टकूट तालिका का संकेत है; अलग परंपराओं में व्याख्या बदल सकती है। इसे किसी संबंध का अंतिम निर्णय न मानें।",
+            "remedy_levels": remedy_levels_for("nadi"),
+        })
+    if nadi_dosha:
         dosha_findings.append({
             "name": "नाड़ी दोष का पारंपरिक संकेत",
             "reason": "दोनों नक्षत्र एक ही नाड़ी वर्ग में हैं।",
-            "remedy": "अलग-अलग परंपराओं में नाड़ी दोष-भंग और उपाय के नियम अलग हैं। जरूरत हो तो पूरी कुंडली की समीक्षा कराएँ; कोई महँगी पूजा अनिवार्य न मानें।",
+            "status": "चुनी गई पद्धति में अपवाद लागू — संकेत शमित" if nadi_cancelled else "इस चुनी गई जाँच में अपवाद नहीं मिला",
+            "cancellation_reasons": nadi_exceptions,
+            "remedy": "नाड़ी दोष-भंग के नियम परंपरा के अनुसार बदलते हैं; इसे किसी रिश्ते का अंतिम निर्णय न मानें।",
             "remedy_levels": remedy_levels_for("nadi"),
         })
     if bhakoot_bad:
         dosha_findings.append({
             "name": "भकूट दोष का पारंपरिक संकेत",
             "reason": "चंद्र राशियों का संबंध पारंपरिक 2/12, 5/9 या 6/8 वर्ग में आया है।",
-            "remedy": "परंपरा मानते हों तो शिव-पार्वती का स्मरण/प्रार्थना कर सकते हैं। पहले पूरी कुंडली में दोष-भंग की जाँच जरूरी है; इसे रिश्ते के असफल होने का फैसला न मानें।",
+            "status": "चुनी गई पद्धति में अपवाद लागू — संकेत शमित" if bhakoot_cancelled else "इस चुनी गई जाँच में अपवाद नहीं मिला",
+            "cancellation_reasons": [bhakoot_exception] if bhakoot_cancelled else [],
+            "remedy": "भकूट दोष-भंग की परंपराएँ अलग हैं; इसे किसी रिश्ते का अंतिम निर्णय न मानें।",
             "remedy_levels": remedy_levels_for("bhakoot"),
         })
-    return {"total":total,"maximum":36,"kootas":items,"dosha_findings":dosha_findings,
-            "interpretation":"यह पारंपरिक अष्टकूट गुण-मिलान का अनुमानित स्कोर है; योनि और वश्य में सरलीकृत तालिकाएँ प्रयुक्त हैं। इसे विवाह होने/न होने की गारंटी न मानें।",
+    return {"total":total,"adjusted_total":adjusted_total,"maximum":36,"kootas":items,"dosha_findings":dosha_findings,
+            "cancellation_checks":{"nadi":{"raw_dosha":nadi_dosha,"cancelled":nadi_cancelled,"reasons":nadi_exceptions},
+                                   "bhakoot":{"raw_dosha":bhakoot_bad,"cancelled":bhakoot_cancelled,
+                                              "reasons":[bhakoot_exception] if bhakoot_cancelled else []}},
+            "interpretation":"कच्चा स्कोर परंपरागत अष्टकूट के 36 अंकों का है। समायोजित स्कोर केवल इस रिपोर्ट में घोषित नाड़ी/भकूट अपवादों को लागू करता है; अलग ग्रंथों/क्षेत्रीय परंपराओं में नियम बदल सकते हैं। इसे विवाह होने/न होने की गारंटी न मानें।",
             "moon_signs":{"male":SIGNS[mmoon],"female":SIGNS[fmoon]},
             "nakshatras":{"male":male["moon_nakshatra"]["name"],"female":female["moon_nakshatra"]["name"]},
-            "nadi_dosha":_NADI[mi] == _NADI[fi],
-            "bhakoot_dosha":bhakoot_bad}
+            "nadi_dosha":nadi_dosha,"nadi_cancelled":nadi_cancelled,
+            "bhakoot_dosha":bhakoot_bad,"bhakoot_cancelled":bhakoot_cancelled,
+            "yoni_dosha":yoni == 0}
 
 @app.post("/api/kundli-match")
 def kundli_match(payload: KundliMatchRequest) -> dict[str, Any]:
@@ -902,9 +1132,13 @@ TITHI_NAMES = ["प्रतिपदा", "द्वितीया", "तृ�
                "अष्टमी", "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी",
                "पूर्णिमा/अमावस्या"]
 
-def build_daily_rashifal_for_date(today: date) -> dict[str, Any]:
-    """Build all twelve sign reports from one fixed 12:00 IST transit snapshot."""
-    jd = swe.julday(today.year, today.month, today.day, 6.5, swe.GREG_CAL)
+def build_daily_rashifal_for_date(today: date, timezone_name: str = "Asia/Kolkata") -> dict[str, Any]:
+    """Build all twelve sign reports from a 12:00 local-time transit snapshot."""
+    local_noon = datetime.combine(today, time(12, 0), ZoneInfo(timezone_name))
+    utc_noon = local_noon.astimezone(timezone.utc)
+    jd = swe.julday(utc_noon.year, utc_noon.month, utc_noon.day,
+                    utc_noon.hour + utc_noon.minute / 60 + utc_noon.second / 3600,
+                    swe.GREG_CAL)
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     tropical_flags = swe.FLG_SWIEPH | swe.FLG_SPEED
     # The basic API omits nutation; use the extended API with matching flags
@@ -995,7 +1229,7 @@ def build_daily_rashifal_for_date(today: date) -> dict[str, Any]:
         "moon_nakshatra": nakshatra_info(moon_longitude),
         "tithi": {"name": TITHI_NAMES[tithi_paksha_number - 1],
                   "paksha": paksha, "number": tithi_paksha_number},
-        "snapshot_time": "12:00 Asia/Kolkata",
+        "snapshot_time": "12:00 " + timezone_name,
         "transits": transits,
         "verification": {
             "engine": "Swiss Ephemeris",
@@ -1093,10 +1327,88 @@ def choghadiya(latitude: float = Query(..., ge=-90, le=90),
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+
+
+class NumerologyRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    birth_date: date
+
+
+def _reduce_numerology_number(value: int) -> int:
+    """Reduce a positive integer to a single digit using digit addition."""
+    if value < 0:
+        raise ValueError("Numerology values must be non-negative")
+    while value > 9:
+        value = sum(int(ch) for ch in str(value))
+    return value
+
+
+_CHALDEAN_VALUES = {
+    **{letter: 1 for letter in "AIJQY"},
+    **{letter: 2 for letter in "BKR"},
+    **{letter: 3 for letter in "CGLS"},
+    **{letter: 4 for letter in "DMT"},
+    **{letter: 5 for letter in "EHNX"},
+    **{letter: 6 for letter in "UVW"},
+    **{letter: 7 for letter in "OZ"},
+    **{letter: 8 for letter in "FP"},
+}
+_PYTHAGOREAN_VALUES = {
+    letter: ((ord(letter) - ord("A")) % 9) + 1 for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+}
+
+
+def build_numerology_report(name: str, birth_date: date) -> dict[str, Any]:
+    """Return transparent date numbers and two common Latin-spelling name systems."""
+    cleaned = name.strip()
+    if not cleaned:
+        raise ValueError("कृपया नाम भरें।")
+    if any(ch.isalpha() and not ch.isascii() for ch in cleaned):
+        raise ValueError("नामांक के लिए नाम की English spelling लिखें; हिंदी नाम का लिप्यंतरण अलग-अलग हो सकता है।")
+    letters = re.sub(r"[^A-Za-z]", "", cleaned).upper()
+    if not letters:
+        raise ValueError("नाम में A-Z के अक्षर होने चाहिए।")
+    day_number = _reduce_numerology_number(birth_date.day)
+    date_digit_sum = sum(int(ch) for ch in birth_date.strftime("%d%m%Y"))
+    destiny_number = _reduce_numerology_number(date_digit_sum)
+    chaldean_total = sum(_CHALDEAN_VALUES.get(letter, 0) for letter in letters)
+    pythagorean_total = sum(_PYTHAGOREAN_VALUES[letter] for letter in letters)
+    return {
+        "name": cleaned,
+        "birth_date": birth_date.isoformat(),
+        "mulank": {"number": day_number, "method": "जन्म दिन के अंकों का योग घटाकर 1–9।"},
+        "bhagyank": {"number": destiny_number, "digit_sum": date_digit_sum,
+                     "method": "पूरी जन्मतिथि DDMMYYYY के अंकों का योग घटाकर 1–9।"},
+        "nameank": {
+            "chaldean": {"compound_number": chaldean_total,
+                         "root_number": _reduce_numerology_number(chaldean_total),
+                         "method": "Chaldean अक्षर-मूल्य; केवल दी गई English spelling पर।"},
+            "pythagorean": {"compound_number": pythagorean_total,
+                            "root_number": _reduce_numerology_number(pythagorean_total),
+                            "method": "Pythagorean 1–9 अक्षर-मूल्य; केवल दी गई English spelling पर।"},
+        },
+        "note": "अंक ज्योतिष पारंपरिक/आस्थात्मक पद्धति है, वैज्ञानिक रूप से प्रमाणित व्यक्तित्व या भविष्यवाणी नहीं। अलग पद्धतियों में गणना और master numbers के नियम बदल सकते हैं। नाम की spelling बदलने से नामांक बदल सकता है।",
+    }
+
+
+@app.post("/api/numerology")
+def numerology(payload: NumerologyRequest) -> dict[str, Any]:
+    if payload.birth_date > datetime.now(ZoneInfo("Asia/Kolkata")).date():
+        raise HTTPException(status_code=422, detail="जन्म तारीख भविष्य की नहीं हो सकती।")
+    try:
+        return build_numerology_report(payload.name, payload.birth_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.get("/api/daily-rashifal")
-def daily_rashifal() -> dict[str, Any]:
-    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
-    return build_daily_rashifal_for_date(today)
+def daily_rashifal(timezone_name: str = Query("Asia/Kolkata", max_length=64)) -> dict[str, Any]:
+    try:
+        ZoneInfo(timezone_name)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="समय क्षेत्र का IANA नाम मान्य नहीं है।") from exc
+    today = datetime.now(ZoneInfo(timezone_name)).date()
+    return build_daily_rashifal_for_date(today, timezone_name)
 
 
 @app.get("/")
