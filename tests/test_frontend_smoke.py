@@ -302,7 +302,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('replaceAll("U ar Pradesh","Uttar Pradesh")', self.html)
         self.assertIn('replaceAll("Sagi arius","Sagittarius")', self.html)
         self.assertIn('replaceAll("offse","offset")', self.html)
-        self.assertIn('document.fonts.load', self.html)
+        self.assertIn('printWindow.document.fonts?.ready', self.html)
         self.assertIn('Noto Sans Devanagari', self.html)
         self.assertIn('const endDisclaimer={', self.html)
         self.assertIn('hi:"Lahiri / Muhurta Chintamani परंपरा पर आधारित; समय/स्थान की शुद्धता पर निर्भर, अंतिम निर्णय नहीं।"', self.html)
@@ -332,8 +332,8 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('background:#fff!important;color:#202124!important', pdf_function)
         self.assertIn('matching-pdf-disclaimer', pdf_function)
         self.assertIn('document.fonts?.ready', pdf_function)
-        matching = self.html[self.html.index('id="matching"'):self.html.index('id="choghadiya"')]
-        self.assertGreaterEqual(matching.count('className="matching-pdf-table"'), 5)
+        matching = self.html[self.html.index('document.getElementById("matchingForm")'):self.html.index('// Numerology calculator')]
+        self.assertGreaterEqual(self.html.count('className="matching-pdf-table"'), 5)
         self.assertIn('pt.append(ptHead,ptBody)', matching)
         self.assertIn('ht.append(htHead,htBody)', matching)
         self.assertIn('d9table.append(d9Head,d9Body)', matching)
