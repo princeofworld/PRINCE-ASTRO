@@ -2166,7 +2166,7 @@ def resolve_tool_location(place: str = Query(min_length=2, max_length=180)) -> d
             category = str(item.get("class") or "").casefold()
             precision = ({"city": 0, "town": 1, "village": 2, "municipality": 3}.get(place_type, 8)
                          if category == "place" else 10)
-            candidates.append((score, precision, -float(item.get("importance") or 0), item))
+            candidates.append((score, precision, float(item.get("importance") or 0), item))
     except Exception:
         candidates = []
     if candidates:
