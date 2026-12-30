@@ -417,7 +417,7 @@ async function resolveManualToolLocation(place){
  return {latitude,longitude,label:data.display_name||place.trim(),timezone:data.timezone,source:data.source||"manual selection"};
 }
 async function fetchChoghadiyaForLocation(location,sourceLabel){
- if(chRequestBusy)return;
+ while(chRequestBusy)await new Promise(resolve=>setTimeout(resolve,50));
  chRequestBusy=true;chStatus.textContent="Calculating Choghadiya for "+sourceLabel+"…";
  try{
   const response=await fetch("/api/choghadiya?"+toolLocationQuery(location).toString(),{cache:"no-store"});
@@ -567,7 +567,7 @@ const panchangStatus=document.getElementById("panchangStatus");
 const panchangContent=document.getElementById("panchangContent");
 let panchangBusy=false;
 async function fetchPanchangForLocation(location,sourceLabel){
- if(panchangBusy)return;
+ while(panchangBusy)await new Promise(resolve=>setTimeout(resolve,50));
  panchangBusy=true;panchangStatus.textContent="Calculating Panchang for "+sourceLabel+"…";
  try{
   const response=await fetch("/api/panchang?"+toolLocationQuery(location).toString(),{cache:"no-store"});
