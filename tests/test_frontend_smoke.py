@@ -282,6 +282,16 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertNotIn("पहली कुंडली", self.html)
         self.assertNotIn("दूसरी कुंडली", self.html)
         self.assertIn("addPdfButton(out);", self.html)
+        self.assertIn("normalizePdfText(value)", self.html)
+        self.assertIn('replaceAll("Capricom","Capricorn")', self.html)
+        self.assertIn('replaceAll("7/71","7/7")', self.html)
+        self.assertIn('replaceAll("0/11","0/1")', self.html)
+        self.assertIn('image:{type:"png"}', self.html)
+        self.assertIn('const d1Houses=Array.from({length:12}', self.html)
+        self.assertIn('const d9Houses=Array.from({length:12}', self.html)
+        self.assertIn('p.retrograde===true?"वक्री"', self.html)
+        self.assertIn('className="pdf-keep-block"', self.html)
+        self.assertIn('className="pdf-remedy-block"', self.html)
 
     def test_inline_javascript_parses_when_node_is_available(self):
         node = shutil.which("node")
