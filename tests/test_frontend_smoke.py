@@ -289,7 +289,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('image:{type:"png"}', self.html)
         self.assertIn('const d1Houses=Array.from({length:12}', self.html)
         self.assertIn('const d9Houses=Array.from({length:12}', self.html)
-        self.assertIn('p.retrograde===true?"वक्री"', self.html)
+        self.assertIn('p.retrograde===true||String(p.retrograde).toLowerCase()==="true"', self.html)
         self.assertIn('className="pdf-keep-block"', self.html)
         self.assertIn('className="pdf-remedy-block"', self.html)
 
@@ -307,7 +307,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertNotIn('अपवाद-जाँच:', self.html)
         self.assertNotIn('अभी गणना में शामिल नहीं:', self.html)
         self.assertNotIn('गुण-मिलान के 8 अंकों का आसान अर्थ', self.html)
-        self.assertIn('className="matching-pdf-disclaimer"', self.html)
+        self.assertIn('disclaimer.className="matching-pdf-disclaimer"', self.html)
         self.assertIn('p.house??"—"', self.html)
         self.assertIn('String(p.retrograde).toLowerCase()==="true"', self.html)
 
