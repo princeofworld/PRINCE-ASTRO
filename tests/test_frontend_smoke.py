@@ -103,7 +103,8 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('data.moon.sign+" के 9 पारंपरिक अक्षर (मुख्य: "+data.naming_syllable.devanagari+")', self.html)
         self.assertIn('चंद्र राशि के 9 पारंपरिक नामाक्षर', self.html)
         self.assertIn('textContent="मुख्य अक्षर"', self.html)
-        self.assertIn('नोट: 51.95° रोहिणी चरण 4 की सीमा के पास है, इसलिए समय बदलने पर पाद बदल सकता है।', self.html)
+        self.assertIn('data.boundary_note', self.html)
+        self.assertNotIn('51.95° रोहिणी चरण 4', self.html)
         avkahada_report = self.html[self.html.index('const letter=add("h2",data.naming_syllable'):self.html.index('addPdfButton(out);', self.html.index('const letter=add("h2",data.naming_syllable'))]
         self.assertNotIn('राशि विकल्प', avkahada_report)
         self.assertNotIn('मुख्य नामाक्षर · जन्म का वास्तविक पाद', avkahada_report)
