@@ -157,7 +157,7 @@ function attachBirthplaceAutocomplete(inputId){
       if(!geo.ok)return null;
       const resolved=await geo.json();
       const match=(resolved.results||[]).find(x=>(x.country_code||"").toUpperCase()==="IN"&&x.latitude!=null&&x.longitude!=null&&isAllowedPlace({feature_code:x.feature_code,feature:x.feature}));
-      return match?{properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village",source:"official LGD"},geometry:{type:"Point",coordinates:[match.longitude,match.latitude]}}:null;
+      return match?{properties:{name,district,state,country:"India",type:"official LGD village",source:"official LGD"},geometry:{type:"Point",coordinates:[match.longitude,match.latitude]}}:null;
      }catch(geocodeError){return null;}
     }));
     if(current!==sequence||signal.aborted)return;
@@ -699,15 +699,16 @@ reportFooter.append(wa,make("span"," · "),ig);out.appendChild(reportFooter);
 addPdfButton(out)}catch(err){if(requestId!==birthChartRequestId)return;out.textContent="Error: "+err.message+". Check the place name or enter more detail (such as city, state and country)."}});
 
 function hindiOrdinalForReport(n){return ({1:"पहले",2:"दूसरे",3:"तीसरे",4:"चौथे",5:"पाँचवें",6:"छठे",7:"सातवें",8:"आठवें",9:"नौवें",10:"दसवें",11:"ग्यारहवें",12:"बारहवें"}[Number(n)]||String(n)+"वें");}
+let matchingRequestSequence=0;
 document.getElementById("matchingForm").addEventListener("submit",async e=>{
- e.preventDefault();const out=document.getElementById("matchingResult");out.className="result show";out.textContent="Calculating both adult birth charts and Ashtakoota matching…";
+ e.preventDefault();const matchSequence=++matchingRequestSequence;const out=document.getElementById("matchingResult");out.className="result show";out.textContent="Calculating both adult birth charts and Ashtakoota matching…";
   if(!dateValueISO("maleDob")||!dateValueISO("femaleDob")){out.textContent="दोनों जन्म तिथियाँ DD/MM/YYYY में सही भरें।";return;}
  const get=(id)=>document.getElementById(id).value;
  const payload=(prefix)=>{const item={name:get(prefix+"Name").trim(),birth_date:dateValueISO(prefix+"Dob"),birth_time:get(prefix+"Tob"),place:get(prefix+"Place").trim(),gender:null,latitude:document.getElementById(prefix+"Place").dataset.geoLat?Number(document.getElementById(prefix+"Place").dataset.geoLat):null,longitude:document.getElementById(prefix+"Place").dataset.geoLon?Number(document.getElementById(prefix+"Place").dataset.geoLon):null};item.request_id=makeFreshRequestKey(item.name,item.birth_date,item.birth_time,item.place);return item;};
  try{
   const male=payload("male"),female=payload("female"),matchRequestId=makeFreshRequestKey(male.name+"|"+female.name,male.birth_date+"|"+female.birth_date,male.birth_time+"|"+female.birth_time,male.place+"|"+female.place);
   const r=await fetch("/api/kundli-match",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Cache-Control":"no-cache","X-Request-ID":matchRequestId},body:JSON.stringify({male,female,request_id:matchRequestId})});
-  const data=await r.json();if(!r.ok)throw new Error(data.detail||"Kundli matching failed");
+  const data=await r.json();if(matchSequence!==matchingRequestSequence)return;if(!r.ok)throw new Error(data.detail||"Kundli matching failed");
   const a=data.male,b=data.female,m=data.matching;out.replaceChildren();
   const addHeading=(text,level="h3")=>{const el=document.createElement(level);el.textContent=text;out.appendChild(el);return el;};
   const addText=(text)=>{const el=document.createElement("p");el.textContent=text;out.appendChild(el);return el;};
@@ -770,7 +771,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   if(m.bhakoot_dosha_cancelled)addText("भकूट दोष-भंग का पारंपरिक अपवाद: "+m.bhakoot_exception_reasons.join("। ")+". मूल भकूट अंक 0/7 ही रखे गए हैं।");
   if(m.gana_dosha_present)addText("गण दोष का संकेत: "+(m.gana_dosha_cancelled?"पारंपरिक अपवाद लागू — "+m.gana_exception_reasons.join("। "):"इस चुनी हुई पद्धति में दोष-भंग का जाँचा गया अपवाद नहीं मिला।"));
   addText("योनि पशु-वर्ग: वर "+m.yoni_animals.male+" · वधू "+m.yoni_animals.female+". गणना-पद्धति: "+m.method);
-  if(data.navamsa_comparison){
+  if(data.navamsa_comparison&&isCompleteD9Chart(a.navamsa)&&isCompleteD9Chart(b.navamsa)){
    addHeading("दोनों कुंडलियों की नवांश तुलना (D9)","h4");
    addText("पहली कुंडली: D9 लग्न "+data.navamsa_comparison.male.navamsa_lagna+" · चंद्र "+data.navamsa_comparison.male.moon_sign+" · सातवाँ भाव "+data.navamsa_comparison.male.seventh_house_sign+" · मंगल "+data.navamsa_comparison.male.mars_sign+" ("+data.navamsa_comparison.male.mars_house+"वाँ भाव).");
    addText("दूसरी कुंडली: D9 लग्न "+data.navamsa_comparison.female.navamsa_lagna+" · चंद्र "+data.navamsa_comparison.female.moon_sign+" · सातवाँ भाव "+data.navamsa_comparison.female.seventh_house_sign+" · मंगल "+data.navamsa_comparison.female.mars_sign+" ("+data.navamsa_comparison.female.mars_house+"वाँ भाव).");
@@ -819,8 +820,9 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
 
 
  // Rashi Finder: Indian Vedic Janma Rashi and traditional Naam-Rashi.
+ let rashiRequestSequence=0;
  document.getElementById("rashiForm").addEventListener("submit",async event=>{
- event.preventDefault();
+ event.preventDefault();const requestSequence=++rashiRequestSequence;
  const out=document.getElementById("rashiResult");
  out.className="result show";
  out.replaceChildren();
@@ -836,7 +838,7 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
   const response=await fetch("/api/avkahada",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Cache-Control":"no-cache"},body:JSON.stringify(rashiPayload)});
   const data=await response.json();
   if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"जन्म विवरण से गणना नहीं हो सकी।");
-  if(data.request_id!==rashiPayload.request_id)return;
+  if(requestSequence!==rashiRequestSequence||data.request_id!==rashiPayload.request_id)return;
   status.textContent="जन्म राशि: "+data.moon.sign+" · नक्षत्र: "+data.moon.nakshatra.name+" · चरण: "+data.moon.nakshatra.pada;
   add("p","जन्म स्थान: "+data.resolved_place+" · समय क्षेत्र: "+data.timezone+" · चंद्रमा का निरयन अंश: "+data.moon.longitude.toFixed(6)+"°");
   add("h3","जन्म नक्षत्र-पाद से मुख्य नामकरण अक्षर");
