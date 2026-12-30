@@ -238,6 +238,33 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('data.request_id!==requestKey', self.html)
         self.assertIn('cache:"no-store"', self.html)
 
+    def test_kundli_matching_uses_male_then_female_profiles_and_language_locked_labels(self):
+        matching = self.html[
+            self.html.index('id="matching"'):
+            self.html.index('id="choghadiya"')
+        ]
+        male_fields = [matching.index('id="maleName"'), matching.index('id="maleDob"'),
+                       matching.index('id="maleTob"'), matching.index('id="malePlace"')]
+        female_fields = [matching.index('id="femaleName"'), matching.index('id="femaleDob"'),
+                         matching.index('id="femaleTob"'), matching.index('id="femalePlace"')]
+        self.assertEqual(male_fields, sorted(male_fields))
+        self.assertEqual(female_fields, sorted(female_fields))
+        self.assertLess(male_fields[-1], female_fields[0])
+        self.assertLess(matching.index('id="maleRoleLabel"'), matching.index('id="femaleRoleLabel"'))
+        self.assertNotIn("Person 1", matching)
+        self.assertNotIn("Person 2", matching)
+        self.assertIn("const KUNDLI_ROLE_LABELS=", self.html)
+        for language in ("en", "hi", "mr", "ta", "te", "kn", "ml", "bn", "gu",
+                         "pa", "or", "as", "ur", "ne", "sa"):
+            self.assertIn(language + ":[", self.html)
+        self.assertIn('gender:prefix==="male"?"पुरुष":"महिला"', self.html)
+        self.assertIn('matchingRoleLabel("male")', self.html)
+        self.assertIn('matchingRoleLabel("female")', self.html)
+        self.assertIn('matching-report-person', self.html)
+        self.assertNotIn("पहली कुंडली", self.html)
+        self.assertNotIn("दूसरी कुंडली", self.html)
+        self.assertIn("addPdfButton(out);", self.html)
+
     def test_inline_javascript_parses_when_node_is_available(self):
         node = shutil.which("node")
         if not node:
