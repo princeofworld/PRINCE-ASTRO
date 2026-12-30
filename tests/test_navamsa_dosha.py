@@ -117,6 +117,7 @@ class NavamsaRegressionTests(unittest.TestCase):
         self.assertEqual(d9["ascendant"]["house"], 1)
         self.assertEqual(d9["moon_house"], next(p["house"] for p in d9["planets"] if p["name"] == "चंद्र"))
         self.assertTrue(d9["rahu_ketu_axis"]["opposite"])
+        self.assertTrue(d9["verified"])
         self.assertEqual(d9["rahu_ketu_axis"]["separation_houses"], 7)
         self.assertEqual(
             (d9["rahu_ketu_axis"]["ketu_house"] - d9["rahu_ketu_axis"]["rahu_house"]) % 12,
