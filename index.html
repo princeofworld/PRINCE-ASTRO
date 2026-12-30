@@ -616,7 +616,7 @@ const reportFooter=make("div",undefined,"bc-report-footer");
 const wa=make("a","WhatsApp: +91 78423 74273");wa.href="https://wa.me/917842374273";wa.target="_blank";wa.rel="noopener noreferrer";
 const ig=make("a","Instagram: @princeurfsmart");ig.href="https://www.instagram.com/princeurfsmart/";ig.target="_blank";ig.rel="noopener noreferrer";
 reportFooter.append(wa,make("span"," · "),ig);out.appendChild(reportFooter);
-addPdfButton(out)}catch(err){out.textContent="Error: "+err.message+". Check the place name or enter more detail (such as city, state and country)."}});
+addPdfButton(out)}catch(err){if(requestId!==birthChartRequestId)return;out.textContent="Error: "+err.message+". Check the place name or enter more detail (such as city, state and country)."}});
 
 function hindiOrdinalForReport(n){return ({1:"पहले",2:"दूसरे",3:"तीसरे",4:"चौथे",5:"पाँचवें",6:"छठे",7:"सातवें",8:"आठवें",9:"नौवें",10:"दसवें",11:"ग्यारहवें",12:"बारहवें"}[Number(n)]||String(n)+"वें");}
 document.getElementById("matchingForm").addEventListener("submit",async e=>{
@@ -852,7 +852,7 @@ document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
   }
   add("p",data.calculation_note);
   addPdfButton(out);
- }catch(error){out.replaceChildren();const fallback=document.createElement("p");fallback.textContent="Birthplace could not be resolved. Enter the full City, State, Country (for example, Medak, Telangana, India) and try again. Your birth details remain in the form.";out.appendChild(fallback);}
+ }catch(error){if(requestId!==avkahadaRequestId)return;out.replaceChildren();const fallback=document.createElement("p");fallback.textContent="Birthplace could not be resolved. Enter the full City, State, Country (for example, Medak, Telangana, India) and try again. Your birth details remain in the form.";out.appendChild(fallback);}
 });
 </script>
 </body></html>
