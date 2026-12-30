@@ -773,7 +773,7 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
    tile.style.cssText="border:1px solid "+(matchesMain?"var(--gold)":"var(--line)")+";border-radius:12px;padding:12px 5px;text-align:center;background:"+(matchesMain?"#80643c24":"#ffffff08");
    const syllable=document.createElement("strong");syllable.textContent=item.devanagari;syllable.style.cssText="display:block;font-size:clamp(22px,5vw,30px);color:var(--gold2);line-height:1.5";
    const roman=document.createElement("small");roman.textContent=item.romanized;roman.style.cssText="display:block;color:var(--muted)";
-   const label=document.createElement("small");label.textContent=matchesMain?"मुख्य अक्षर भी":"राशि विकल्प";label.style.cssText="display:block;color:"+(matchesMain?"var(--gold2)":"var(--muted)")+";font-weight:750;margin-top:4px";
+   if(matchesMain){const label=document.createElement("small");label.textContent="मुख्य अक्षर भी";label.style.cssText="display:inline-block;color:var(--gold2);font-weight:800;margin-top:4px;padding:2px 7px;border:1px solid var(--gold);border-radius:999px";tile.appendChild(label);}
    tile.append(syllable,roman,label);rashiGrid.appendChild(tile);
   });
   out.appendChild(rashiGrid);
