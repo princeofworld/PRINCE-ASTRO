@@ -178,13 +178,24 @@ def build_navamsa_chart(planets: list[dict[str, Any]],
          "planets": [p["name"] for p in d9_planets if p["house"] == house]}
         for house in range(1, 13)
     ]
+    d9_by_name = {p["name"]: p for p in d9_planets}
+    rahu_house = d9_by_name["राहु"]["house"]
+    ketu_house = d9_by_name["केतु"]["house"]
+    node_house_separation = (ketu_house - rahu_house) % 12
+    if node_house_separation != 6:
+        raise ValueError("D9 में राहु-केतु अक्ष 7 भाव दूर होना चाहिए।")
     return {
         "chart": "D9 Navamsa",
         "house_method": "Whole-sign houses from Navamsa Lagna",
         "ascendant": {"sign": SIGNS[lagna_index], "sign_index": lagna_index,
+                      "house": 1,
                       "degree": round(navamsa_degree(ascendant_longitude), 6),
                       "degree_dms": degree_components(navamsa_degree(ascendant_longitude))},
-        "moon_sign": next(p["sign"] for p in d9_planets if p["name"] == "चंद्र"),
+        "moon_sign": d9_by_name["चंद्र"]["sign"],
+        "moon_house": d9_by_name["चंद्र"]["house"],
+        "rahu_ketu_axis": {"rahu_house": rahu_house, "ketu_house": ketu_house,
+                           "separation_houses": node_house_separation + 1,
+                           "opposite": True},
         "mars": next(p for p in d9_planets if p["name"] == "मंगल"),
         "venus": next(p for p in d9_planets if p["name"] == "शुक्र"),
         "jupiter": next(p for p in d9_planets if p["name"] == "गुरु"),
@@ -661,6 +672,29 @@ def nakshatra_info(degrees: float) -> dict[str, Any]:
     return {"name": NAKSHATRAS[index], "number": index + 1, "pada": pada}
 
 
+def nakshatra_boundary_note(degrees: float, threshold_degrees: float = 0.05) -> dict[str, Any] | None:
+    """Return a birth-specific note only when the current Moon is near a pada boundary."""
+    value = norm(degrees)
+    pada_span = 360.0 / (27.0 * 4.0)
+    position = value % pada_span
+    distance = min(position, pada_span - position)
+    if distance > threshold_degrees:
+        return None
+    info = nakshatra_info(value)
+    return {
+        "longitude": round(value, 8),
+        "nakshatra": info["name"],
+        "pada": info["pada"],
+        "distance_to_boundary_degrees": round(distance, 8),
+        "threshold_degrees": threshold_degrees,
+        "text": (
+            f"चंद्र longitude {value:.6f}° पर {info['name']} चरण {info['pada']} "
+            f"की पाद-सीमा से लगभग {distance:.4f}° दूर है; जन्म समय में थोड़ा अंतर "
+            "होने पर चरण बदल सकता है।"
+        ),
+    }
+
+
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "PRINCE ASTRO API"}
@@ -906,6 +940,7 @@ def calculate_avkahada(payload: AvkahadaRequest) -> dict[str, Any]:
                 "longitude": round(moon_longitude, 8),
                 "ephemeris_source": ephemeris_source(returned_flags),
             },
+            "boundary_note": nakshatra_boundary_note(moon_longitude),
             "naming_syllable": syllable,
             "birth_paya": birth_paya,
             "naming_syllables": [naming_syllable(nakshatra["number"], pada) for pada in range(1, 5)],
@@ -1032,6 +1067,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "navamsa": navamsa,
             "moon_sign": sign_info(longitudes["चंद्र"])["sign"],
             "moon_nakshatra": nakshatra_info(longitudes["चंद्र"]),
+            "moon_boundary_note": nakshatra_boundary_note(longitudes["चंद्र"]),
             "birth_paya": calculate_birth_paya(longitudes["चंद्र"], ascendant),
             "tithi": {"name": tithi_label, "paksha": paksha, "number": tithi_paksha_number,
                       "lunar_day_number": tithi_number},
