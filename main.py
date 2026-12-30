@@ -214,6 +214,7 @@ def healthz() -> dict[str, str]:
 
 class KundliRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
+    request_id: str | None = Field(default=None, max_length=100)
     birth_date: date
     birth_time: time
     place: str = Field(min_length=2, max_length=180)
@@ -223,20 +224,20 @@ class KundliRequest(BaseModel):
 
 
 def manglik_assessment(planets: list[dict[str, Any]], asc_sign_index: int) -> dict[str, Any]:
-    """Traditional Mars-house screening from Lagna, Moon and Venus; interpretations vary."""
+    """Report Mars houses from each reference, naming Mars as the placed planet."""
     mars = next(p for p in planets if p["name"] == "मंगल")
     mars_sign = mars["sign_index"]
     references = {
-        "लग्न / Ascendant": asc_sign_index,
-        "चंद्र / Moon": next(p["sign_index"] for p in planets if p["name"] == "चंद्र"),
-        "शुक्र / Venus": next(p["sign_index"] for p in planets if p["name"] == "शुक्र"),
+        "मंगल, लग्न से / Mars from Ascendant": asc_sign_index,
+        "मंगल, चंद्र से / Mars from Moon": next(p["sign_index"] for p in planets if p["name"] == "चंद्र"),
+        "मंगल, शुक्र से / Mars from Venus": next(p["sign_index"] for p in planets if p["name"] == "शुक्र"),
     }
     considered = {1, 2, 4, 7, 8, 12}
     placements = {label: ((mars_sign - sign_index) % 12) + 1
                   for label, sign_index in references.items()}
     flags = {label: house in considered for label, house in placements.items()}
     return {
-        "mars_house_from_lagna": placements["लग्न / Ascendant"],
+        "mars_house_from_lagna": placements["मंगल, लग्न से / Mars from Ascendant"],
         "placements": placements,
         "flags": flags,
         "traditional_indicator": any(flags.values()),
@@ -264,17 +265,28 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
     items = []
     detected_keys: set[str] = set()
     by_name = {p["name"]: p for p in planets}
-    d9_planets = {p["name"]: p for p in (navamsa or {}).get("planets", [])}
+    d9_planet_names = {"सूर्य", "चंद्र", "मंगल", "बुध", "गुरु", "शुक्र", "शनि", "राहु", "केतु"}
+    supplied_d9_planets = (navamsa or {}).get("planets", []) if isinstance(navamsa, dict) else []
+    d9_is_complete = bool(
+        isinstance(navamsa, dict)
+        and isinstance(navamsa.get("ascendant"), dict)
+        and isinstance(navamsa["ascendant"].get("sign_index"), int)
+        and isinstance(supplied_d9_planets, list)
+        and d9_planet_names.issubset({p.get("name") for p in supplied_d9_planets if isinstance(p, dict)})
+        and isinstance(navamsa.get("houses"), list)
+        and len(navamsa["houses"]) == 12
+    )
+    d9_planets = {p["name"]: p for p in supplied_d9_planets if isinstance(p, dict)} if d9_is_complete else {}
     d9_mars = d9_planets.get("मंगल")
     d9_moon = d9_planets.get("चंद्र")
     d9_venus = d9_planets.get("शुक्र")
     d9_manglik_placements = {}
-    if d9_mars and d9_moon and d9_venus and navamsa:
+    if d9_mars and d9_moon and d9_venus:
         d9_lagna = navamsa["ascendant"]["sign_index"]
         d9_manglik_placements = {
-            "Navamsa Lagna": ((d9_mars["sign_index"] - d9_lagna) % 12) + 1,
-            "Navamsa Moon": ((d9_mars["sign_index"] - d9_moon["sign_index"]) % 12) + 1,
-            "Navamsa Venus": ((d9_mars["sign_index"] - d9_venus["sign_index"]) % 12) + 1,
+            "मंगल, नवांश लग्न से / Mars from D9 Ascendant": ((d9_mars["sign_index"] - d9_lagna) % 12) + 1,
+            "मंगल, D9 चंद्र से / Mars from D9 Moon": ((d9_mars["sign_index"] - d9_moon["sign_index"]) % 12) + 1,
+            "मंगल, D9 शुक्र से / Mars from D9 Venus": ((d9_mars["sign_index"] - d9_venus["sign_index"]) % 12) + 1,
         }
     d9_manglik = any(house in {1, 2, 4, 7, 8, 12}
                      for house in d9_manglik_placements.values())
@@ -471,12 +483,12 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
         "not_assessed": ["पितृ दोष का अंतिम निर्णय (एक सार्वभौमिक गणितीय नियम नहीं)",
                          "दशा-आधारित दोष", "विभिन्न क्षेत्रीय/परंपरागत दोष और अपवाद"],
         "navamsa_review": {
-            "available": bool(navamsa),
+            "available": d9_is_complete,
             "manglik_placements": d9_manglik_placements,
             "manglik_indicator_in_d9": d9_manglik if d9_manglik_placements else None,
             "manglik_d1_and_d9_both_indicated": bool(manglik["traditional_indicator"] and d9_manglik),
             "manglik_cancellation_candidates": manglik_cancellation_candidates,
-            "note": "D9 केवल सहायक cross-check है। D9 में संकेत न मिलना D1 दोष को अपने-आप रद्द नहीं करता; सूचीबद्ध शमन-संकेत अंतिम दोष-भंग निर्णय नहीं हैं।"
+            "note": ("D9 केवल सहायक cross-check है। D9 में संकेत न मिलना D1 दोष को अपने-आप रद्द नहीं करता; सूचीबद्ध शमन-संकेत अंतिम दोष-भंग निर्णय नहीं हैं।" if d9_is_complete else "D9 डेटा इस रिपोर्ट में उपलब्ध/पूर्ण नहीं है; निष्कर्ष केवल D1 के आधार पर है।")
         },
         "note": "ये चुने हुए D1 और D9 पारंपरिक संकेत हैं। अलग ग्रंथ/परंपरा में नियम और अपवाद बदलते हैं; ग्रह-बल, दृष्टि, युति, दशा और संपूर्ण कुंडली के बिना अंतिम निर्णय न मानें।",
     }
@@ -771,6 +783,33 @@ def _open_meteo_birthplace(place: str, requested_parts: list[str]) -> dict[str, 
     return candidates[0][1]
 
 
+def format_birthplace_display(location: dict[str, Any] | None, fallback: str) -> str:
+    """Format birthplace as locality, district, state and omit postal codes."""
+    location = location if isinstance(location, dict) else {}
+    address = location.get("address") if isinstance(location.get("address"), dict) else {}
+    properties = location.get("properties") if isinstance(location.get("properties"), dict) else {}
+    locality = (address.get("village") or address.get("town") or address.get("city")
+                or address.get("municipality") or address.get("hamlet")
+                or properties.get("city") or properties.get("town")
+                or properties.get("village") or properties.get("name"))
+    parts = [part.strip() for part in str(fallback or "").split(",") if part.strip()]
+    parts = [part for part in parts if not (part.isdigit() and len(part) in {5, 6})]
+    if not locality and parts:
+        locality = parts[0]
+    district = (address.get("state_district") or address.get("district") or address.get("county")
+                or properties.get("district") or properties.get("county"))
+    state = address.get("state") or properties.get("state")
+    if not district and len(parts) >= 3:
+        district = parts[1]
+    if not state and len(parts) >= 2:
+        state = parts[-1]
+    result = []
+    for value in (locality, district, state):
+        if value and str(value).strip() and str(value).strip().casefold() not in {x.casefold() for x in result}:
+            result.append(str(value).strip())
+    return ", ".join(result) if result else ", ".join(parts[:3]) or str(fallback or "स्थान उपलब्ध नहीं").strip()
+
+
 def geocode_birthplace(place: str) -> dict[str, Any]:
     """Resolve village/city inputs with Nominatim, Photon, then Open-Meteo fallback."""
     cleaned_place = ", ".join(part.strip() for part in place.split(",") if part.strip())
@@ -986,6 +1025,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             birth_longitude = float(selected_place["lon"])
         if not (-90 <= latitude <= 90 and -180 <= birth_longitude <= 180):
             raise ValueError("जन्मस्थान के निर्देशांक मान्य नहीं हैं।")
+        display_place = format_birthplace_display(selected_place, payload.place)
         timezone_name = resolve_timezone(latitude, birth_longitude)
         if not timezone_name:
             raise ValueError("इस जन्मस्थान का समय-क्षेत्र निर्धारित नहीं हो पाया।")
@@ -1043,8 +1083,9 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "birth_date": payload.birth_date.isoformat(),
             "birth_time": payload.birth_time.isoformat(),
             "system": "निरयन (Lahiri ayanamsha)",
-            "birthplace": payload.place.strip(),
-            "resolved_place": selected_place.get("display_name", payload.place.strip()),
+            "birthplace": display_place,
+            "resolved_place": display_place,
+            "request_id": payload.request_id,
             "resolved_coordinates": {"latitude": latitude, "longitude": birth_longitude},
             "timezone": timezone_name,
             "utc_datetime": utc_dt.isoformat(),
