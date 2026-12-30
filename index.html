@@ -840,7 +840,7 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
   const data=await response.json();
   if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"जन्म विवरण से गणना नहीं हो सकी।");
   if(requestSequence!==rashiRequestSequence||data.request_id!==rashiPayload.request_id)return;
-  status.textContent="जन्म राशि: "+data.moon.sign+" · नक्षत्र: "+data.moon.nakshatra.name+" · चरण: "+data.moon.nakshatra.pada;
+  const moonLongitude=Number(data.moon?.longitude);\n  const rashiNames=["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुंभ","मीन"];\n  const normalizedMoonLongitude=((moonLongitude%360)+360)%360;\n  const computedMoonSign=Number.isFinite(moonLongitude)?rashiNames[Math.floor(normalizedMoonLongitude/30)]:data.moon.sign;\n  status.textContent="जन्म राशि: "+computedMoonSign+" · नक्षत्र: "+data.moon.nakshatra.name+" · चरण: "+data.moon.nakshatra.pada;
   add("p","जन्म स्थान: "+data.resolved_place+" · समय क्षेत्र: "+data.timezone+" · चंद्रमा का निरयन अंश: "+data.moon.longitude.toFixed(6)+"°");
   add("h3","जन्म नक्षत्र-पाद से मुख्य नामकरण अक्षर");
   const mainTile=document.createElement("div");
@@ -859,7 +859,7 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
    const syllable=document.createElement("strong");syllable.textContent=item.devanagari;syllable.style.cssText="display:block;font-size:clamp(22px,5vw,30px);color:var(--gold2);line-height:1.5";
    const roman=document.createElement("small");roman.textContent=item.romanized;roman.style.cssText="display:block;color:var(--muted)";
    if(matchesMain){const label=document.createElement("small");label.textContent="मुख्य अक्षर भी";label.style.cssText="display:inline-block;color:var(--gold2);font-weight:800;margin-top:4px;padding:2px 7px;border:1px solid var(--gold);border-radius:999px";tile.appendChild(label);}
-   tile.append(syllable,roman,label);rashiGrid.appendChild(tile);
+   tile.append(syllable,roman);rashiGrid.appendChild(tile);
   });
   out.appendChild(rashiGrid);
   add("p","नामकरण अक्षर जन्म के चंद्र नक्षत्र और चरण से निर्धारित होते हैं; दर्ज नाम से नहीं।");
