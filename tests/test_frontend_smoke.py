@@ -89,6 +89,17 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('latitude:document.getElementById(prefix+"Place").dataset.geoLat', self.html)
         self.assertIn('latitude:document.getElementById("place").dataset.geoLat', self.html)
 
+    def test_birth_chart_date_input_is_masked_and_rejects_invalid_dates(self):
+        self.assertIn('id="dob" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}"', self.html)
+        self.assertIn('function maskBirthDate(raw)', self.html)
+        self.assertIn('value.replace(/[^0-9]/g,"").slice(0,8)', self.html)
+        self.assertIn('function validBirthDateText(value)', self.html)
+        self.assertIn('dobInput.addEventListener("input",sanitizeBirthDate)', self.html)
+        self.assertIn('dobInput.addEventListener("change",sanitizeBirthDate)', self.html)
+        self.assertIn('dobInput.addEventListener("blur"', self.html)
+        self.assertIn('!match||!validBirthDateText(dobText)', self.html)
+        self.assertIn('Seven-digit or incomplete values are not accepted.', self.html)
+
     def test_avkahada_naming_letter_finder_only_asks_for_birth_details(self):
         self.assertNotIn('id="avName"', self.html)
         self.assertNotIn('const enteredName=value("avName")', self.html)
