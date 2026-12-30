@@ -586,14 +586,14 @@ summary.appendChild(make("p","लग्न: "+data.ascendant.sign+" "+data.ascen
 summary.appendChild(make("p","चंद्र राशि: "+data.moon_sign));
 summary.appendChild(make("p","नक्षत्र: "+data.moon_nakshatra.name+" · चरण "+data.moon_nakshatra.pada));
 summary.appendChild(make("p","तिथि: "+data.tithi.paksha+" "+data.tithi.name));
-if(data.birth_paya){summary.appendChild(make("p","जन्म पाया: "+data.birth_paya.name+" ("+data.birth_paya.metal+" पाया)"));summary.appendChild(make("p","पारंपरिक संकेत मात्र; इसे दोष न समझें।","bc-muted"));}
+if(data.birth_paya){summary.appendChild(make("p","जन्म पाया — "+data.birth_paya.name+" ("+data.birth_paya.metal+" पाया)"));summary.appendChild(make("p","पारंपरिक संकेत मात्र; इसे दोष न समझें।","bc-muted"));}
 summary.appendChild(make("p","जन्म: "+data.birth_date+" · "+data.birth_time+" · "+data.resolved_place,"bc-muted"));
 
 // Engine line and expandable verification details
 const engine=make("div",undefined,"bc-engine");
 engine.appendChild(make("span","Swiss Ephemeris (Lahiri 23.77°, Moshier fallback)"));
 const verify=document.createElement("details");verify.className="bc-verification";
-const verifySummary=make("summary","सत्यापन विवरण देखें");verify.appendChild(verifySummary);
+const verifySummary=make("summary","जन्म-समय सत्यापन · ग्रह गणना सत्यापन");verify.appendChild(verifySummary);
 verify.appendChild(make("p",data.ephemeris_verification.note));
 verify.appendChild(make("p","लाहिड़ी अयनांश: "+data.ayanamsha_degrees.toFixed(8)+"° · स्रोत: "+data.ayanamsha_source));
 verify.appendChild(make("p","ग्रह स्रोत: "+Object.entries(data.ephemeris_verification.planet_sources||{}).map(([planet,source])=>planet+" — "+source).join(" · ")));
@@ -608,7 +608,7 @@ const planetSection=section("ग्रह स्थिति · Sidereal Lahiri 
 addTable(planetSection,["ग्रह","राशि","अंश","नक्षत्र","स्थिति"],data.planets.map(p=>[p.name,p.sign,p.degree_dms?.text||p.degree.toFixed(2)+"°",p.nakshatra.name,p.retrograde?"वक्री":"—"]));
 
 // Twelve D1 houses in two columns
-const houseSection=section("12 भाव · Whole-Sign D1");
+const houseSection=section("12 भाव / Twelve Houses (D1 Whole-Sign Chart)");
 const houseRows=[];
 for(let i=0;i<data.house_planets.length;i+=2){const left=data.house_planets[i],right=data.house_planets[i+1];houseRows.push([left.house+" · "+left.sign+" · "+(left.planets.join(", ")||"—"),right?right.house+" · "+right.sign+" · "+(right.planets.join(", ")||"—"):""]); }
 addTable(houseSection,["भाव / राशि / ग्रह","भाव / राशि / ग्रह"],houseRows);
@@ -624,7 +624,10 @@ if(highlights.length){highlights.forEach(item=>{highlightSection.appendChild(mak
 else{highlightSection.appendChild(make("p","मंगल दोष या ग्रहण योग का कोई सक्रिय/संभावित संकेत दर्ज नहीं हुआ।","bc-muted"));}
 
 // D9: display the exact backend placements; house values and cross-check share this object.
-if(data.navamsa){const d9=data.navamsa;const d9Section=section("नवांश D9 · Whole-Sign");d9Section.appendChild(make("p","D9 लग्न: "+d9.ascendant.sign+" · "+d9.ascendant.degree_dms.text));d9Section.appendChild(make("p","D9 चंद्र: "+d9.moon_sign));addTable(d9Section,["ग्रह","D9 राशि","D9 अंश","भाव"],d9.planets.map(p=>[p.name,p.sign,p.degree_dms?.text||p.degree.toFixed(2)+"°",p.house]));}
+if(data.navamsa){const d9=data.navamsa;const d9Section=section("नवांश D9 — पूरी ग्रह स्थिति");d9Section.appendChild(make("p","D9 लग्न: "+d9.ascendant.sign+" · "+d9.ascendant.degree_dms.text));d9Section.appendChild(make("p","D9 चंद्र: "+d9.moon_sign));addTable(d9Section,["ग्रह","D9 राशि","D9 अंश","भाव"],d9.planets.map(p=>[p.name,p.sign,p.degree_dms?.text||p.degree.toFixed(2)+"°",p.house]));}
+
+// Compact mathematical dosha summary; keep detailed interpretation out of the birth report.
+renderBirthChartDoshas(out,data);
 
 // Compact report footer
 out.appendChild(make("p","गणना निरयन राशि-पद्धति और लाहिड़ी अयनांश पर आधारित है।","bc-muted"));
@@ -633,6 +636,24 @@ const wa=make("a","WhatsApp: +91 78423 74273");wa.href="https://wa.me/9178423742
 const ig=make("a","Instagram: @princeurfsmart");ig.href="https://www.instagram.com/princeurfsmart/";ig.target="_blank";ig.rel="noopener noreferrer";
 reportFooter.append(wa,make("span"," · "),ig);out.appendChild(reportFooter);
 addPdfButton(out)}catch(err){out.textContent="Error: "+err.message+". Check the place name or enter more detail (such as city, state and country)."}});
+
+function renderBirthChartDoshas(out,data){
+ const assessment=data.dosha_assessment||{};
+ const items=Array.isArray(assessment.items)?assessment.items:[];
+ const active=items.filter(item=>/संभावित पारंपरिक संकेत मिला|समीक्षा योग्य संकेत/.test(item.status||""));
+ const box=document.createElement("section");box.className="bc-card";
+ const heading=document.createElement("h4");heading.textContent="दोषों की संक्षिप्त गणितीय जाँच";box.appendChild(heading);
+ const summary=document.createElement("p");
+ summary.textContent=active.length
+  ? "जाँच में "+active.length+" सक्रिय या समीक्षा योग्य पारंपरिक संकेत मिले।"
+  : "उपलब्ध गणना के अनुसार कोई सक्रिय या समीक्षा योग्य प्रमुख दोष-संकेत दर्ज नहीं हुआ।";
+ box.appendChild(summary);
+ active.forEach(item=>{
+  const line=document.createElement("p");line.textContent=(item.name||"पारंपरिक संकेत")+" · "+(item.status||"");box.appendChild(line);
+  if(item.reason){const detail=document.createElement("p");detail.className="bc-muted";detail.textContent=item.reason;box.appendChild(detail);}
+ });
+ out.appendChild(box);
+}
 
 function hindiOrdinalForReport(n){return ({1:"पहले",2:"दूसरे",3:"तीसरे",4:"चौथे",5:"पाँचवें",6:"छठे",7:"सातवें",8:"आठवें",9:"नौवें",10:"दसवें",11:"ग्यारहवें",12:"बारहवें"}[Number(n)]||String(n)+"वें");}
 document.getElementById("matchingForm").addEventListener("submit",async e=>{
