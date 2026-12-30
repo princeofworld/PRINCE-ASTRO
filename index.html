@@ -221,75 +221,55 @@ document.addEventListener("click",event=>{
  event.preventDefault();
  openAstroTool(trigger.dataset.openTool);
 });
-let pdfLibraryPromise=null;
-function loadPdfLibrary(){
- if(window.html2pdf)return Promise.resolve(window.html2pdf);
- if(!pdfLibraryPromise)pdfLibraryPromise=new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.3/html2pdf.bundle.min.js";script.onload=()=>window.html2pdf?resolve(window.html2pdf):reject(new Error("PDF library did not initialize"));script.onerror=()=>reject(new Error("Could not load the PDF generator. Check your internet connection and retry."));document.head.appendChild(script);});
- return pdfLibraryPromise;
-}
-function normalizePdfText(value){
- return String(value??"").normalize("NFC")
-  .replaceAll("3\\overline{HRT}","")
-  .replaceAll("3\\tilde{T}RT","")
-  .replaceAll("7/71","7/7")
-  .replaceAll("0/11","0/1")
-  .replaceAll("22.5/36 ~ I","22.5/36")
-  .replaceAll("Capricom","Capricorn")
-  .replaceAll("Sagi arius","Sagittarius")
-  .replaceAll("U ar Pradesh","Uttar Pradesh")
-  .replaceAll("offse","offset")
-  .replaceAll("उवाँ भाव","भाव संख्या")
-  .replace(/[\u0A80-\u0AFF]{2,}/g,"")
-  .replace(/[˙·•]{2,}/g,"·")
-  .replace(/[ \\t]{2,}/g," ")
-  .trim();
-}
 function addPdfButton(target){
  if(!target||target.querySelector(".pdf-report-btn"))return;
- const b=document.createElement("button");b.type="button";b.className="primary pdf-report-btn";b.textContent="Download PDF";b.style.cssText="margin-top:14px;width:100%";
- b.addEventListener("click",async()=>{
-  if(b.disabled)return;
-  b.disabled=true;b.textContent="Preparing PDF…";
+ const b=document.createElement("button");b.type="button";b.className="primary pdf-report-btn";b.textContent="Print / Save PDF";b.style.cssText="margin-top:14px;width:100%";
+ b.addEventListener("click",()=>{
+  const printWindow=window.open("","_blank");
+  if(!printWindow){alert("Please allow pop-ups to print or save the report as PDF.");return;}
   try{
-   const html2pdf=await loadPdfLibrary();
-   const clone=target.cloneNode(true);clone.querySelectorAll(".pdf-report-btn,button").forEach(x=>x.remove());
+   const clone=target.cloneNode(true);
+   clone.querySelectorAll(".pdf-report-btn,button").forEach(x=>x.remove());
    clone.querySelectorAll("*").forEach(el=>Array.from(el.childNodes).forEach(node=>{
     if(node.nodeType===Node.TEXT_NODE)node.nodeValue=normalizePdfText(node.nodeValue);
    }));
-   clone.style.cssText="display:block;width:720px;max-width:720px;padding:24px;background:#fff;color:#111;font-family:\"Noto Sans Devanagari\",\"Noto Sans\",Inter,sans-serif;font-size:12px;line-height:1.65;overflow:visible;letter-spacing:0";
-   clone.querySelectorAll("*").forEach(x=>{x.style.fontFamily="\"Noto Sans Devanagari\",\"Noto Sans\",Inter,sans-serif";x.style.overflowWrap="anywhere";x.style.wordBreak="normal";});
-   clone.querySelectorAll("table").forEach(t=>{
-    t.style.tableLayout="fixed";t.style.width="100%";t.style.borderCollapse="collapse";
-    t.style.pageBreakInside="auto";t.style.borderSpacing="0";
-    t.querySelectorAll("tr").forEach(r=>{r.style.pageBreakInside="avoid";r.style.breakInside="avoid";});
-    t.querySelectorAll("th,td").forEach(c=>{c.style.textAlign="left";c.style.verticalAlign="middle";c.style.padding="5px 6px";c.style.lineHeight="1.4";});
+   clone.querySelectorAll("table").forEach(table=>{
+    table.classList.add("matching-pdf-table");
+    table.style.tableLayout="fixed";table.style.width="100%";table.style.borderCollapse="collapse";
    });
-   clone.querySelectorAll("th,td").forEach(c=>{c.style.whiteSpace="normal";c.style.overflowWrap="anywhere";c.style.verticalAlign="top";});
-   clone.querySelectorAll(".pdf-keep-block,.pdf-remedy-item,li").forEach(el=>{
-    el.style.breakInside="avoid";el.style.pageBreakInside="avoid";
-   });
-   clone.querySelectorAll("h3,h4,h5").forEach(el=>{
-    el.style.breakAfter="avoid";el.style.pageBreakAfter="avoid";
-   });
-   if(document.fonts?.ready)await document.fonts.ready;
-   if(document.fonts?.load){
-    await Promise.all([
-     document.fonts.load('400 12px "Noto Sans Devanagari"'),
-     document.fonts.load('600 12px "Noto Sans Devanagari"'),
-     document.fonts.load('400 12px Inter'),
-     document.fonts.load('600 12px Inter')
-    ]);
-   }
-   clone.lang=readSiteLanguage()==="hi"?"hi":"en";
-   clone.querySelectorAll("h1,h2,h3,h4,strong").forEach(x=>x.style.color="#111");
-   clone.querySelectorAll("p,li,td,th").forEach(x=>x.style.color="#111");
-   clone.querySelectorAll("table").forEach(t=>{t.style.width="100%";t.style.borderCollapse="collapse";t.querySelectorAll("td,th").forEach(c=>{c.style.border="1px solid #aaa";c.style.padding="6px";c.style.color="#111";});});
-   const holder=document.createElement("div");holder.style.cssText="position:fixed;left:-10000px;top:0;width:760px;background:#fff;z-index:-1";holder.appendChild(clone);document.body.appendChild(holder);
-   const safeName=(target.querySelector("h3")?.textContent||"PRINCE-ASTRO-Report").replace(/[^a-z0-9-]+/gi,"-").replace(/-+/g,"-").slice(0,55);
-   await html2pdf().set({margin:[10,10,12,10],filename:safeName+"-Kundli-Report.pdf",image:{type:"png"},html2canvas:{scale:3,useCORS:true,backgroundColor:"#ffffff",scrollY:0,letterRendering:true,foreignObjectRendering:false},jsPDF:{unit:"mm",format:"a4",orientation:"portrait",compress:true},pagebreak:{mode:["css","legacy"],avoid:["tr","h3","h4","h5",".matching-report-person",".pdf-remedy-item","li"]}}).from(clone).save();
-   holder.remove();b.textContent="PDF Downloaded";
-   setTimeout(()=>{b.textContent="Download PDF";b.disabled=false;},2500);
-  }catch(err){document.querySelectorAll("[data-pdf-holder]").forEach(x=>x.remove());b.textContent="Download PDF";b.disabled=false;alert("PDF could not be generated: "+err.message);}
+   clone.querySelectorAll(".matching-report-person").forEach(card=>card.classList.add("matching-pdf-person"));
+   const reportName=(target.querySelector("h3")?.textContent||"PRINCE ASTRO Kundli Matching").replace(/[<>]/g,"").slice(0,100);
+   const styles=`
+    @page{size:A4;margin:12mm}
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;background:#fff!important;color:#202124!important;font-family:"Noto Sans Devanagari","Noto Sans",Inter,Arial,sans-serif!important;font-size:10pt;line-height:1.48;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{padding:0}
+    #matching-print-root{display:block!important;width:100%;max-width:none;margin:0 auto;background:#fff!important;color:#202124!important}
+    #matching-print-root *{font-family:"Noto Sans Devanagari","Noto Sans",Inter,Arial,sans-serif!important;color:#202124!important;background-color:transparent!important;box-shadow:none!important;text-shadow:none!important;overflow:visible!important}
+    #matching-print-root h1,#matching-print-root h2,#matching-print-root h3,#matching-print-root h4,#matching-print-root h5{font-weight:700;line-height:1.25;margin:12px 0 6px;break-after:avoid;page-break-after:avoid}
+    #matching-print-root h3{font-size:15pt}#matching-print-root h4{font-size:11pt}
+    #matching-print-root p{margin:5px 0 8px;orphans:3;widows:3}
+    #matching-print-root hr{border:0;border-top:1px solid #b8bec7;margin:12px 0}
+    #matching-print-root .matching-pdf-person{border:1px solid #c7cdd4!important;border-radius:7px;padding:10px;margin:10px 0 14px;break-inside:auto;page-break-inside:auto}
+    #matching-print-root .matching-pdf-table{width:100%!important;max-width:100%;table-layout:fixed;border-collapse:collapse;margin:7px 0 13px;break-inside:auto;page-break-inside:auto;font-size:9pt}
+    #matching-print-root .matching-pdf-table thead{display:table-header-group}
+    #matching-print-root .matching-pdf-table tbody{display:table-row-group}
+    #matching-print-root .matching-pdf-table tr{break-inside:avoid;page-break-inside:avoid}
+    #matching-print-root .matching-pdf-table th,#matching-print-root .matching-pdf-table td{border:1px solid #c7cdd4!important;padding:5px 6px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+    #matching-print-root .matching-pdf-table th{font-weight:700;background:#f1f3f5!important}
+    #matching-print-root .pdf-keep-block{border:1px solid #d6dbe1!important;border-radius:6px;padding:7px;margin:7px 0;break-inside:avoid;page-break-inside:avoid}
+    #matching-print-root .pdf-remedy-block{background:#fff!important;border:1px solid #c7cdd4!important;border-radius:7px;padding:9px;margin:8px 0 12px;break-inside:auto;page-break-inside:auto}
+    #matching-print-root .pdf-remedy-block h4,#matching-print-root .pdf-remedy-block h5{break-after:avoid;page-break-after:avoid}
+    #matching-print-root .pdf-remedy-item{break-inside:avoid;page-break-inside:avoid;margin:3px 0}
+    #matching-print-root .matching-pdf-disclaimer{border-top:1px solid #9ca3af!important;padding-top:8px;margin-top:14px;font-size:8pt;line-height:1.4;break-inside:avoid;page-break-inside:avoid}
+    a{color:#202124!important;text-decoration:none}
+    `;
+   printWindow.document.open();
+   printWindow.document.write("<!doctype html><html lang=\""+(readSiteLanguage()==="hi"?"hi":"en")+"\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>"+reportName.replace(/&/g,"&amp;")+"</title><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin><link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap\" rel=\"stylesheet\"><style>"+styles+"</style></head><body><main id=\"matching-print-root\">"+clone.outerHTML+"</main></body></html>");
+   printWindow.document.close();
+   const printWhenReady=()=>{const fonts=printWindow.document.fonts?.ready||Promise.resolve();fonts.then(()=>{printWindow.focus();printWindow.print();});};
+   if(printWindow.document.readyState==="complete")printWhenReady();else printWindow.onload=printWhenReady;
+  }catch(error){printWindow.close();alert("Report could not be prepared: "+error.message);}
  });
  target.appendChild(b);
 }
@@ -444,7 +424,7 @@ function renderChoghadiya(data,placeLabel=""){
  chContent.replaceChildren();
  const names={"अमृत":"Amrit","काल":"Kaal","लाभ":"Labh","रोग":"Rog","शुभ":"Shubh","चर":"Char","उद्वेग":"Udveg"};
  const good=new Set(["अमृत","लाभ","शुभ","चर"]);
- const makeTable=(heading,rows)=>{const h=document.createElement("h3");h.textContent=heading;chContent.appendChild(h);const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 22px";const head=document.createElement("tr");["Time","Choghadiya","Status"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="padding:9px;text-align:left;border-bottom:1px solid var(--line);color:var(--gold2)";head.appendChild(th)});table.appendChild(head);rows.forEach(r=>{const tr=document.createElement("tr");const values=[r.time,names[r.name]||r.name,good.has(r.name)?"Auspicious":"Inauspicious"];values.forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.cssText="padding:10px;border-bottom:1px solid var(--line)";tr.appendChild(td)});tr.style.background=good.has(r.name)?"#24402c55":"#51252c33";table.appendChild(tr)});chContent.appendChild(table)};
+ const makeTable=(heading,rows)=>{const h=document.createElement("h3");h.textContent=heading;chContent.appendChild(h);const table=document.createElement("table");table.className="matching-pdf-table";const matchHead=document.createElement("thead"),matchBody=document.createElement("tbody");table.append(matchHead,matchBody);table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 22px";const head=document.createElement("tr");["Time","Choghadiya","Status"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="padding:9px;text-align:left;border-bottom:1px solid var(--line);color:var(--gold2)";head.appendChild(th)});matchHead.appendChild(head);rows.forEach(r=>{const tr=document.createElement("tr");const values=[r.time,names[r.name]||r.name,good.has(r.name)?"Auspicious":"Inauspicious"];values.forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.cssText="padding:10px;border-bottom:1px solid var(--line)";tr.appendChild(td)});tr.style.background=good.has(r.name)?"#24402c55":"#51252c33";table.appendChild(tr)});chContent.appendChild(table)};
  makeTable("☀ Daytime Choghadiya",data.day);makeTable("☾ Nighttime Choghadiya",data.night);
  const note=document.createElement("p");note.className="notice";note.textContent=data.note;chContent.appendChild(note);
 }
@@ -861,25 +841,25 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
    addText("लग्न: "+person.ascendant.sign+" "+person.ascendant.degree.toFixed(2)+"° · चंद्र राशि: "+person.moon_sign+" · नक्षत्र: "+person.moon_nakshatra.name+" (चरण "+person.moon_nakshatra.pada+") · तिथि: "+person.tithi.paksha+" "+person.tithi.name);
 
    addHeading("ग्रहों की स्थिति","h4");
-   const pt=document.createElement("table");pt.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
-   const ph=document.createElement("tr");["ग्रह","राशि","अंश (D° M′ S″)","नक्षत्र","वक्री"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";ph.appendChild(th)});pt.appendChild(ph);
-   person.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),EN[p.nakshatra?.name]||p.nakshatra?.name||"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});pt.appendChild(tr)});out.appendChild(pt);
+   const pt=document.createElement("table");pt.className="matching-pdf-table";const ptHead=document.createElement("thead"),ptBody=document.createElement("tbody");pt.append(ptHead,ptBody);pt.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
+   const ph=document.createElement("tr");["ग्रह","राशि","अंश (D° M′ S″)","नक्षत्र","वक्री"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";ph.appendChild(th)});ptHead.appendChild(ph);
+   person.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),EN[p.nakshatra?.name]||p.nakshatra?.name||"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});ptBody.appendChild(tr)});out.appendChild(pt);
    addHeading("12 भाव — राशि आधारित जन्म-कुंडली","h4");
-   const ht=document.createElement("table");ht.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
-   const hh=document.createElement("tr");["भाव संख्या","राशि","ग्रह"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";hh.appendChild(th)});ht.appendChild(hh);
+   const ht=document.createElement("table");ht.className="matching-pdf-table";const htHead=document.createElement("thead"),htBody=document.createElement("tbody");ht.append(htHead,htBody);ht.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
+   const hh=document.createElement("tr");["भाव संख्या","राशि","ग्रह"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";hh.appendChild(th)});htHead.appendChild(hh);
    const d1Houses=Array.from({length:12},(_,index)=>person.house_planets?.find(h=>Number(h.house)===index+1)||{house:index+1,sign:"—",planets:[]});
-   d1Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});ht.appendChild(tr)});out.appendChild(ht);
+   d1Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});htBody.appendChild(tr)});out.appendChild(ht);
    if(isCompleteD9Chart(person.navamsa)){
     addHeading("D9 नवांश चार्ट","h4");
     addText("D9 लग्न: "+person.navamsa.ascendant.sign+" "+person.navamsa.ascendant.degree_dms.text+" · चंद्र राशि: "+person.navamsa.moon_sign+" · सातवाँ भाव: "+person.navamsa.seventh_house.sign);
-    const d9table=document.createElement("table");d9table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
-    const d9head=document.createElement("tr");["Planet","D9 Sign","D9 Degree","House","Retrograde"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9head.appendChild(th)});d9table.appendChild(d9head);
-    person.navamsa.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),p.house??"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});d9table.appendChild(tr)});out.appendChild(d9table);
+    const d9table=document.createElement("table");d9table.className="matching-pdf-table";const d9Head=document.createElement("thead"),d9Body=document.createElement("tbody");d9table.append(d9Head,d9Body);d9table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
+    const d9head=document.createElement("tr");["Planet","D9 Sign","D9 Degree","House","Retrograde"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9head.appendChild(th)});d9Head.appendChild(d9head);
+    person.navamsa.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),p.house??"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});d9Body.appendChild(tr)});out.appendChild(d9table);
     addHeading("D9 — 12 भाव तालिका","h4");
-    const d9HouseTable=document.createElement("table");d9HouseTable.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
-    const d9HouseHead=document.createElement("tr");["House","D9 Sign","Planets"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9HouseHead.appendChild(th)});d9HouseTable.appendChild(d9HouseHead);
+    const d9HouseTable=document.createElement("table");d9HouseTable.className="matching-pdf-table";const d9HouseHeadBody=document.createElement("thead"),d9HouseRows=document.createElement("tbody");d9HouseTable.append(d9HouseHeadBody,d9HouseRows);d9HouseTable.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
+    const d9HouseHead=document.createElement("tr");["House","D9 Sign","Planets"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9HouseHead.appendChild(th)});d9HouseHeadBody.appendChild(d9HouseHead);
     const d9Houses=Array.from({length:12},(_,index)=>person.navamsa.houses?.find(h=>Number(h.house)===index+1)||{house:index+1,sign:"—",planets:[]});
-    d9Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});d9HouseTable.appendChild(tr)});out.appendChild(d9HouseTable);
+    d9Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});d9HouseRows.appendChild(tr)});out.appendChild(d9HouseTable);
    }
    addHeading("मंगल दोष की पारंपरिक जाँच","h4");
    addText("पारंपरिक मंगल स्थिति: "+(manglik.traditional_indicator?"मंगल की स्थिति जाँच के अंतर्गत आती है":"इस सरल सूची में मंगल की स्थिति शामिल नहीं है")+" · लग्न से मंगल: "+hindiOrdinalForReport(manglik.mars_house_from_lagna)+" भाव। "+manglik.method_note);
@@ -896,7 +876,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   addText(matchingRoleLabel("male")+" — "+a.name+": "+m.moon_signs.male+" राशि · "+m.nakshatras.male+" नक्षत्र | "+matchingRoleLabel("female")+" — "+b.name+": "+m.moon_signs.female+" राशि · "+m.nakshatras.female+" नक्षत्र");
   const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse;margin-top:12px";
   const head=document.createElement("tr");["कूट","प्राप्त अंक","अधिकतम अंक","विवरण"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});table.appendChild(head);
-  m.kootas.forEach(k=>{const tr=document.createElement("tr");[k.name,k.score,k.maximum,k.detail].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});table.appendChild(tr)});out.appendChild(table);
+  m.kootas.forEach(k=>{const tr=document.createElement("tr");[k.name,k.score,k.maximum,k.detail].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});matchBody.appendChild(tr)});out.appendChild(table);
   addText("गणना-परंपरा: "+(m.rule_set||"Muhurta Chintamani / Maniprabha Ashta Koota")+" · Lahiri अयनांश।");
   const nadiLabel=m.nadi_dosha?"सक्रिय पारंपरिक संकेत":m.nadi_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
   const bhakootLabel=m.bhakoot_dosha?"सक्रिय पारंपरिक संकेत":m.bhakoot_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
