@@ -1,4 +1,6 @@
+import json
 import unittest
+from unittest.mock import MagicMock, patch
 from datetime import date, datetime, timedelta
 
 import main
@@ -32,6 +34,38 @@ class PanchangRegressionTests(unittest.TestCase):
         self.assertEqual(base, same_rounded)
         self.assertNotEqual(base, other_city)
         self.assertNotEqual(base, other_date)
+
+    def test_manual_location_resolver_prefers_exact_town_over_admin_boundary(self):
+        results = [
+            {"lat": "18.1000", "lon": "78.1000", "display_name": "Sample City, State, India",
+             "type": "administrative", "class": "boundary", "importance": 0.95,
+             "address": {"state": "State"}},
+            {"lat": "18.1234", "lon": "78.2345", "display_name": "Sample City, State, India",
+             "type": "city", "class": "place", "importance": 0.55,
+             "address": {"city": "Sample City", "state": "State", "country": "India"}},
+        ]
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(results).encode("utf-8")
+        with patch.object(main, "urlopen", return_value=response), \
+             patch.object(main, "resolve_timezone", return_value="Asia/Kolkata"):
+            resolved = main.resolve_tool_location("Sample City, State, India")
+        self.assertEqual(resolved["latitude"], 18.1234)
+        self.assertEqual(resolved["longitude"], 78.2345)
+        self.assertEqual(resolved["timezone"], "Asia/Kolkata")
+
+    def test_district_input_resolves_to_named_headquarters_town(self):
+        results = [
+            {"lat": "18.1234", "lon": "78.2345", "display_name": "Sample, State, India",
+             "type": "town", "class": "place", "importance": 0.4,
+             "address": {"town": "Sample", "state": "State", "country": "India"}},
+        ]
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(results).encode("utf-8")
+        with patch.object(main, "urlopen", return_value=response), \
+             patch.object(main, "resolve_timezone", return_value="Asia/Kolkata"):
+            resolved = main.resolve_tool_location("Sample District, State, India")
+        self.assertEqual(resolved["latitude"], 18.1234)
+        self.assertEqual(resolved["resolution_type"], "town")
 
     def test_tithi_full_moon_and_new_moon_names_match_their_paksha(self):
         full_moon = main.calculate_tithi(0.0, 168.0)
