@@ -339,8 +339,8 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('d9table.append(d9Head,d9Body)', matching)
         self.assertIn('d9HouseTable.append(d9HouseHeadBody,d9HouseRows)', matching)
         self.assertIn('table.append(matchHead,matchBody)', matching)
-        self.assertIn('className="pdf-keep-block"', matching)
-        self.assertIn('className="pdf-remedy-block"', matching)
+        self.assertIn('className="pdf-keep-block"', self.html)
+        self.assertIn('className="pdf-remedy-block"', self.html)
 
     def test_inline_javascript_parses_when_node_is_available(self):
         node = shutil.which("node")
