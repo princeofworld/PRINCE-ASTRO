@@ -480,7 +480,7 @@ async function updateChoghadiya(pos,force=false){
 }
 let princeAstroWatchId=null,princeAstroPermission=null;
 function startLocationWatch(){
- if(!navigator.geolocation)return;
+ if(chManualLocation||!navigator.geolocation)return;
  if(princeAstroWatchId!==null)navigator.geolocation.clearWatch(princeAstroWatchId);
  chStatus.textContent="Live GPS is on. Your Choghadiya will update automatically when you move.";
  princeAstroWatchId=navigator.geolocation.watchPosition(
@@ -503,6 +503,7 @@ async function syncLocationPermission(){
  try{
   princeAstroPermission=await navigator.permissions.query({name:"geolocation"});
   const apply=()=>{
+   if(chManualLocation||hasUrlToolOverride)return;
    if(princeAstroPermission.state==="granted"){
     chStatus.textContent="Location permission already allowed. Getting your current location automatically…";
     navigator.geolocation.getCurrentPosition(
@@ -553,7 +554,7 @@ function requestCurrentLocation(){
 document.getElementById("refreshChoghadiya").addEventListener("click",requestCurrentLocation);
 document.getElementById("applyChoghadiyaPlace").addEventListener("click",applyManualChoghadiyaPlace);
 document.addEventListener("visibilitychange",()=>{
- if(document.hidden)return;
+ if(document.hidden||chManualLocation)return;
  if(princeAstroPermission&&princeAstroPermission.state==="granted"){
   navigator.geolocation.getCurrentPosition(pos=>updateChoghadiya(pos,true),()=>{}, {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
   if(princeAstroWatchId===null)startLocationWatch();
