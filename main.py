@@ -799,10 +799,18 @@ def format_birthplace_display(location: dict[str, Any] | None, fallback: str) ->
     district = (address.get("state_district") or address.get("district") or address.get("county")
                 or properties.get("district") or properties.get("county"))
     state = address.get("state") or properties.get("state")
-    if not district and len(parts) >= 3:
-        district = parts[1]
-    if not state and len(parts) >= 2:
-        state = parts[-1]
+    known_countries = {"india", "united states", "united states of america", "usa", "canada", "united kingdom", "uk", "australia", "new zealand"}
+    has_country_suffix = bool(parts and parts[-1].casefold() in known_countries)
+    if has_country_suffix:
+        if not state and len(parts) >= 2:
+            state = parts[-2]
+        if not district and len(parts) >= 4:
+            district = parts[-3]
+    else:
+        if not district and len(parts) >= 3:
+            district = parts[1]
+        if not state and len(parts) >= 2:
+            state = parts[-1]
     result = []
     for value in (locality, district, state):
         if value and str(value).strip() and str(value).strip().casefold() not in {x.casefold() for x in result}:
