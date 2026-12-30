@@ -223,8 +223,8 @@ document.addEventListener("click",event=>{
 });
 function normalizePdfText(value){
  return String(value??"").normalize("NFC")
-  .replaceAll("3\\\\overline{HRT}","")
-  .replaceAll("3\\\\tilde{T}RT","")
+  .replaceAll("3\\overline{HRT}","")
+  .replaceAll("3\\tilde{T}RT","")
   .replaceAll("7/71","7/7")
   .replaceAll("0/11","0/1")
   .replaceAll("22.5/36 ~ I","22.5/36")
@@ -233,9 +233,9 @@ function normalizePdfText(value){
   .replaceAll("U ar Pradesh","Uttar Pradesh")
   .replaceAll("offse","offset")
   .replaceAll("उवाँ भाव","भाव संख्या")
-  .replace(/[\\u0A80-\\u0AFF]{2,}/g,"")
+  .replace(/[\u0A80-\u0AFF]{2,}/g,"")
   .replace(/[ ˙·•]{2,}/g,"·")
-  .replace(/[ \\t]{2,}/g," ")
+  .replace(/[ \t]{2,}/g," ")
   .trim();
 }
 function addPdfButton(target){
@@ -891,8 +891,8 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   addHeading("अष्टकूट गुण-मिलान का सार","h3");
   const total=document.createElement("p");total.innerHTML="<strong>Guna Milan: "+m.total+" / 36</strong>";out.appendChild(total);
   addText(matchingRoleLabel("male")+" — "+a.name+": "+m.moon_signs.male+" राशि · "+m.nakshatras.male+" नक्षत्र | "+matchingRoleLabel("female")+" — "+b.name+": "+m.moon_signs.female+" राशि · "+m.nakshatras.female+" नक्षत्र");
-  const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse;margin-top:12px";
-  const head=document.createElement("tr");["कूट","प्राप्त अंक","अधिकतम अंक","विवरण"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});table.appendChild(head);
+  const table=document.createElement("table");table.className="matching-pdf-table";const matchHead=document.createElement("thead"),matchBody=document.createElement("tbody");table.append(matchHead,matchBody);table.style.cssText="width:100%;border-collapse:collapse;margin-top:12px";
+  const head=document.createElement("tr");["कूट","प्राप्त अंक","अधिकतम अंक","विवरण"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});matchHead.appendChild(head);
   m.kootas.forEach(k=>{const tr=document.createElement("tr");[k.name,k.score,k.maximum,k.detail].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});matchBody.appendChild(tr)});out.appendChild(table);
   addText("गणना-परंपरा: "+(m.rule_set||"Muhurta Chintamani / Maniprabha Ashta Koota")+" · Lahiri अयनांश।");
   const nadiLabel=m.nadi_dosha?"सक्रिय पारंपरिक संकेत":m.nadi_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
