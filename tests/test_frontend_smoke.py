@@ -183,6 +183,24 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn("navigator.geolocation.getCurrentPosition", self.html)
         self.assertIn('fetch("/api/panchang?"+query.toString()', self.html)
 
+    def test_panchang_and_choghadiya_support_manual_and_url_location_overrides(self):
+        self.assertIn('id="choghadiyaManualPlace"', self.html)
+        self.assertIn('id="panchangManualPlace"', self.html)
+        self.assertIn('id="applyChoghadiyaPlace"', self.html)
+        self.assertIn('id="applyPanchangPlace"', self.html)
+        self.assertIn('/api/location/resolve?', self.html)
+        self.assertIn('const hasUrlToolOverride=', self.html)
+        self.assertIn('toolUrlParams.get("lat")', self.html)
+        self.assertIn('toolUrlParams.get("city")', self.html)
+        self.assertIn('if(chManualLocation)return;', self.html)
+        self.assertIn('function makeToolLocationKey(location)', self.html)
+        self.assertIn('target_date', self.html)
+        self.assertIn('Ahmedabad, Gujarat, India', self.html)
+        self.assertIn('Bhopal, Madhya Pradesh, India', self.html)
+        self.assertIn('Kochi, Kerala, India', self.html)
+        self.assertIn('Kolkata, West Bengal, India', self.html)
+        self.assertIn('cache:"no-store"', self.html)
+
     def test_each_matching_person_report_shows_own_birth_paya_and_timezone_audit(self):
         self.assertIn("person.birth_paya", self.html)
         self.assertIn("person.utc_datetime", self.html)
