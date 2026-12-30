@@ -98,7 +98,7 @@ function attachBirthplaceAutocomplete(inputId){
   const key=String(p.osm_key||"").toLowerCase();
   const code=String(p.feature_code||p.featureCode||"").toUpperCase();
   return (key==="place"&&allowedTypes.has(kind))||
-   (key==="boundary"&&kind==="administrative"&&(allowedTypes.has(String(p.place_type||p.admin_level_name||"").toLowerCase())||p.admin_level==="4"||p.admin_level==="5"))||
+   (key==="boundary"&&kind==="administrative"&&(allowedTypes.has(String(p.place_type||p.admin_level_name||"").toLowerCase())||String(p.admin_level)==="4"||String(p.admin_level)==="5"))||
    (!key&&allowedTypes.has(kind))||allowedFeatureCodes.has(code);
  };
  const coordsOf=feature=>feature.geometry?.coordinates||(
@@ -709,7 +709,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
  try{
   const male=payload("male"),female=payload("female"),matchRequestId=makeFreshRequestKey(male.name+"|"+female.name,male.birth_date+"|"+female.birth_date,male.birth_time+"|"+female.birth_time,male.place+"|"+female.place);
   const r=await fetch("/api/kundli-match",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Cache-Control":"no-cache","X-Request-ID":matchRequestId},body:JSON.stringify({male,female,request_id:matchRequestId})});
-  const data=await r.json();if(matchSequence!==matchingRequestSequence)return;if(!r.ok)throw new Error(data.detail||"Kundli matching failed");
+  const data=await r.json();if(matchSequence!==matchingRequestSequence)return;if(!r.ok)throw new Error(data.detail||"Kundli matching failed");if(data.male?.request_id!==male.request_id||data.female?.request_id!==female.request_id)return;
   const a=data.male,b=data.female,m=data.matching;out.replaceChildren();
   const addHeading=(text,level="h3")=>{const el=document.createElement(level);el.textContent=text;out.appendChild(el);return el;};
   const addText=(text)=>{const el=document.createElement("p");el.textContent=text;out.appendChild(el);return el;};
