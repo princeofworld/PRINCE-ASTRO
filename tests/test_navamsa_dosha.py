@@ -114,6 +114,44 @@ class NavamsaRegressionTests(unittest.TestCase):
         self.assertIn("degree_dms", d9["ascendant"])
         self.assertEqual([h["house"] for h in d9["houses"]], list(range(1, 13)))
         self.assertEqual(d9["seventh_house"]["house"], 7)
+        self.assertEqual(d9["ascendant"]["house"], 1)
+        self.assertEqual(d9["moon_house"], next(p["house"] for p in d9["planets"] if p["name"] == "चंद्र"))
+        self.assertTrue(d9["rahu_ketu_axis"]["opposite"])
+        self.assertEqual(d9["rahu_ketu_axis"]["separation_houses"], 7)
+        self.assertEqual(
+            (d9["rahu_ketu_axis"]["ketu_house"] - d9["rahu_ketu_axis"]["rahu_house"]) % 12,
+            6,
+        )
+
+    def test_d9_node_axis_is_opposite_across_varied_birth_longitudes(self):
+        for ascendant in (0.0, 27.3, 91.7, 179.999, 245.2, 359.999):
+            planets = [
+                {"name": name, "longitude": longitude, "retrograde": False}
+                for name, longitude in [
+                    ("सूर्य", 12.0), ("चंद्र", 73.2), ("मंगल", 121.4),
+                    ("बुध", 149.8), ("गुरु", 188.0), ("शुक्र", 211.3),
+                    ("शनि", 301.0), ("राहु", 359.7), ("केतु", 179.7),
+                ]
+            ]
+            d9 = main.build_navamsa_chart(planets, ascendant)
+            self.assertEqual(
+                (d9["rahu_ketu_axis"]["ketu_house"] - d9["rahu_ketu_axis"]["rahu_house"]) % 12,
+                6,
+            )
+            self.assertEqual(d9["ascendant"]["house"], 1)
+            self.assertEqual(
+                d9["moon_house"],
+                next(p["house"] for p in d9["planets"] if p["name"] == "चंद्र"),
+            )
+
+    def test_boundary_note_is_dynamic_and_only_near_a_pada_boundary(self):
+        self.assertIsNone(main.nakshatra_boundary_note(51.95))
+        boundary = main.nakshatra_boundary_note(50.0)
+        self.assertIsNotNone(boundary)
+        self.assertAlmostEqual(boundary["longitude"], 50.0)
+        self.assertIn(boundary["nakshatra"], boundary["text"])
+        self.assertIn("चरण", boundary["text"])
+        self.assertLessEqual(boundary["distance_to_boundary_degrees"], 0.05)
 
     def test_manglik_dosha_report_includes_d9_cross_check(self):
         planets = [
