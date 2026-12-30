@@ -49,6 +49,12 @@ class ChaldeanNumerologyTests(unittest.TestCase):
         self.assertEqual(result["namank"]["normalized_name"], "AB")
         self.assertEqual(result["namank"]["raw"], 3)
 
+    def test_namank_exposes_compound_total_and_single_digit_reduction(self):
+        result = calculate_chaldean("2000-01-01", "PPPPA")
+        self.assertEqual(result["namank"]["raw"], 33)
+        self.assertEqual(result["namank"]["value"], 33)
+        self.assertEqual(result["namank"]["reduced_value"], 6)
+
     def test_empty_name_is_a_valid_zero_sum(self):
         result = calculate_chaldean("2000-01-01", " --  ")
         self.assertEqual(result["namank"]["raw"], 0)
