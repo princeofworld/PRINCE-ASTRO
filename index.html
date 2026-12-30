@@ -400,7 +400,7 @@ function renderChoghadiya(data,placeLabel=""){
  const note=document.createElement("p");note.className="notice";note.textContent=data.note;chContent.appendChild(note);
 }
 const toolUrlParams=new URLSearchParams(window.location.search);
-const urlToolDate=(toolUrlParams.get("date")||toolUrlParams.get("target_date")||"").match(/^\\d{4}-\\d{2}-\\d{2}$/)?.[0]||"";
+const urlToolDate=(toolUrlParams.get("date")||toolUrlParams.get("target_date")||"").match(/^\d{4}-\d{2}-\d{2}$/)?.[0]||"";
 const rawUrlLat=toolUrlParams.get("lat")||toolUrlParams.get("latitude");
 const rawUrlLon=toolUrlParams.get("lon")||toolUrlParams.get("lng")||toolUrlParams.get("longitude");
 const urlToolCity=(toolUrlParams.get("city")||toolUrlParams.get("location")||"").trim();
