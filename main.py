@@ -337,7 +337,7 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
             " D9 में मंगल भाव: " + ", ".join(
                 f"{label}: {house}वाँ" for label, house in d9_manglik_placements.items()
             ) + ("; D9 में भी सूचीबद्ध भाव-संकेत है।" if d9_manglik else "; D9 में सूचीबद्ध भाव-संकेत दोहराया नहीं गया।")
-            if d9_manglik_placements else " D9 गणना उपलब्ध नहीं।"
+            if d9_manglik_placements else ""
         )
         candidate_summary = (
             " संभावित शमन-संकेत: " + "; ".join(manglik_cancellation_candidates) + "."
