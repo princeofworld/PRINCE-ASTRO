@@ -273,6 +273,10 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
         and isinstance(navamsa["ascendant"].get("sign_index"), int)
         and isinstance(supplied_d9_planets, list)
         and d9_planet_names.issubset({p.get("name") for p in supplied_d9_planets if isinstance(p, dict)})
+        and all(
+            isinstance(p, dict) and isinstance(p.get("sign_index"), int)
+            for p in supplied_d9_planets if isinstance(p, dict)
+        )
         and isinstance(navamsa.get("houses"), list)
         and len(navamsa["houses"]) == 12
     )
