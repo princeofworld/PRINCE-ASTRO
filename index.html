@@ -796,6 +796,73 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
   status.textContent="जन्म राशि: "+data.moon.sign+" · नक्षत्र: "+data.moon.nakshatra.name+" · चरण: "+data.moon.nakshatra.pada;
   add("p","जन्म स्थान: "+data.resolved_place+" · समय क्षेत्र: "+data.timezone+" · चंद्रमा का निरयन अंश: "+data.moon.longitude.toFixed(6)+"°");
   add("h3","जन्म नक्षत्र-पाद से मुख्य नामकरण अक्षर");
+  const mainTile=document.createElement("div");
+  mainTile.style.cssText="border:2px solid var(--gold);border-radius:14px;padding:14px;text-align:center;background:#80643c24;margin:12px 0";
+  const mainLabel=document.createElement("small");mainLabel.textContent="मुख्य नामाक्षर · जन्म का वास्तविक नक्षत्र-पाद";mainLabel.style.cssText="display:block;color:var(--gold2);font-weight:800";
+  const mainValue=document.createElement("strong");mainValue.textContent=data.naming_syllable.devanagari+" · "+data.naming_syllable.romanized;mainValue.style.cssText="display:block;font-size:clamp(28px,7vw,40px);color:var(--gold2);line-height:1.5";
+  mainTile.append(mainLabel,mainValue);out.appendChild(mainTile);
+  add("h3","जन्म चंद्र राशि के 9 पारंपरिक नामाक्षर विकल्प");
+  add("p","मुख्य अक्षर नक्षत्र के वास्तविक चरण से है। नीचे उसी जन्म चंद्र राशि के पारंपरिक नामाक्षर विकल्प हैं।");
+  const rashiGrid=document.createElement("div");
+  rashiGrid.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 18px";
+  (data.rashi_naming_syllables||[]).forEach(item=>{
+   const tile=document.createElement("div");
+   const matchesMain=item.devanagari===data.naming_syllable.devanagari;
+   tile.style.cssText="border:1px solid "+(matchesMain?"var(--gold)":"var(--line)")+";border-radius:12px;padding:12px 5px;text-align:center;background:"+(matchesMain?"#80643c24":"#ffffff08");
+   const syllable=document.createElement("strong");syllable.textContent=item.devanagari;syllable.style.cssText="display:block;font-size:clamp(22px,5vw,30px);color:var(--gold2);line-height:1.5";
+   const roman=document.createElement("small");roman.textContent=item.romanized;roman.style.cssText="display:block;color:var(--muted)";
+   const label=document.createElement("small");label.textContent=matchesMain?"मुख्य अक्षर भी":"राशि विकल्प";label.style.cssText="display:block;color:"+(matchesMain?"var(--gold2)":"var(--muted)")+";font-weight:750;margin-top:4px";
+   tile.append(syllable,roman,label);rashiGrid.appendChild(tile);
+  });
+  out.appendChild(rashiGrid);
+  add("p","नामकरण अक्षर जन्म के चंद्र नक्षत्र और चरण से निर्धारित होते हैं; दर्ज नाम से नहीं।");
+ }catch(error){
+  status.textContent="जन्म राशि की गणना नहीं हो सकी। जन्म स्थान (गाँव/शहर, राज्य, देश) और सही स्थानीय जन्म समय जाँचकर दोबारा प्रयास करें।";
+ }
+});
+
+// Avkahada Chakra: isolated UI handler; existing tools and GPS flows remain unchanged.
+document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const out=document.getElementById("avkahadaResult");
+ out.className="result show";
+ out.textContent="Calculating Moon position and naming syllable…";
+ const value=id=>document.getElementById(id).value.trim();
+ const payload={
+  birth_date:value("avDob"),
+  birth_time:value("avTob")||null,
+  place:value("avPlace"),
+  latitude:document.getElementById("avPlace").dataset.geoLat?Number(document.getElementById("avPlace").dataset.geoLat):null,
+  longitude:document.getElementById("avPlace").dataset.geoLon?Number(document.getElementById("avPlace").dataset.geoLon):null,
+  time_is_approximate:document.getElementById("avApprox").checked
+ };
+ try{
+  const response=await fetch("/api/avkahada",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const data=await response.json();
+  if(!response.ok){
+   const detail=data.detail;
+   const message=Array.isArray(detail)
+    ? detail.map(item=>typeof item==="string"?item:[Array.isArray(item.loc)?item.loc.join("."):"",item.msg||JSON.stringify(item)].filter(Boolean).join(": ")).join("; ")
+    : typeof detail==="string"?detail
+    : detail&&typeof detail==="object"?JSON.stringify(detail)
+    : "Avkahada calculation failed";
+   throw new Error(message);
+  }
+  out.replaceChildren();
+  const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;out.appendChild(el);return el;};
+  add("h3","Avkahada Chakra — Naming Letter");
+  add("p","चंद्र राशि: "+data.moon.sign+" · Nakshatra: "+data.moon.nakshatra.name+" ("+data.moon.nakshatra.number+"/27) · Pada: "+data.moon.nakshatra.pada);
+  if(data.birth_paya){
+   add("h3","जन्म पाया · "+data.birth_paya.name+" ("+data.birth_paya.english+")");
+   add("p","धातु: "+data.birth_paya.metal+" · लग्न: "+data.birth_paya.lagna_sign+" · चंद्र राशि: "+data.birth_paya.moon_sign+" · लग्न से चंद्र: "+data.birth_paya.moon_house_from_lagna+"वाँ भाव।");
+   add("p",data.birth_paya.method+" "+data.birth_paya.note);
+  }else{
+   add("p","जन्म पाया निकालने के लिए जन्मस्थान के निर्देशांक उपलब्ध नहीं हुए; सही गाँव/शहर और राज्य सहित स्थान दर्ज करें।");
+  }
+  const letter=add("h2",data.naming_syllable.devanagari+" · "+data.naming_syllable.romanized);
+  letter.style.cssText="font-size:clamp(30px,7vw,48px);color:var(--gold2);margin:14px 0";
+  add("h3",data.moon.sign+" के 9 पारंपरिक अक्षर (मुख्य: "+data.naming_syllable.devanagari+")");
+  add("p","मुख्य अक्षर जन्म के वास्तविक चंद्र नक्षत्र-पाद से निकला है। इसके साथ चंद्र राशि के सभी 9 पारंपरिक नामाक्षर दिए गए हैं। राशि की सूची में मुख्य अक्षर दोबारा आ सकता है; उसे अलग विकल्प न समझें। क्षेत्रीय पंचांगों में कुछ ध्वनियों के रूपांतर मिलते हैं।");
   add("h3","चंद्र राशि के 9 पारंपरिक नामाक्षर");
   const rashiGrid=document.createElement("div");
   rashiGrid.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 18px";
