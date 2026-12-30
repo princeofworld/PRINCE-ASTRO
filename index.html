@@ -551,7 +551,8 @@ function requestPanchangLocation(){
 document.getElementById("refreshPanchang").addEventListener("click",requestPanchangLocation);
 
 
-document.getElementById("birthForm").addEventListener("submit",async e=>{e.preventDefault();const out=document.getElementById("result");const dobText=document.getElementById("dob").value.trim();const match=dobText.match(/^([0-9]{2})\/([0-9]{2})\/([0-9]{4})$/);if(!match){out.className="result show";out.textContent="Enter your date of birth as DD/MM/YYYY, for example 28/12/2000.";return;}const day=Number(match[1]),month=Number(match[2]),year=Number(match[3]);const checkDate=new Date(Date.UTC(year,month-1,day));if(checkDate.getUTCFullYear()!==year||checkDate.getUTCMonth()!==month-1||checkDate.getUTCDate()!==day||year<1800||new Date(Date.UTC(year,month-1,day))>new Date()){out.className="result show";out.textContent="Please enter a valid date of birth in DD/MM/YYYY format.";return;}out.className="result show";out.textContent="Calculating your birth chart…";const addReportHeading=(text)=>{const el=document.createElement("h4");el.textContent=text;el.style.color="var(--gold2)";out.appendChild(el);return el;};const addReportText=(text)=>{const el=document.createElement("p");el.textContent=String(text??"");out.appendChild(el);return el;};const payload={name:document.getElementById("fullname").value.trim(),gender:({"Male":"पुरुष","Female":"महिला","Other":"अन्य"})[document.getElementById("gender").value]||null,birth_date:year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"),birth_time:document.getElementById("tob").value,place:document.getElementById("place").value.trim(),latitude:document.getElementById("place").dataset.geoLat?Number(document.getElementById("place").dataset.geoLat):null,longitude:document.getElementById("place").dataset.geoLon?Number(document.getElementById("place").dataset.geoLon):null};try{const response=await fetch("/api/kundli",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Cache-Control":"no-cache"},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.detail||"Could not generate birth chart");out.replaceChildren();
+let birthChartRequestId=0;
+document.getElementById("birthForm").addEventListener("submit",async e=>{e.preventDefault();const requestId=++birthChartRequestId;const out=document.getElementById("result");const dobText=document.getElementById("dob").value.trim();const match=dobText.match(/^([0-9]{2})\/([0-9]{2})\/([0-9]{4})$/);if(!match){out.className="result show";out.textContent="Enter your date of birth as DD/MM/YYYY, for example 28/12/2000.";return;}const day=Number(match[1]),month=Number(match[2]),year=Number(match[3]);const checkDate=new Date(Date.UTC(year,month-1,day));if(checkDate.getUTCFullYear()!==year||checkDate.getUTCMonth()!==month-1||checkDate.getUTCDate()!==day||year<1800||new Date(Date.UTC(year,month-1,day))>new Date()){out.className="result show";out.textContent="Please enter a valid date of birth in DD/MM/YYYY format.";return;}out.className="result show";out.textContent="Calculating your birth chart…";const addReportHeading=(text)=>{const el=document.createElement("h4");el.textContent=text;el.style.color="var(--gold2)";out.appendChild(el);return el;};const addReportText=(text)=>{const el=document.createElement("p");el.textContent=String(text??"");out.appendChild(el);return el;};const payload={name:document.getElementById("fullname").value.trim(),gender:({"Male":"पुरुष","Female":"महिला","Other":"अन्य"})[document.getElementById("gender").value]||null,birth_date:year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"),birth_time:document.getElementById("tob").value,place:document.getElementById("place").value.trim(),latitude:document.getElementById("place").dataset.geoLat?Number(document.getElementById("place").dataset.geoLat):null,longitude:document.getElementById("place").dataset.geoLon?Number(document.getElementById("place").dataset.geoLon):null};try{const response=await fetch("/api/kundli",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Cache-Control":"no-cache"},body:JSON.stringify(payload)});const data=await response.json();if(requestId!==birthChartRequestId)return;if(!response.ok)throw new Error(data.detail||"Could not generate birth chart");out.replaceChildren();
 out.className="result show birth-report";
 const make=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined&&value!==null)n.textContent=String(value);if(cls)n.className=cls;return n;};
 const section=(heading)=>{const box=make("section",undefined,"bc-card");box.appendChild(make("h4",heading));out.appendChild(box);return box;};
@@ -783,8 +784,10 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
 });
 
 // Avkahada Chakra: isolated UI handler; existing tools and GPS flows remain unchanged.
+let avkahadaRequestId=0;
 document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
  event.preventDefault();
+ const requestId=++avkahadaRequestId;
  const out=document.getElementById("avkahadaResult");
  out.className="result show";
  out.textContent="Calculating Moon position and naming syllable…";
@@ -800,6 +803,7 @@ document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
  try{
   const response=await fetch("/api/avkahada",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Cache-Control":"no-cache"},body:JSON.stringify(payload)});
   const data=await response.json();
+  if(requestId!==avkahadaRequestId)return;
   if(!response.ok){
    const detail=data.detail;
    const message=Array.isArray(detail)
