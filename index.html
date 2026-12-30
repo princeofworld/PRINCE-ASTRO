@@ -291,7 +291,7 @@ function addPdfButton(target){
    clone.style.cssText="display:block;width:186mm;max-width:186mm;min-height:20mm;margin:0;padding:0;background:#fff;color:#202124;font-family:'Noto Sans Devanagari','Noto Sans',Arial,sans-serif;font-size:10pt;line-height:1.48;visibility:visible;opacity:1";
    const pdfMount=document.createElement("div");
    pdfMount.setAttribute("aria-hidden","true");
-   pdfMount.style.cssText="position:fixed;left:0;top:0;width:186mm;max-width:186mm;z-index:-1;pointer-events:none;background:#fff;overflow:visible;display:block";
+   pdfMount.style.cssText="position:fixed;left:0;top:0;width:186mm;max-width:186mm;z-index:2147483000;pointer-events:none;background:#fff;overflow:visible;display:block";
    pdfMount.appendChild(clone);
    document.body.appendChild(pdfMount);
    const reportName=(target.querySelector("h3")?.textContent||"PRINCE ASTRO Report").replace(/[<>]/g,"").replace(/[^\\p{L}\\p{N} _-]/gu,"").trim().slice(0,70)||"PRINCE ASTRO Report";
