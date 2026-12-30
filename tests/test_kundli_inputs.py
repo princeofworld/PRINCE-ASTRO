@@ -75,6 +75,40 @@ class KundliInputIsolationTests(unittest.TestCase):
             self.calculate("A", None, date(2099, 1, 1), time(6, 30))
 
 
+    def test_birthplace_display_uses_locality_district_state_without_postcode(self):
+        location = {
+            "display_name": "Village, 502110, Medak, Telangana, India",
+            "address": {
+                "village": "Village",
+                "state_district": "Medak",
+                "state": "Telangana",
+                "postcode": "502110",
+                "country": "India",
+            },
+        }
+        self.assertEqual(
+            main.format_birthplace_display(location, "Village, Medak, Telangana, India"),
+            "Village, Medak, Telangana",
+        )
+
+    def test_birthplace_fallback_omits_country_and_pincode(self):
+        self.assertEqual(
+            main.format_birthplace_display({}, "Medak, Telangana, India, 502110"),
+            "Medak, Telangana",
+        )
+
+    def test_request_id_is_echoed_for_per_request_cache_isolation(self):
+        first = self.calculate("A", None, date(1993, 9, 8), time(6, 30))
+        request = main.KundliRequest(
+            name="A", birth_date=date(1993, 9, 8), birth_time=time(6, 30),
+            place="Test birthplace", request_id="request-unique-1",
+            latitude=25.73, longitude=73.60,
+        )
+        with patch("main.resolve_timezone", return_value="Asia/Kolkata"):
+            response = main.create_kundli(request)
+        self.assertEqual(response["request_id"], "request-unique-1")
+        self.assertEqual(first["planets"], response["planets"])
+
 if __name__ == "__main__":
     unittest.main()
 
