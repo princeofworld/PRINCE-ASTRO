@@ -221,6 +221,23 @@ document.addEventListener("click",event=>{
  event.preventDefault();
  openAstroTool(trigger.dataset.openTool);
 });
+function normalizePdfText(value){
+ return String(value??"").normalize("NFC")
+  .replaceAll("3\\\\overline{HRT}","")
+  .replaceAll("3\\\\tilde{T}RT","")
+  .replaceAll("7/71","7/7")
+  .replaceAll("0/11","0/1")
+  .replaceAll("22.5/36 ~ I","22.5/36")
+  .replaceAll("Capricom","Capricorn")
+  .replaceAll("Sagi arius","Sagittarius")
+  .replaceAll("U ar Pradesh","Uttar Pradesh")
+  .replaceAll("offse","offset")
+  .replaceAll("उवाँ भाव","भाव संख्या")
+  .replace(/[\\u0A80-\\u0AFF]{2,}/g,"")
+  .replace(/[ ˙·•]{2,}/g,"·")
+  .replace(/[ \\t]{2,}/g," ")
+  .trim();
+}
 function addPdfButton(target){
  if(!target||target.querySelector(".pdf-report-btn"))return;
  const b=document.createElement("button");b.type="button";b.className="primary pdf-report-btn";b.textContent="Print / Save PDF";b.style.cssText="margin-top:14px;width:100%";
