@@ -139,6 +139,9 @@ class FrontendSmokeTests(unittest.TestCase):
 
     def test_birth_chart_report_is_compact_and_keeps_calculation_sections(self):
         self.assertIn('renderBirthChartDoshas(out,data)', self.html)
+        birth_handler = self.html[self.html.index('document.getElementById("birthForm")'):self.html.index('function hindiOrdinalForReport')]
+        self.assertIn('const addReportHeading=(text)=>', birth_handler)
+        self.assertIn('const addReportText=(text)=>', birth_handler)
         self.assertIn('दोषों की संक्षिप्त गणितीय जाँच', self.html)
         self.assertIn('12 भाव / Twelve Houses (D1 Whole-Sign Chart)', self.html)
         self.assertIn('नवांश D9 — पूरी ग्रह स्थिति', self.html)
