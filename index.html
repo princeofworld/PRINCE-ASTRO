@@ -334,7 +334,9 @@ function renderChartDoshas(parent,chart,label){
  heading.textContent=label+" — जन्मकुंडली के दोष संकेत";
  heading.style.color="var(--gold2)";
  parent.appendChild(heading);
- (assessment.items||[]).filter(item=>!(/मंगल\s*दोष|manglik/i.test(String(item.name||"")))).forEach(item=>{
+  const seenDoshas=new Set();
+  (assessment.items||[]).filter(item=>!(/मंगल\s*दोष|manglik/i.test(String(item.name||"")))).forEach(item=>{
+   const key=String(item.name||"").trim()+"|"+String(item.reason||"").trim();if(seenDoshas.has(key))return;seenDoshas.add(key);
   const block=document.createElement("section");block.className="pdf-keep-block";block.style.cssText="margin:8px 0;break-inside:avoid;page-break-inside:avoid";
   const p=document.createElement("p");
   p.textContent=item.name+" — "+item.status+"। "+item.reason;
@@ -907,7 +909,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   const table=document.createElement("table");table.className="matching-pdf-table";const matchHead=document.createElement("thead"),matchBody=document.createElement("tbody");table.append(matchHead,matchBody);table.style.cssText="width:100%;border-collapse:collapse;margin-top:12px";
   const head=document.createElement("tr");["कूट","प्राप्त अंक","अधिकतम अंक","विवरण"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});matchHead.appendChild(head);
   m.kootas.forEach(k=>{const tr=document.createElement("tr");[k.name,k.score,k.maximum,k.detail].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});matchBody.appendChild(tr)});out.appendChild(table);
-  addText("गणना-परंपरा: "+(m.rule_set||"Muhurta Chintamani / Maniprabha Ashta Koota")+" · Lahiri अयनांश।");
+   // गणना-पद्धति पहले ही प्रत्येक व्यक्ति के विवरण में दी गई है।
   const nadiLabel=m.nadi_dosha?"सक्रिय पारंपरिक संकेत":m.nadi_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
   const bhakootLabel=m.bhakoot_dosha?"सक्रिय पारंपरिक संकेत":m.bhakoot_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
   addText("नाड़ी दोष-स्थिति: "+nadiLabel+" (मूल अंक "+(m.nadi_score??(m.nadi_dosha_present?0:8))+"/8)। भकूट दोष-स्थिति: "+bhakootLabel+" (मूल अंक "+(m.bhakoot_score??(m.bhakoot_dosha_present?0:7))+"/7)।");
