@@ -201,8 +201,8 @@ class FrontendSmokeTests(unittest.TestCase):
 
     def test_birth_chart_manglik_labels_and_d9_claims_are_guarded(self):
         self.assertIn('मंगल, लग्न से / Mars from Ascendant', (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8"))
-        self.assertIn('assessment.navamsa_review?.available && chart.navamsa', self.html)
-        self.assertIn('data.navamsa.ascendant&&Array.isArray(data.navamsa.planets)', self.html)
+        self.assertIn('assessment.navamsa_review?.available && isCompleteD9Chart(chart.navamsa)', self.html)
+        self.assertIn('if(isCompleteD9Chart(data.navamsa))', self.html)
 
     def test_birth_chart_request_uses_unique_request_id_and_no_store(self):
         self.assertIn('const requestKey=(crypto.randomUUID?', self.html)
