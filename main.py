@@ -1433,6 +1433,21 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
         _koota("भकूट / Bhakoot", bhakoot, 7, "2/12, 5/9 और 6/8 संबंधों की जाँच; दोष-भंग अलग दिखाया गया है।"),
         _koota("नाड़ी / Nadi", 0.0 if nadi_same else 8.0, 8, "आदि, मध्य और अंत्य नाड़ी; पारंपरिक अपवाद अलग जाँचे गए हैं।"),
     ]
+    koota_rules = {
+        "वर्ण / Varna": ("वर का वर्ण वर्ग वधू के समान या उससे ऊपर: 1/1; अन्यथा 0/1।", "दिशात्मक वर→वधू वर्ण तुलना; कोई अतिरिक्त अपवाद लागू नहीं किया गया।"),
+        "वश्य / Vashya": ("वधू की वश्य श्रेणी पंक्ति और वर की श्रेणी स्तंभ वाली घोषित राशि-वर्ग तालिका।", "इस तालिका में अलग दोष-भंग लागू नहीं; score matrix से सीधे आता है।"),
+        "तारा / Tara": ("दोनों दिशाओं में जन्म नक्षत्र से नवतारा गणना; शेष 3, 5, 7 अशुभ; प्रत्येक दिशा 1.5 अंक।", "दोनों दिशाओं के अंक अलग जोड़े गए; अतिरिक्त अपवाद लागू नहीं।"),
+        "योनि / Yoni": ("14 पशु-वर्गों की 14×14 अनुकूलता तालिका; वधू पंक्ति और वर स्तंभ।", "तालिका के मैत्री/सम/शत्रु अंक ही लागू; अलग दोष-भंग नहीं।"),
+        "गण / Gana": ("27 नक्षत्रों के देव/मनुष्य/राक्षस वर्गों की दिशात्मक score matrix।", "समान चंद्र राशि पर अलग नक्षत्र या परस्पर मित्र राशि-स्वामी के घोषित अपवाद जाँचे गए।"),
+        "मैत्री / Graha Maitri": ("दोनों चंद्र राशियों के स्वामियों की पारस्परिक नैसर्गिक मित्रता; दोनों दिशाओं के संबंध से 0–5 अंक।", "एक ही स्वामी को 5 अंक; अन्यथा दोनों दिशाओं की मित्रता-सारणी।"),
+        "भकूट / Bhakoot": ("चंद्र राशियों के 2/12, 5/9, 6/8 संबंध दोष-सूचक; अन्य संबंध 7/7।", "नाड़ी समान न होने पर समान स्वामी, परस्पर मित्र स्वामी, पूर्ण तारा और चयनित वश्य अपवाद जाँचे गए।"),
+        "नाड़ी / Nadi": ("27 नक्षत्रों के आदि/मध्य/अंत्य वर्ग; समान नाड़ी पर मूल अंक 0/8, अलग नाड़ी पर 8/8।", "समान चंद्र राशि पर अलग नक्षत्र, समान नक्षत्र पर अलग चरण, अथवा समान नक्षत्र पर अलग चंद्र राशि के घोषित अपवाद जाँचे गए।"),
+    }
+    for item in items:
+        rule, exception_check = koota_rules[item["name"]]
+        item["rule"] = rule
+        item["exception_check"] = exception_check
+        item["d9_note"] = "D9 केवल सहायक cross-check है; इस कूट के मूल अंक/अपवाद नहीं बदलता।"
     total = round(sum(x["score"] for x in items), 1)
     dosha_findings = []
     if yoni == 0:
@@ -1459,7 +1474,11 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
     return {
         "total":total, "maximum":36, "kootas":items, "dosha_findings":dosha_findings,
         "interpretation":"यह Muhurta Chintamani / Maniprabha पर आधारित एक घोषित अष्टकूट परंपरा का स्कोर है। अन्य पंचांगों और ग्रंथ-परंपराओं में कुछ तालिकाएँ तथा दोष-भंग नियम अलग हो सकते हैं। कुल अंक किसी रिश्ते की सफलता या असफलता का निश्चित निर्णय नहीं हैं।",
-        "method":"Muhurta Chintamani / Maniprabha-style directional tables; groom=male input, bride=female input; whole-sign Vashya classes.",
+        "method":"Muhurta Chintamani / Maniprabha Ashta Koota; Lahiri sidereal Moon positions; groom=male input, bride=female input; whole-sign Vashya classes.",
+        "rule_set":"Muhurta Chintamani / Maniprabha Ashta Koota + Lahiri ayanamsha",
+        "nadi_score":0.0 if nadi_same else 8.0,
+        "bhakoot_score":bhakoot,
+        "d9_policy":"D9 is a separate qualitative cross-check and never modifies the 36-point Ashta Koota score.",
         "moon_signs":{"male":SIGNS[mmoon],"female":SIGNS[fmoon]},
         "nakshatras":{"male":male["moon_nakshatra"]["name"],"female":female["moon_nakshatra"]["name"]},
         "yoni_animals":{"male":groom_yoni,"female":bride_yoni},
