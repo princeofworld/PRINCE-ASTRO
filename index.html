@@ -561,7 +561,7 @@ document.addEventListener("visibilitychange",()=>{
   navigator.geolocation.getCurrentPosition(pos=>updateChoghadiya(pos,true),()=>{}, {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
  }
 });
-if(hasUrlToolOverride){applyUrlToolLocation().catch(error=>{chStatus.textContent="URL location override failed: "+error.message;panchangStatus.textContent="URL location override failed: "+error.message;});}else{syncLocationPermission();}
+
 
 const panchangStatus=document.getElementById("panchangStatus");
 const panchangContent=document.getElementById("panchangContent");
@@ -651,6 +651,7 @@ function requestPanchangLocation(){
 }
 document.getElementById("refreshPanchang").addEventListener("click",requestPanchangLocation);
 document.getElementById("applyPanchangPlace").addEventListener("click",applyManualPanchangPlace);
+if(hasUrlToolOverride){applyUrlToolLocation().catch(error=>{chStatus.textContent="URL location override failed: "+error.message;panchangStatus.textContent="URL location override failed: "+error.message;});}else{syncLocationPermission();}
 
 
 let birthChartRequestId=0;
