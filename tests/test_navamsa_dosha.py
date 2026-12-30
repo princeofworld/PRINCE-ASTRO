@@ -178,6 +178,18 @@ class NavamsaRegressionTests(unittest.TestCase):
         self.assertEqual(report["rule_parameters"]["grahan_orb_degrees"], 12)
 
 
+    def test_duplicate_dosha_keys_are_rendered_only_once(self):
+        planets = self.sample_planets()
+        with patch("main._angle_distance", return_value=1.0):
+            report = main.build_kundli_dosha_assessment(
+                {"traditional_indicator": False, "placements": {}}, planets, 0
+            )
+        names = [item["name"] for item in report["items"]]
+        self.assertEqual(names.count("अंगारक योग"), 1)
+        self.assertEqual(names.count("मंगल-केतु युति का संकेत"), 0)
+        self.assertEqual(names.count("श्रापित योग"), 1)
+        self.assertEqual(names.count("शनि-केतु युति का संकेत"), 0)
+
     def test_manglik_labels_name_mars_as_the_planet_being_counted(self):
         planets = self.sample_planets()
         result = main.manglik_assessment(planets, 0)
