@@ -98,7 +98,7 @@ function attachBirthplaceAutocomplete(inputId){
   const key=String(p.osm_key||"").toLowerCase();
   const code=String(p.feature_code||p.featureCode||"").toUpperCase();
   return (key==="place"&&allowedTypes.has(kind))||
-   (key==="boundary"&&kind==="administrative"&&allowedTypes.has(String(p.place_type||p.admin_level_name||"").toLowerCase()))||
+   (key==="boundary"&&kind==="administrative"&&(allowedTypes.has(String(p.place_type||p.admin_level_name||"").toLowerCase())||p.admin_level==="4"||p.admin_level==="5"))||
    (!key&&allowedTypes.has(kind))||allowedFeatureCodes.has(code);
  };
  const coordsOf=feature=>feature.geometry?.coordinates||(
@@ -170,7 +170,8 @@ function attachBirthplaceAutocomplete(inputId){
      if(!primary)return;
      const district=p.district||p.city_district||p.state_district||p.admin2_name||p.admin2||p.county||"";
      const state=p.state||p.admin1||"";
-     const parts=[primary,district,state].map(v=>String(v||"").trim()).filter((v,i,a)=>v&&a.findIndex(x=>x.toLocaleLowerCase()===v.toLocaleLowerCase())===i);
+     const cleanPart=v=>String(v||"").replace(/\b\d{5,6}\b/g,"").trim();
+     const parts=[primary,district,state].map(cleanPart).filter((v,i,a)=>v&&a.findIndex(x=>x.toLocaleLowerCase()===v.toLocaleLowerCase())===i);
      if(!parts.length)return;
      const label=parts.join(", ");
      const uniqueKey=label.toLocaleLowerCase()+"|"+Number(coords[1]).toFixed(4)+"|"+Number(coords[0]).toFixed(4);
