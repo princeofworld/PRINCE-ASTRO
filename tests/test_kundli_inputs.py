@@ -106,7 +106,10 @@ class KundliInputIsolationTests(unittest.TestCase):
         )
         with patch("main.resolve_timezone", return_value="Asia/Kolkata"):
             response = main.create_kundli(request)
+        with patch("main.resolve_timezone", return_value="Asia/Kolkata"):
+            second_response = main.create_kundli(request)
         self.assertEqual(response["request_id"], "request-unique-1")
+        self.assertNotEqual(response["cache_key"], second_response["cache_key"])
         self.assertEqual(first["planets"], response["planets"])
 
 if __name__ == "__main__":
