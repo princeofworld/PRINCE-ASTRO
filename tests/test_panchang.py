@@ -24,6 +24,13 @@ class PanchangRegressionTests(unittest.TestCase):
             self.assertGreater(end, sunrise)
             self.assertLess(end, sunrise + timedelta(hours=48))
 
+    def test_tithi_full_moon_and_new_moon_names_match_their_paksha(self):
+        full_moon = main.calculate_tithi(0.0, 168.0)
+        new_moon = main.calculate_tithi(0.0, 348.0)
+        self.assertEqual((full_moon["paksha"], full_moon["name"]), ("शुक्ल पक्ष", "पूर्णिमा"))
+        self.assertEqual((new_moon["paksha"], new_moon["name"]), ("कृष्ण पक्ष", "अमावस्या"))
+        self.assertNotIn("/", full_moon["name"] + new_moon["name"])
+
     def test_panchang_yoga_and_karana_tables_have_expected_lengths(self):
         self.assertEqual(len(main.PANCHANG_YOGA_NAMES), 27)
         self.assertEqual(len(main.KARANA_MOVABLE_NAMES), 7)
