@@ -26,8 +26,8 @@ class AshtakootaRegressionTests(unittest.TestCase):
         ]
         result = main.manglik_assessment(planets, 0)
         self.assertEqual(result["mars_house_from_lagna"], 4)
-        self.assertEqual(result["placements"]["चंद्र / Moon"], 4)
-        self.assertEqual(result["placements"]["शुक्र / Venus"], 8)
+        self.assertEqual(result["placements"]["मंगल, चंद्र से / Mars from Moon"], 4)
+        self.assertEqual(result["placements"]["मंगल, शुक्र से / Mars from Venus"], 8)
         self.assertTrue(result["traditional_indicator"])
 
     def test_manglik_screening_can_report_no_traditional_position(self):
