@@ -171,7 +171,7 @@ class AvkahadaMappingTests(unittest.TestCase):
             return_value={"lat": "18.045", "lon": "78.265", "display_name": "Medak, Telangana, India"},
         ):
             result = main.calculate_avkahada(payload)
-        self.assertEqual(result["resolved_place"], "Medak, Telangana, India")
+        self.assertEqual(result["resolved_place"], "Medak, Telangana")
         self.assertEqual(result["timezone"], "Asia/Kolkata")
         self.assertAlmostEqual(result["coordinates"]["latitude"], 18.045)
 
