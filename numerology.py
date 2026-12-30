@@ -79,6 +79,7 @@ def calculate_chaldean(
     ]
     namank_raw = sum(item["value"] for item in namank_letters)
     namank_value, namank_master = _reduce_number(namank_raw, master_rule)
+    namank_single_digit, _ = _reduce_number(namank_raw, "reduce")
 
     return {
         "moolank": {
@@ -95,6 +96,7 @@ def calculate_chaldean(
         "namank": {
             "raw": namank_raw,
             "value": namank_value,
+            "reduced_value": namank_single_digit,
             "master_number": namank_master,
             "normalized_name": normalized_name,
             "letters": namank_letters,
