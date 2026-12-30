@@ -230,11 +230,16 @@ function loadPdfLibrary(){
 function normalizePdfText(value){
  return String(value??"").normalize("NFC")
   .replaceAll("3\\overline{HRT}","")
+  .replaceAll("3\\tilde{T}RT","")
   .replaceAll("7/71","7/7")
   .replaceAll("0/11","0/1")
   .replaceAll("22.5/36 ~ I","22.5/36")
   .replaceAll("Capricom","Capricorn")
+  .replaceAll("Sagi arius","Sagittarius")
+  .replaceAll("U ar Pradesh","Uttar Pradesh")
+  .replaceAll("offse","offset")
   .replaceAll("उवाँ भाव","भाव संख्या")
+  .replace(/[\\u0A80-\\u0AFF]{2,}/g,"")
   .replace(/[˙·•]{2,}/g,"·")
   .replace(/[ \\t]{2,}/g," ")
   .trim();
@@ -253,7 +258,12 @@ function addPdfButton(target){
    }));
    clone.style.cssText="display:block;width:720px;max-width:720px;padding:24px;background:#fff;color:#111;font-family:\"Noto Sans Devanagari\",\"Noto Sans\",Inter,sans-serif;font-size:12px;line-height:1.65;overflow:visible;letter-spacing:0";
    clone.querySelectorAll("*").forEach(x=>{x.style.fontFamily="\"Noto Sans Devanagari\",\"Noto Sans\",Inter,sans-serif";x.style.overflowWrap="anywhere";x.style.wordBreak="normal";});
-   clone.querySelectorAll("table").forEach(t=>{t.style.tableLayout="fixed";t.style.pageBreakInside="auto";t.querySelectorAll("tr").forEach(r=>r.style.pageBreakInside="avoid");});
+   clone.querySelectorAll("table").forEach(t=>{
+    t.style.tableLayout="fixed";t.style.width="100%";t.style.borderCollapse="collapse";
+    t.style.pageBreakInside="auto";t.style.borderSpacing="0";
+    t.querySelectorAll("tr").forEach(r=>{r.style.pageBreakInside="avoid";r.style.breakInside="avoid";});
+    t.querySelectorAll("th,td").forEach(c=>{c.style.textAlign="left";c.style.verticalAlign="middle";c.style.padding="5px 6px";c.style.lineHeight="1.4";});
+   });
    clone.querySelectorAll("th,td").forEach(c=>{c.style.whiteSpace="normal";c.style.overflowWrap="anywhere";c.style.verticalAlign="top";});
    clone.querySelectorAll(".pdf-keep-block,.pdf-remedy-item,li").forEach(el=>{
     el.style.breakInside="avoid";el.style.pageBreakInside="avoid";
@@ -262,6 +272,15 @@ function addPdfButton(target){
     el.style.breakAfter="avoid";el.style.pageBreakAfter="avoid";
    });
    if(document.fonts?.ready)await document.fonts.ready;
+   if(document.fonts?.load){
+    await Promise.all([
+     document.fonts.load('400 12px "Noto Sans Devanagari"'),
+     document.fonts.load('600 12px "Noto Sans Devanagari"'),
+     document.fonts.load('400 12px Inter'),
+     document.fonts.load('600 12px Inter')
+    ]);
+   }
+   clone.lang=readSiteLanguage()==="hi"?"hi":"en";
    clone.querySelectorAll("h1,h2,h3,h4,strong").forEach(x=>x.style.color="#111");
    clone.querySelectorAll("p,li,td,th").forEach(x=>x.style.color="#111");
    clone.querySelectorAll("table").forEach(t=>{t.style.width="100%";t.style.borderCollapse="collapse";t.querySelectorAll("td,th").forEach(c=>{c.style.border="1px solid #aaa";c.style.padding="6px";c.style.color="#111";});});
@@ -322,8 +341,8 @@ function renderChartDoshas(parent,chart,label){
   parent.appendChild(review);
  }
  const note=document.createElement("p");
- note.textContent="जाँचे गए: "+(assessment.checked||[]).join(", ")+". संकेत नहीं मिला: "+(assessment.not_found||[]).join(", ")+". अभी गणना में शामिल नहीं: "+(assessment.not_assessed||[]).join(", ")+". "+(assessment.note||"");
- parent.appendChild(note);
+ note.textContent=(assessment.note||"").trim();
+ if(note.textContent)parent.appendChild(note);
 }
 function renderRemedyLevels(parent,levels){
  if(!levels)return;
@@ -844,7 +863,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
    addHeading("ग्रहों की स्थिति","h4");
    const pt=document.createElement("table");pt.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
    const ph=document.createElement("tr");["ग्रह","राशि","अंश (D° M′ S″)","नक्षत्र","वक्री"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";ph.appendChild(th)});pt.appendChild(ph);
-   person.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),EN[p.nakshatra?.name]||p.nakshatra?.name||"—",p.retrograde===true?"वक्री":p.retrograde===false?"मार्गी":"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});pt.appendChild(tr)});out.appendChild(pt);
+   person.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),EN[p.nakshatra?.name]||p.nakshatra?.name||"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});pt.appendChild(tr)});out.appendChild(pt);
    addHeading("12 भाव — राशि आधारित जन्म-कुंडली","h4");
    const ht=document.createElement("table");ht.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
    const hh=document.createElement("tr");["भाव संख्या","राशि","ग्रह"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";hh.appendChild(th)});ht.appendChild(hh);
@@ -855,7 +874,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
     addText("D9 लग्न: "+person.navamsa.ascendant.sign+" "+person.navamsa.ascendant.degree_dms.text+" · चंद्र राशि: "+person.navamsa.moon_sign+" · सातवाँ भाव: "+person.navamsa.seventh_house.sign);
     const d9table=document.createElement("table");d9table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
     const d9head=document.createElement("tr");["Planet","D9 Sign","D9 Degree","House","Retrograde"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9head.appendChild(th)});d9table.appendChild(d9head);
-    person.navamsa.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),p.house,p.retrograde===true?"वक्री":p.retrograde===false?"मार्गी":"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});d9table.appendChild(tr)});out.appendChild(d9table);
+    person.navamsa.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),p.house??"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});d9table.appendChild(tr)});out.appendChild(d9table);
     addHeading("D9 — 12 भाव तालिका","h4");
     const d9HouseTable=document.createElement("table");d9HouseTable.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
     const d9HouseHead=document.createElement("tr");["House","D9 Sign","Planets"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9HouseHead.appendChild(th)});d9HouseTable.appendChild(d9HouseHead);
@@ -878,28 +897,14 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse;margin-top:12px";
   const head=document.createElement("tr");["कूट","प्राप्त अंक","अधिकतम अंक","विवरण"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});table.appendChild(head);
   m.kootas.forEach(k=>{const tr=document.createElement("tr");[k.name,k.score,k.maximum,k.detail].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});table.appendChild(tr)});out.appendChild(table);
-  addHeading("गुण-मिलान के 8 अंकों का आसान अर्थ","h4");
-  const kootaMeanings=[
-   ["Varna","वर्ण","परंपरागत स्वभाव-वर्गों का मेल; यह किसी व्यक्ति की योग्यता या मानवीय मूल्य का माप नहीं है।"],
-   ["Vashya","वश्य","एक-दूसरे के साथ तालमेल और प्रभाव के पारंपरिक संकेत।"],
-   ["Tara","तारा","जन्म नक्षत्रों के आधार पर पारंपरिक शुभता और सहयोग का संकेत।"],
-   ["Yoni","योनि","नक्षत्रों से जुड़ी प्रतीकात्मक अनुकूलता-श्रेणी; इसे वास्तविक स्वभाव या निजी जीवन का प्रमाण न मानें।"],
-   ["Gana","गण","नक्षत्रों के देव, मनुष्य और राक्षस वर्गों से जुड़ा पारंपरिक स्वभाव-वर्गीकरण।"],
-   ["Graha Maitri","मैत्री","दोनों चंद्र राशियों के स्वामी ग्रहों की पारंपरिक मित्रता।"],
-   ["Bhakoot","भकूट","दोनों चंद्र राशियों के आपसी स्थान-संबंध का पारंपरिक आकलन।"],
-   ["Nadi","नाड़ी","नक्षत्रों के आदि, मध्य और अंत्य वर्गों पर आधारित पारंपरिक स्वास्थ्य/प्रकृति-संबंधी मिलान। इसे चिकित्सकीय निष्कर्ष न समझें।"]
-  ];
-  kootaMeanings.forEach(([en,hi,meaning])=>{const found=m.kootas.find(k=>String(k.name).toLowerCase().includes(en.toLowerCase())||String(k.name).includes(hi));if(found){addText(found.name+" ("+found.score+"/"+found.maximum+") — नियम: "+(found.rule||found.detail||meaning));addText("अपवाद-जाँच: "+(found.exception_check||"इस कूट के लागू अपवाद अलग से उपलब्ध नहीं हैं; कोई अतिरिक्त अपवाद मानकर नहीं जोड़ा गया।"));addText("D9 cross-check: "+(found.d9_note||"D9 सहायक समीक्षा है और इस कूट के अंक नहीं बदलती।"));}});
-  addText("घोषित गणना-परंपरा: "+(m.rule_set||"Muhurta Chintamani / Maniprabha Ashta Koota")+". ग्रह-स्थिति: Lahiri अयनांश / Swiss Ephemeris। यही नियम-सेट नीचे के 36 गुण और अपवादों के लिए लागू है।");
-  addText("कुल स्कोर "+m.total+"/36। D9 नवांश सहायक cross-check है; D9 से अष्टकूट के अंक नहीं बदले जाते।");
-  addText("नाड़ी का मूल तालिका-अंक "+(m.nadi_score??(m.nadi_dosha_present?0:8))+"/8 है। अपवाद लागू होने पर दोष-स्थिति अलग से शमन-संकेत के रूप में दिखाई जाती है; मूल अंक स्वतः नहीं बदलते।");
+  addText("गणना-परंपरा: "+(m.rule_set||"Muhurta Chintamani / Maniprabha Ashta Koota")+" · Lahiri अयनांश।");
   const nadiLabel=m.nadi_dosha?"सक्रिय पारंपरिक संकेत":m.nadi_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
   const bhakootLabel=m.bhakoot_dosha?"सक्रिय पारंपरिक संकेत":m.bhakoot_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
   addText("नाड़ी दोष-स्थिति: "+nadiLabel+" (मूल अंक "+(m.nadi_score??(m.nadi_dosha_present?0:8))+"/8)। भकूट दोष-स्थिति: "+bhakootLabel+" (मूल अंक "+(m.bhakoot_score??(m.bhakoot_dosha_present?0:7))+"/7)।");
   if(m.nadi_dosha_cancelled)addText("नाड़ी दोष-भंग का पारंपरिक अपवाद: "+m.nadi_exception_reasons.join("। ")+". नाड़ी के मूल अंक फिर भी 0/8 ही रखे गए हैं।");
   if(m.bhakoot_dosha_cancelled)addText("भकूट दोष-भंग का पारंपरिक अपवाद: "+m.bhakoot_exception_reasons.join("। ")+". मूल भकूट अंक 0/7 ही रखे गए हैं।");
   if(m.gana_dosha_present)addText("गण दोष का संकेत: "+(m.gana_dosha_cancelled?"पारंपरिक अपवाद लागू — "+m.gana_exception_reasons.join("। "):"इस चुनी हुई पद्धति में दोष-भंग का जाँचा गया अपवाद नहीं मिला।"));
-  addText("योनि पशु-वर्ग: "+matchingRoleLabel("male")+" "+m.yoni_animals.male+" · "+matchingRoleLabel("female")+" "+m.yoni_animals.female+". गणना-पद्धति: "+m.method);
+  addText("योनि वर्ग: "+matchingRoleLabel("male")+" "+m.yoni_animals.male+" · "+matchingRoleLabel("female")+" "+m.yoni_animals.female+".");
   if(data.navamsa_comparison&&isCompleteD9Chart(a.navamsa)&&isCompleteD9Chart(b.navamsa)){
    addHeading("दोनों कुंडलियों की नवांश तुलना (D9)","h4");
    addText(matchingRoleLabel("male")+": D9 लग्न "+data.navamsa_comparison.male.navamsa_lagna+" · चंद्र "+data.navamsa_comparison.male.moon_sign+" · सातवाँ भाव "+data.navamsa_comparison.male.seventh_house_sign+" · मंगल "+data.navamsa_comparison.male.mars_sign+" ("+data.navamsa_comparison.male.mars_house+"वाँ भाव).");
@@ -918,7 +923,29 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   }
   renderChartDoshas(out,a,matchingRoleLabel("male"));
   renderChartDoshas(out,b,matchingRoleLabel("female"));
-  addText(m.interpretation+" परिणाम जन्म समय और स्थान की शुद्धता पर निर्भर करते हैं। पारंपरिक गुण-मिलान रिश्ते या विवाह के परिणाम की गारंटी नहीं देता।");
+  addText(m.interpretation);
+  const endDisclaimer={
+   hi:"Lahiri / Muhurta Chintamani परंपरा पर आधारित; समय/स्थान की शुद्धता पर निर्भर, अंतिम निर्णय नहीं।",
+   en:"Based on Lahiri / Muhurta Chintamani rules; depends on birth details, not a final decision.",
+   mr:"Lahiri / Muhurta Chintamani परंपरेवर आधारित; जन्मवेळ/स्थळाच्या अचूकतेवर अवलंबून, अंतिम निर्णय नाही.",
+   ta:"Lahiri / Muhurta Chintamani விதிகளின் அடிப்படையில்; பிறந்த நேரம்/இடத் துல்லியத்தைச் சார்ந்தது, இறுதி முடிவு அல்ல.",
+   te:"Lahiri / Muhurta Chintamani నియమాల ఆధారంగా; జనన సమయం/స్థలం ఖచ్చితత్వంపై ఆధారితం, తుది నిర్ణయం కాదు.",
+   kn:"Lahiri / Muhurta Chintamani ನಿಯಮಗಳ ಆಧಾರಿತ; ಜನನ ಸಮಯ/ಸ್ಥಳದ ನಿಖರತೆಯನ್ನು ಅವಲಂಬಿಸಿದೆ, ಅಂತಿಮ ನಿರ್ಧಾರವಲ್ಲ.",
+   ml:"Lahiri / Muhurta Chintamani നിയമങ്ങളെ അടിസ്ഥാനമാക്കി; ജനനസമയം/സ്ഥലത്തിന്റെ കൃത്യതയെ ആശ്രയിക്കുന്നു, അന്തിമ തീരുമാനമല്ല.",
+   bn:"Lahiri / Muhurta Chintamani নিয়মের ভিত্তিতে; জন্মসময়/স্থানের নির্ভুলতার উপর নির্ভরশীল, চূড়ান্ত সিদ্ধান্ত নয়।",
+   gu:"Lahiri / Muhurta Chintamani નિયમો પર આધારિત; જન્મ સમય/સ્થળની ચોકસાઈ પર આધારિત, અંતિમ નિર્ણય નથી.",
+   pa:"Lahiri / Muhurta Chintamani ਨਿਯਮਾਂ 'ਤੇ ਆਧਾਰਿਤ; ਜਨਮ ਸਮੇਂ/ਥਾਂ ਦੀ ਸਹੀ ਜਾਣਕਾਰੀ 'ਤੇ ਨਿਰਭਰ, ਅੰਤਿਮ ਫੈਸਲਾ ਨਹੀਂ।",
+   or:"Lahiri / Muhurta Chintamani ନିୟମ ଆଧାରିତ; ଜନ୍ମ ସମୟ/ସ୍ଥାନର ସଠିକତା ଉପରେ ନିର୍ଭରଶୀଳ, ଚୂଡ଼ାନ୍ତ ନିଷ୍ପତ୍ତି ନୁହେଁ।",
+   as:"Lahiri / Muhurta Chintamani নিয়মৰ আধাৰত; জন্মৰ সময়/স্থানৰ শুদ্ধতাৰ ওপৰত নিৰ্ভৰশীল, চূড়ান্ত সিদ্ধান্ত নহয়।",
+   ur:"Lahiri / Muhurta Chintamani کے اصولوں پر مبنی؛ پیدائش کے وقت/مقام کی درستگی پر منحصر، حتمی فیصلہ نہیں۔",
+   ne:"Lahiri / Muhurta Chintamani नियममा आधारित; जन्म समय/स्थानको शुद्धतामा निर्भर, अन्तिम निर्णय होइन।",
+   sa:"Lahiri / Muhurta Chintamani परम्परायाम् आधारितम्; जन्मसमय-स्थानयोः शुद्धतायां निर्भरम्, अन्तिमनिर्णयः न।"
+  };
+  const disclaimer=document.createElement("p");
+  disclaimer.className="matching-pdf-disclaimer";
+  disclaimer.textContent=endDisclaimer[readSiteLanguage()]||endDisclaimer.en;
+  disclaimer.style.cssText="margin-top:14px;padding-top:8px;border-top:1px solid #aaa;font-size:10px;line-height:1.4";
+  out.appendChild(disclaimer);
   addPdfButton(out);
  }catch(err){out.textContent="Matching could not be completed: "+err.message+". Check both birth details and retry.";}
 });
