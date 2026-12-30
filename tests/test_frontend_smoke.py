@@ -213,8 +213,8 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('if(isCompleteD9Chart(data.navamsa))', self.html)
 
     def test_birth_chart_request_uses_unique_request_id_and_no_store(self):
-        self.assertIn('const requestKey=(crypto.randomUUID?', self.html)
-        self.assertIn('request_id:requestKey', self.html)
+        self.assertIn('function makeFreshRequestKey(name,dob,birthTime,place)', self.html)
+        self.assertIn('payload.request_id=requestKey', self.html)
         self.assertIn('data.request_id!==requestKey', self.html)
         self.assertIn('cache:"no-store"', self.html)
 
