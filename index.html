@@ -274,39 +274,55 @@ function addPdfButton(target){
  b.addEventListener("click",async()=>{
   if(b.disabled)return;
   const originalLabel=b.textContent;b.disabled=true;b.textContent=readSiteLanguage()==="hi"?"PDF तैयार हो रही है…":"Preparing PDF…";
+  let pdfMount=null;
   try{
    await document.fonts?.ready;
    const html2pdf=await loadHtml2Pdf();
    const clone=target.cloneNode(true);
    clone.id="matching-print-root";
    clone.querySelectorAll(".pdf-report-btn,button").forEach(x=>x.remove());
-   clone.querySelectorAll("*").forEach(el=>Array.from(el.childNodes).forEach(node=>{
-    if(node.nodeType===Node.TEXT_NODE)node.nodeValue=normalizePdfText(node.nodeValue);
-   }));
+   clone.querySelectorAll("*").forEach(el=>{
+    el.style.setProperty("visibility","visible","important");
+    el.style.setProperty("opacity","1","important");
+    el.style.setProperty("animation","none","important");
+    el.style.setProperty("transition","none","important");
+    Array.from(el.childNodes).forEach(node=>{if(node.nodeType===Node.TEXT_NODE)node.nodeValue=normalizePdfText(node.nodeValue)});
+   });
    clone.querySelectorAll("table").forEach(table=>{
     table.classList.add("matching-pdf-table");
+    table.style.setProperty("display","table","important");
     table.style.tableLayout="fixed";table.style.width="100%";table.style.borderCollapse="collapse";
    });
    clone.querySelectorAll(".matching-report-person").forEach(card=>card.classList.add("matching-pdf-person"));
-   clone.style.cssText="display:block;width:186mm;max-width:186mm;min-height:20mm;margin:0;padding:0;background:#fff;color:#202124;font-family:'Noto Sans Devanagari','Noto Sans',Arial,sans-serif;font-size:10pt;line-height:1.48;visibility:visible;opacity:1";
-   const pdfMount=document.createElement("div");
-   pdfMount.setAttribute("aria-hidden","true");
-   pdfMount.style.cssText="position:fixed;left:0;top:0;width:186mm;max-width:186mm;z-index:2147483000;pointer-events:none;background:#fff;overflow:visible;display:block";
-   pdfMount.appendChild(clone);
-   document.body.appendChild(pdfMount);
+   clone.style.cssText="display:block;position:relative;width:186mm;max-width:186mm;min-height:20mm;margin:0;padding:0;background:#fff;color:#202124;font-family:'Noto Sans Devanagari','Noto Sans',Arial,sans-serif;font-size:10pt;line-height:1.48;visibility:visible;opacity:1;overflow:visible";
+   pdfMount=document.createElement("div");
+   pdfMount.style.cssText="position:absolute;left:0;top:0;width:186mm;max-width:186mm;z-index:2147483000;pointer-events:none;background:#fff;overflow:visible;display:block";
+   pdfMount.appendChild(clone);document.body.appendChild(pdfMount);
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   if(!clone.innerText.trim())throw new Error("रिपोर्ट में कोई टेक्स्ट नहीं मिला। कृपया रिपोर्ट दोबारा तैयार करें।");
    const reportName=(target.querySelector("h3")?.textContent||"PRINCE ASTRO Report").replace(/[<>]/g,"").replace(/[^\\p{L}\\p{N} _-]/gu,"").trim().slice(0,70)||"PRINCE ASTRO Report";
-   const safeName=reportName.replace(/\\s+/g,"_")+".pdf";
-   await html2pdf().set({
-    margin:[12,12,14,12],filename:safeName,
+   const worker=html2pdf().set({
+    margin:[12,12,14,12],filename:reportName.replace(/\\s+/g,"_")+".pdf",
     image:{type:"jpeg",quality:0.98},
-    html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false,windowWidth:clone.scrollWidth},
+    html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false,scrollX:0,scrollY:0,windowWidth:Math.max(document.documentElement.clientWidth,clone.scrollWidth),onclone:(doc)=>{
+     const root=doc.getElementById("matching-print-root");
+     if(root){root.style.setProperty("display","block","important");root.style.setProperty("visibility","visible","important");root.style.setProperty("opacity","1","important");root.style.setProperty("background","#fff","important");root.style.setProperty("color","#202124","important");root.querySelectorAll("*").forEach(el=>{el.style.setProperty("visibility","visible","important");el.style.setProperty("opacity","1","important")});}
+    }},
     jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
     pagebreak:{mode:["css","legacy"],avoid:[".pdf-keep-block",".pdf-remedy-item",".matching-pdf-disclaimer","tr"]}
-   }).from(clone).save();
+   }).from(clone).toCanvas();
+   const canvas=await worker.get("canvas");
+   if(!canvas||canvas.width<100||canvas.height<100)throw new Error("PDF render खाली है; डाउनलोड रोक दिया गया है।");
+   const ctx=canvas.getContext("2d",{willReadFrequently:true});
+   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+   let ink=0;
+   for(let i=0;i<pixels.length;i+=16){if(pixels[i]<242||pixels[i+1]<242||pixels[i+2]<242){ink++;if(ink>20)break;}}
+   if(ink<=20)throw new Error("PDF में सामग्री render नहीं हुई; खाली PDF डाउनलोड नहीं की गई।");
+   await worker.toPdf().save();
   }catch(error){
    alert("PDF डाउनलोड नहीं हो पाया: "+error.message);
   }finally{
-   document.getElementById("matching-print-root")?.parentElement?.remove();
+   pdfMount?.remove();
    b.disabled=false;b.textContent=originalLabel;
   }
  });
