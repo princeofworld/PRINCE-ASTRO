@@ -87,17 +87,19 @@ function attachBirthplaceAutocomplete(inputId){
  wrap.appendChild(list);
  let timer=null,sequence=0,activeController=null;
  const clearChoice=()=>{delete input.dataset.geoLat;delete input.dataset.geoLon;};
- const allowedTypes=new Set(["village","hamlet","town","city","suburb","locality","neighbourhood","neighborhood","district","state"]);
- const allowedFeatureCodes=new Set(["PPL","PPLA","PPLA2","PPLA3","PPLA4","PPLC","PPLG","PPLX","ADM1","ADM2","ADM3","ADM4","ADM5"]);
+ const allowedTypes=new Set(["village","hamlet","town","city","locality","district","state"]);
+ const allowedFeatureCodes=new Set(["PPL","PPLA","PPLA2","PPLC","PPLG","ADM1","ADM2"]);
  const isIndia=p=>String(p.countrycode||p.country_code||"").toUpperCase()==="IN"||String(p.country||"").toLowerCase()==="india";
  const isAllowedPlace=p=>{
+  const name=String(p.name||p.village||p.town||p.city||"");
+  if(/\b(?:museum|cafe|coffee|office|farm|house|hotel|restaurant|shop|school|hospital|clinic|fuel|atm)\b/i.test(name))return false;
   if(p.source==="official LGD"||p.type==="official LGD village")return true;
   const kind=String(p.osm_value||p.type||p.feature||"").toLowerCase().replace(/^place[.:]/,"");
   const key=String(p.osm_key||"").toLowerCase();
   const code=String(p.feature_code||p.featureCode||"").toUpperCase();
   return (key==="place"&&allowedTypes.has(kind))||
    (key==="boundary"&&kind==="administrative"&&allowedTypes.has(String(p.place_type||p.admin_level_name||"").toLowerCase()))||
-   allowedTypes.has(kind)||allowedFeatureCodes.has(code);
+   (!key&&allowedTypes.has(kind))||allowedFeatureCodes.has(code);
  };
  const coordsOf=feature=>feature.geometry?.coordinates||(
   feature.longitude!=null&&feature.latitude!=null?[feature.longitude,feature.latitude]:null
@@ -126,11 +128,11 @@ function attachBirthplaceAutocomplete(inputId){
     if(current!==sequence||signal.aborted)return;
     let features=(photonData?.features||[]).filter(x=>isIndia(x.properties||{})&&isAllowedPlace(x.properties||{}));
     const extra=(fallbackData?.results||[]).filter(item=>(item.country_code||"").toUpperCase()==="IN"&&isAllowedPlace({feature_code:item.feature_code,feature:item.feature})).map(item=>({
-     properties:{name:item.name,district:item.admin2||item.admin3,state:item.admin1,country:item.country,feature_code:item.feature_code,feature:item.feature},
+     properties:{name:item.name,district:item.admin2,state:item.admin1,country:item.country,feature_code:item.feature_code,feature:item.feature},
      geometry:{coordinates:[item.longitude,item.latitude]}
     }));
     const directoryFeatures=(directoryData?.results||[]).filter(item=>(item.country_code||"").toUpperCase()==="IN"&&isAllowedPlace({feature_code:item.feature_code||item.featureCode,feature:item.feature_code||item.featureCode})).map(item=>({
-     properties:{name:item.name,district:item.admin2||item.admin2_name||item.admin2_code,state:item.admin1||item.admin1_name||item.admin1_code,country:"India",feature_code:item.feature_code||item.featureCode,source:item.source},
+     properties:{name:item.name,district:item.admin2_name||item.admin2,state:item.admin1||item.admin1_name,country:"India",feature_code:item.feature_code||item.featureCode,source:item.source},
      geometry:{coordinates:[item.longitude,item.latitude]}
     }));
     features=features.concat(extra,directoryFeatures);
@@ -141,13 +143,13 @@ function attachBirthplaceAutocomplete(inputId){
      const district=item.district_name||item.districtName||item.district_name_english||item.districtNameEnglish||"";
      const subdistrict=item.subdistrict_name||item.subdistrictName||item.sub_district_name_english||item.subDistrictNameEnglish||item.subdistrict_name_english||"";
      const state=item.state_name||item.stateName||item.state_name_english||item.stateNameEnglish||"";
-     const geoLabel=[name,subdistrict,district,state,"India"].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
+     const geoLabel=[name,district,state,"India"].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
      try{
       const geo=await fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(geoLabel)+"&limit=5&lang=en&countrycode=IN",{headers:{Accept:"application/json"},signal});
       if(geo.ok){
        const resolved=await geo.json();
        const match=(resolved.features||[]).find(x=>x.geometry?.coordinates?.length>=2&&isIndia(x.properties||{})&&isAllowedPlace(x.properties||{}));
-       if(match)return {properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village",source:"official LGD"},geometry:match.geometry};
+       if(match)return {properties:{name,district,state,country:"India",type:"official LGD village",source:"official LGD"},geometry:match.geometry};
       }
      }catch(geocodeError){}
      try{
@@ -166,7 +168,7 @@ function attachBirthplaceAutocomplete(inputId){
      if(!coords||coords.length<2||!isIndia(p)||!isAllowedPlace(p))return;
      const primary=p.name||p.village||p.hamlet||p.town||p.city||p.locality;
      if(!primary)return;
-     const district=p.district||p.city_district||p.state_district||p.county||"";
+     const district=p.district||p.city_district||p.state_district||p.admin2_name||p.admin2||p.county||"";
      const state=p.state||p.admin1||"";
      const parts=[primary,district,state].map(v=>String(v||"").trim()).filter((v,i,a)=>v&&a.findIndex(x=>x.toLocaleLowerCase()===v.toLocaleLowerCase())===i);
      if(!parts.length)return;
@@ -260,8 +262,8 @@ function horoscopeText(value){
 
 
 function isCompleteD9Chart(chart){
- const required=["सूर्य","चंद्र","मंगल","बुध","गुरु","शुक्र","शनि","राहु","केतु"];
- return !!(chart&&chart.ascendant&&Number.isInteger(chart.ascendant.sign_index)&&Array.isArray(chart.planets)&&chart.planets.length===9&&required.every(name=>chart.planets.some(p=>p&&p.name===name&&Number.isInteger(p.sign_index)))&&Array.isArray(chart.houses)&&chart.houses.length===12);
+ const required=["सूर्य","चंद्र","मंगल","बुध","गुरु","शुक्र","शनि","राहु","केतु"],axis=chart?.rahu_ketu_axis;
+ return !!(chart&&chart.verified===true&&chart.ascendant&&Number.isInteger(chart.ascendant.sign_index)&&chart.ascendant.sign_index>=0&&chart.ascendant.sign_index<12&&Array.isArray(chart.planets)&&chart.planets.length===9&&required.every(name=>chart.planets.some(p=>p&&p.name===name&&Number.isInteger(p.sign_index)&&p.sign_index>=0&&p.sign_index<12&&Number.isInteger(p.house)&&p.house>=1&&p.house<=12))&&Array.isArray(chart.houses)&&chart.houses.length===12&&axis?.opposite===true&&axis.separation_houses===7&&((axis.ketu_house-axis.rahu_house+12)%12)===6);
 }
 function renderChartDoshas(parent,chart,label){
  const assessment=chart&&chart.dosha_assessment;
@@ -584,14 +586,16 @@ function maskBirthDate(raw){
  let value=String(raw??"").trim();
  if(/^\d{4}-\d{2}-\d{2}$/.test(value))value=value.slice(8,10)+"/"+value.slice(5,7)+"/"+value.slice(0,4);
  const digits=value.replace(/[^0-9]/g,"").slice(0,8);
+ if(digits.length===7)return digits;
  const day=digits.slice(0,2),month=digits.slice(2,4),year=digits.slice(4,8);
  return day+(digits.length>2?"/"+month:"")+(digits.length>4?"/"+year:"");
 }
-function sanitizeBirthDate(){
- const masked=maskBirthDate(dobInput.value);
- if(dobInput.value!==masked)dobInput.value=masked;
- dobInput.setCustomValidity("");
+function sanitizeDateInput(input){
+ const raw=String(input.value||"").replace(/[^0-9]/g,"");
+ input.value=maskBirthDate(input.value);
+ input.setCustomValidity(raw.length===7?"सात अंकों की तारीख मान्य नहीं है; DD/MM/YYYY में पूरी तारीख भरें.":"");
 }
+function sanitizeBirthDate(){sanitizeDateInput(dobInput);}
 dobInput.addEventListener("input",sanitizeBirthDate);
 dobInput.addEventListener("change",sanitizeBirthDate);
 dobInput.addEventListener("blur",()=>{
@@ -605,22 +609,30 @@ dobInput.addEventListener("blur",()=>{
 const allBirthDateIds=["dob","avDob","numDob","rashiDob","maleDob","femaleDob"];
 function dateValueISO(id){
  const input=document.getElementById(id),text=input?.value.trim()||"";
- if(!validBirthDateText(text))return "";
+ if(!validBirthDateText(text)){if(input)input.setCustomValidity("Enter a real date as DD/MM/YYYY.");return "";}
  const m=text.match(/^([0-9]{2})\/([0-9]{2})\/([0-9]{4})$/);
+ if(input)input.setCustomValidity("");
  return m[3]+"-"+m[2]+"-"+m[1];
+}
+function makeFreshRequestKey(name,dob,birthTime,place){
+ const seed=[name,dob,birthTime,place].map(v=>String(v??"").trim().toLocaleLowerCase()).join("|");
+ let hash=2166136261;
+ for(let i=0;i<seed.length;i++){hash^=seed.charCodeAt(i);hash=Math.imul(hash,16777619);}
+ const nonce=window.crypto?.randomUUID?window.crypto.randomUUID():Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+ return (hash>>>0).toString(16)+"-"+nonce;
 }
 allBirthDateIds.filter(id=>id!=="dob").forEach(id=>{
  const input=document.getElementById(id);
- input.addEventListener("input",()=>{input.value=maskBirthDate(input.value);input.setCustomValidity("");});
- input.addEventListener("change",()=>{input.value=maskBirthDate(input.value);input.setCustomValidity("");});
+ input.addEventListener("input",()=>sanitizeDateInput(input));
+ input.addEventListener("change",()=>sanitizeDateInput(input));
  input.addEventListener("blur",()=>{
-  input.value=maskBirthDate(input.value);
+  sanitizeDateInput(input);
   if(input.value&&!validBirthDateText(input.value)){
    input.value="";input.setCustomValidity("Enter a real date as DD/MM/YYYY.");input.reportValidity();
   }
  });
 });
-document.getElementById("birthForm").addEventListener("submit",async e=>{e.preventDefault();const requestId=++birthChartRequestId;const out=document.getElementById("result");const dobText=dobInput.value.trim();const match=dobText.match(/^([0-9]{2})\/([0-9]{2})\/([0-9]{4})$/);if(!match||!validBirthDateText(dobText)){dobInput.setCustomValidity("Enter a real date as DD/MM/YYYY.");dobInput.reportValidity();out.className="result show";out.textContent="Please enter a valid date of birth in DD/MM/YYYY format. Seven-digit or incomplete values are not accepted.";return;}dobInput.setCustomValidity("");const day=Number(match[1]),month=Number(match[2]),year=Number(match[3]);out.className="result show";out.textContent="Calculating your birth chart…";const addReportHeading=(text)=>{const el=document.createElement("h4");el.textContent=text;el.style.color="var(--gold2)";out.appendChild(el);return el;};const addReportText=(text)=>{const el=document.createElement("p");el.textContent=String(text??"");out.appendChild(el);return el;};const requestKey=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+"-"+Math.random().toString(36).slice(2));const payload={request_id:requestKey,name:document.getElementById("fullname").value.trim(),gender:({"Male":"पुरुष","Female":"महिला","Other":"अन्य"})[document.getElementById("gender").value]||null,birth_date:year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"),birth_time:document.getElementById("tob").value,place:document.getElementById("place").value.trim(),latitude:document.getElementById("place").dataset.geoLat?Number(document.getElementById("place").dataset.geoLat):null,longitude:document.getElementById("place").dataset.geoLon?Number(document.getElementById("place").dataset.geoLon):null};try{const response=await fetch("/api/kundli",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Cache-Control":"no-cache"},body:JSON.stringify(payload)});const data=await response.json();if(requestId!==birthChartRequestId)return;if(!response.ok)throw new Error(data.detail||"Could not generate birth chart");if(data.request_id!==requestKey)return;out.replaceChildren();
+document.getElementById("birthForm").addEventListener("submit",async e=>{e.preventDefault();const requestId=++birthChartRequestId;const out=document.getElementById("result");const dobText=dobInput.value.trim();const match=dobText.match(/^([0-9]{2})\/([0-9]{2})\/([0-9]{4})$/);if(!match||!validBirthDateText(dobText)){dobInput.setCustomValidity("Enter a real date as DD/MM/YYYY.");dobInput.reportValidity();out.className="result show";out.textContent="Please enter a valid date of birth in DD/MM/YYYY format. Seven-digit or incomplete values are not accepted.";return;}dobInput.setCustomValidity("");const day=Number(match[1]),month=Number(match[2]),year=Number(match[3]);out.className="result show";out.textContent="Calculating your birth chart…";const addReportHeading=(text)=>{const el=document.createElement("h4");el.textContent=text;el.style.color="var(--gold2)";out.appendChild(el);return el;};const addReportText=(text)=>{const el=document.createElement("p");el.textContent=String(text??"");out.appendChild(el);return el;};const payload={name:document.getElementById("fullname").value.trim(),gender:({"Male":"पुरुष","Female":"महिला","Other":"अन्य"})[document.getElementById("gender").value]||null,birth_date:year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"),birth_time:document.getElementById("tob").value,place:document.getElementById("place").value.trim(),latitude:document.getElementById("place").dataset.geoLat?Number(document.getElementById("place").dataset.geoLat):null,longitude:document.getElementById("place").dataset.geoLon?Number(document.getElementById("place").dataset.geoLon):null};const requestKey=makeFreshRequestKey(payload.name,payload.birth_date,payload.birth_time,payload.place);payload.request_id=requestKey;try{const response=await fetch("/api/kundli",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Cache-Control":"no-cache"},body:JSON.stringify(payload)});const data=await response.json();if(requestId!==birthChartRequestId)return;if(!response.ok)throw new Error(data.detail||"Could not generate birth chart");if(data.request_id!==requestKey)return;out.replaceChildren();
 out.className="result show birth-report";
 const make=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined&&value!==null)n.textContent=String(value);if(cls)n.className=cls;return n;};
 const section=(heading)=>{const box=make("section",undefined,"bc-card");box.appendChild(make("h4",heading));out.appendChild(box);return box;};
@@ -716,7 +728,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
    const ht=document.createElement("table");ht.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
    const hh=document.createElement("tr");["भाव","राशि","ग्रह"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";hh.appendChild(th)});ht.appendChild(hh);
    person.house_planets.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign,h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e";tr.appendChild(td)});ht.appendChild(tr)});out.appendChild(ht);
-   if(person.navamsa){
+   if(isCompleteD9Chart(person.navamsa)){
     addHeading("D9 नवांश चार्ट","h4");
     addText("D9 लग्न: "+person.navamsa.ascendant.sign+" "+person.navamsa.ascendant.degree_dms.text+" · चंद्र राशि: "+person.navamsa.moon_sign+" · सातवाँ भाव: "+person.navamsa.seventh_house.sign);
     const d9table=document.createElement("table");d9table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
@@ -819,9 +831,11 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
  add("h3","वैदिक जन्म राशि · चंद्र राशि");
  const status=add("p","जन्म तारीख, समय और स्थान से गणना की जा रही है…");
  try{
-  const response=await fetch("/api/avkahada",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({birth_date:dob,birth_time:birthTime,place,latitude:document.getElementById("rashiPlace").dataset.geoLat?Number(document.getElementById("rashiPlace").dataset.geoLat):null,longitude:document.getElementById("rashiPlace").dataset.geoLon?Number(document.getElementById("rashiPlace").dataset.geoLon):null})});
+  const rashiPayload={birth_date:dob,birth_time:birthTime,place,latitude:document.getElementById("rashiPlace").dataset.geoLat?Number(document.getElementById("rashiPlace").dataset.geoLat):null,longitude:document.getElementById("rashiPlace").dataset.geoLon?Number(document.getElementById("rashiPlace").dataset.geoLon):null};rashiPayload.request_id=makeFreshRequestKey("",dob,birthTime,place);
+  const response=await fetch("/api/avkahada",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Cache-Control":"no-cache"},body:JSON.stringify(rashiPayload)});
   const data=await response.json();
   if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"जन्म विवरण से गणना नहीं हो सकी।");
+  if(data.request_id!==rashiPayload.request_id)return;
   status.textContent="जन्म राशि: "+data.moon.sign+" · नक्षत्र: "+data.moon.nakshatra.name+" · चरण: "+data.moon.nakshatra.pada;
   add("p","जन्म स्थान: "+data.resolved_place+" · समय क्षेत्र: "+data.timezone+" · चंद्रमा का निरयन अंश: "+data.moon.longitude.toFixed(6)+"°");
   add("h3","जन्म नक्षत्र-पाद से मुख्य नामकरण अक्षर");
@@ -862,6 +876,7 @@ document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
  const avBirthDate=dateValueISO("avDob");
  if(!avBirthDate){out.textContent="कृपया जन्म तिथि DD/MM/YYYY में सही भरें।";return;}
  const payload={
+  request_id:makeFreshRequestKey("",avBirthDate,value("avTob"),value("avPlace")),
   birth_date:avBirthDate,
   birth_time:value("avTob")||null,
   place:value("avPlace"),
@@ -882,6 +897,7 @@ document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
     : "Avkahada calculation failed";
    throw new Error(message);
   }
+  if(data.request_id!==payload.request_id)return;
   out.replaceChildren();
   const add=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;out.appendChild(el);return el;};
   add("h3","Avkahada Chakra — Naming Letter");
