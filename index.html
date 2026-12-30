@@ -229,7 +229,7 @@ function loadPdfLibrary(){
 }
 function normalizePdfText(value){
  return String(value??"").normalize("NFC")
-  .replaceAll("3\\\\overline{HRT}","")
+  .replaceAll("3\\overline{HRT}","")
   .replaceAll("7/71","7/7")
   .replaceAll("0/11","0/1")
   .replaceAll("22.5/36 ~ I","22.5/36")
@@ -267,7 +267,7 @@ function addPdfButton(target){
    clone.querySelectorAll("table").forEach(t=>{t.style.width="100%";t.style.borderCollapse="collapse";t.querySelectorAll("td,th").forEach(c=>{c.style.border="1px solid #aaa";c.style.padding="6px";c.style.color="#111";});});
    const holder=document.createElement("div");holder.style.cssText="position:fixed;left:-10000px;top:0;width:760px;background:#fff;z-index:-1";holder.appendChild(clone);document.body.appendChild(holder);
    const safeName=(target.querySelector("h3")?.textContent||"PRINCE-ASTRO-Report").replace(/[^a-z0-9-]+/gi,"-").replace(/-+/g,"-").slice(0,55);
-   await html2pdf().set({margin:[10,10,12,10],filename:safeName+"-Kundli-Report.pdf",image:{type:"png"},html2canvas:{scale:3,useCORS:true,backgroundColor:"#ffffff",scrollY:0,letterRendering:true,foreignObjectRendering:false},jsPDF:{unit:"mm",format:"a4",orientation:"portrait",compress:true},pagebreak:{mode:["css","legacy"],avoid:["tr","th","td","h3","h4","h5",".matching-report-person",".pdf-keep-block",".pdf-remedy-item","li"]}}).from(clone).save();
+   await html2pdf().set({margin:[10,10,12,10],filename:safeName+"-Kundli-Report.pdf",image:{type:"png"},html2canvas:{scale:3,useCORS:true,backgroundColor:"#ffffff",scrollY:0,letterRendering:true,foreignObjectRendering:false},jsPDF:{unit:"mm",format:"a4",orientation:"portrait",compress:true},pagebreak:{mode:["css","legacy"],avoid:["tr","h3","h4","h5",".matching-report-person",".pdf-remedy-item","li"]}}).from(clone).save();
    holder.remove();b.textContent="PDF Downloaded";
    setTimeout(()=>{b.textContent="Download PDF";b.disabled=false;},2500);
   }catch(err){document.querySelectorAll("[data-pdf-holder]").forEach(x=>x.remove());b.textContent="Download PDF";b.disabled=false;alert("PDF could not be generated: "+err.message);}
@@ -328,7 +328,7 @@ function renderChartDoshas(parent,chart,label){
 function renderRemedyLevels(parent,levels){
  if(!levels)return;
  const wrap=document.createElement("section");
- wrap.className="pdf-remedy-block";wrap.style.cssText="margin:10px 0 16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#191526;break-inside:avoid;page-break-inside:avoid";
+ wrap.className="pdf-remedy-block";wrap.style.cssText="margin:10px 0 16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#191526;break-inside:auto;page-break-inside:auto";
  const heading=document.createElement("h4");heading.textContent="उपाय के तीन स्तर";heading.style.color="var(--gold2)";wrap.appendChild(heading);
  const groups=[
   ["मुफ्त सरल उपाय",levels.free],
