@@ -263,7 +263,7 @@ function horoscopeText(value){
 
 function isCompleteD9Chart(chart){
  const required=["सूर्य","चंद्र","मंगल","बुध","गुरु","शुक्र","शनि","राहु","केतु"],axis=chart?.rahu_ketu_axis;
- return !!(chart&&chart.verified===true&&chart.ascendant&&Number.isInteger(chart.ascendant.sign_index)&&chart.ascendant.sign_index>=0&&chart.ascendant.sign_index<12&&Array.isArray(chart.planets)&&chart.planets.length===9&&required.every(name=>chart.planets.some(p=>p&&p.name===name&&Number.isInteger(p.sign_index)&&p.sign_index>=0&&p.sign_index<12&&Number.isInteger(p.house)&&p.house>=1&&p.house<=12))&&Array.isArray(chart.houses)&&chart.houses.length===12&&axis?.opposite===true&&axis.separation_houses===7&&((axis.ketu_house-axis.rahu_house+12)%12)===6);
+ return !!(chart&&chart.verified===true&&chart.ascendant&&Number.isInteger(chart.ascendant.sign_index)&&chart.ascendant.sign_index>=0&&chart.ascendant.sign_index<12&&Array.isArray(chart.planets)&&chart.planets.length===9&&required.every(name=>chart.planets.some(p=>p&&p.name===name&&Number.isInteger(p.sign_index)&&p.sign_index>=0&&p.sign_index<12&&Number.isInteger(p.house)&&p.house>=1&&p.house<=12))&&chart.planets.every(p=>p.house===((p.sign_index-chart.ascendant.sign_index+12)%12)+1)&&Array.isArray(chart.houses)&&chart.houses.length===12&&chart.houses.every((h,i)=>h&&h.house===i+1)&&axis?.opposite===true&&axis.separation_houses===7&&((axis.ketu_house-axis.rahu_house+12)%12)===6&&chart.planets.find(p=>p.name==="राहु")?.house===axis.rahu_house&&chart.planets.find(p=>p.name==="केतु")?.house===axis.ketu_house);
 }
 function renderChartDoshas(parent,chart,label){
  const assessment=chart&&chart.dosha_assessment;
