@@ -317,11 +317,22 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
             and 1 <= p["house"] <= 12
             for p in supplied_d9_planets
         )
+        and all(
+            p["house"] == ((p["sign_index"] - navamsa["ascendant"]["sign_index"]) % 12) + 1
+            for p in supplied_d9_planets
+        )
         and isinstance(navamsa.get("houses"), list)
         and len(navamsa["houses"]) == 12
+        and all(isinstance(h, dict) and h.get("house") == index + 1
+                for index, h in enumerate(navamsa["houses"]))
+        and isinstance(d9_axis, dict)
+        and isinstance(d9_axis.get("rahu_house"), int)
+        and isinstance(d9_axis.get("ketu_house"), int)
         and d9_axis.get("opposite") is True
         and d9_axis.get("separation_houses") == 7
-        and (d9_axis.get("ketu_house", 0) - d9_axis.get("rahu_house", 0)) % 12 == 6
+        and (d9_axis["ketu_house"] - d9_axis["rahu_house"]) % 12 == 6
+        and d9_axis["rahu_house"] == next(p["house"] for p in supplied_d9_planets if p["name"] == "राहु")
+        and d9_axis["ketu_house"] == next(p["house"] for p in supplied_d9_planets if p["name"] == "केतु")
     )
     d9_planets = {p["name"]: p for p in supplied_d9_planets if isinstance(p, dict)} if d9_is_complete else {}
     d9_mars = d9_planets.get("मंगल")
