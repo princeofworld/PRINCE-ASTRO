@@ -4,6 +4,7 @@ from datetime import date, datetime, time, timezone, timedelta
 import hashlib
 import uuid
 import math
+import re
 from zoneinfo import ZoneInfo
 import json
 from urllib.parse import quote
@@ -853,7 +854,9 @@ def format_birthplace_display(location: dict[str, Any] | None, fallback: str) ->
                 or address.get("municipality") or address.get("hamlet") or address.get("name")
                 or properties.get("city") or properties.get("town")
                 or properties.get("village") or properties.get("name"))
-    parts = [part.strip() for part in str(fallback or "").split(",") if part.strip()]
+    parts = [re.sub(r"\b\d{5,6}\b", "", part).strip()
+             for part in str(fallback or "").split(",")]
+    parts = [part for part in parts if part]
     parts = [part for part in parts if not (part.isdigit() and len(part) in {5, 6})]
     if not locality and parts:
         locality = parts[0]
