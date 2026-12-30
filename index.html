@@ -436,7 +436,8 @@ async function applyManualChoghadiyaPlace(){
  try{
   const location=await resolveManualToolLocation(place);chManualLocation=location;
   if(princeAstroWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(princeAstroWatchId);princeAstroWatchId=null;}
-  await fetchChoghadiyaForLocation(location,"Manual: "+location.label);
+  panchangManualLocation=location;
+  await Promise.all([fetchChoghadiyaForLocation(location,"Manual: "+location.label),fetchPanchangForLocation(location,"Manual: "+location.label)]);
  }catch(error){chManualLocation=null;chStatus.textContent="Location not found: "+error.message;}
 }
 let lastChLocation=null,chRequestBusy=false,chLastFetchAt=0,lastPlaceLabel="",lastPlaceAt=0;
@@ -582,8 +583,13 @@ async function applyManualPanchangPlace(){
  const field=document.getElementById("panchangManualPlace"),place=field.value.trim();
  if(place.length<2){panchangStatus.textContent="Enter a city or district with state and country for an accurate match.";return;}
  panchangManualLocation={pending:true};panchangStatus.textContent="Resolving "+place+"…";
- try{const location=await resolveManualToolLocation(place);panchangManualLocation=location;await fetchPanchangForLocation(location,"Manual: "+location.label);}
- catch(error){panchangManualLocation=null;panchangStatus.textContent="Location not found: "+error.message;}
+ try{
+  const location=await resolveManualToolLocation(place);panchangManualLocation=location;chManualLocation=location;
+  if(princeAstroWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(princeAstroWatchId);princeAstroWatchId=null;}
+  document.getElementById("choghadiyaManualPlace").value=place;
+  await Promise.all([fetchPanchangForLocation(location,"Manual: "+location.label),fetchChoghadiyaForLocation(location,"Manual: "+location.label)]);
+ }
+ catch(error){panchangManualLocation=null;chManualLocation=null;panchangStatus.textContent="Location not found: "+error.message;}
 }
 async function applyUrlToolLocation(){
  if(rawUrlLat!==null&&rawUrlLon!==null&&Number.isFinite(Number(rawUrlLat))&&Number.isFinite(Number(rawUrlLon))&&Math.abs(Number(rawUrlLat))<=90&&Math.abs(Number(rawUrlLon))<=180){
