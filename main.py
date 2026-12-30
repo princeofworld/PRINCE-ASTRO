@@ -794,7 +794,7 @@ def format_birthplace_display(location: dict[str, Any] | None, fallback: str) ->
     address = location.get("address") if isinstance(location.get("address"), dict) else {}
     properties = location.get("properties") if isinstance(location.get("properties"), dict) else {}
     locality = (address.get("village") or address.get("town") or address.get("city")
-                or address.get("municipality") or address.get("hamlet")
+                or address.get("municipality") or address.get("hamlet") or address.get("name")
                 or properties.get("city") or properties.get("town")
                 or properties.get("village") or properties.get("name"))
     parts = [part.strip() for part in str(fallback or "").split(",") if part.strip()]
