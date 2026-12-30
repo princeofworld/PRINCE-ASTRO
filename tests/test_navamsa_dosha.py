@@ -177,5 +177,40 @@ class NavamsaRegressionTests(unittest.TestCase):
         self.assertEqual(report["rule_parameters"]["grahan_orb_degrees"], 12)
 
 
+    def test_manglik_labels_name_mars_as_the_planet_being_counted(self):
+        planets = self.sample_planets()
+        result = main.manglik_assessment(planets, 0)
+        self.assertEqual(
+            set(result["placements"]),
+            {
+                "मंगल, लग्न से / Mars from Ascendant",
+                "मंगल, चंद्र से / Mars from Moon",
+                "मंगल, शुक्र से / Mars from Venus",
+            },
+        )
+        self.assertEqual(
+            result["mars_house_from_lagna"],
+            result["placements"]["मंगल, लग्न से / Mars from Ascendant"],
+        )
+
+    def test_missing_or_incomplete_d9_never_creates_d9_manglik_claims(self):
+        planets = self.sample_planets()
+        manglik = main.manglik_assessment(planets, 0)
+        report = main.build_kundli_dosha_assessment(manglik, planets, 0, None)
+        item = next(x for x in report["items"] if x["name"] == "मंगल दोष")
+        self.assertNotIn("D9", item["reason"])
+        self.assertFalse(report["navamsa_review"]["available"])
+        self.assertFalse(report["navamsa_review"]["manglik_placements"])
+        self.assertFalse(any("D9 में" in x for x in report["navamsa_review"]["manglik_cancellation_candidates"]))
+
+    def test_partial_d9_data_is_rejected_as_unavailable(self):
+        planets = self.sample_planets()
+        manglik = main.manglik_assessment(planets, 0)
+        partial = {"ascendant": {"sign_index": 0}, "planets": [], "houses": []}
+        report = main.build_kundli_dosha_assessment(manglik, planets, 0, partial)
+        self.assertFalse(report["navamsa_review"]["available"])
+        item = next(x for x in report["items"] if x["name"] == "मंगल दोष")
+        self.assertNotIn("D9", item["reason"])
+
 if __name__ == "__main__":
     unittest.main()
