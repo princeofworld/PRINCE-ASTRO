@@ -24,6 +24,15 @@ class PanchangRegressionTests(unittest.TestCase):
             self.assertGreater(end, sunrise)
             self.assertLess(end, sunrise + timedelta(hours=48))
 
+    def test_location_cache_key_is_scoped_to_rounded_coordinates_and_local_date(self):
+        base = main._tool_location_cache_key(23.0225, 72.5714, date(2026, 12, 30))
+        same_rounded = main._tool_location_cache_key(23.02251, 72.57139, date(2026, 12, 30))
+        other_city = main._tool_location_cache_key(23.2599, 77.4126, date(2026, 12, 30))
+        other_date = main._tool_location_cache_key(23.0225, 72.5714, date(2026, 12, 31))
+        self.assertEqual(base, same_rounded)
+        self.assertNotEqual(base, other_city)
+        self.assertNotEqual(base, other_date)
+
     def test_tithi_full_moon_and_new_moon_names_match_their_paksha(self):
         full_moon = main.calculate_tithi(0.0, 168.0)
         new_moon = main.calculate_tithi(0.0, 348.0)
