@@ -50,6 +50,10 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('जन्म नक्षत्र-पाद से मुख्य नामकरण अक्षर', self.html)
         self.assertIn('data.naming_syllable.devanagari', self.html)
         self.assertIn('data.rashi_naming_syllables||[]', self.html)
+        self.assertIn("const moonLongitude=Number(data.moon?.longitude)", self.html)
+        self.assertIn("Math.floor(normalizedMoonLongitude/30)", self.html)
+        self.assertIn("tile.append(syllable,roman);rashiGrid.appendChild(tile);", self.html)
+        self.assertNotIn("tile.append(syllable,roman,label)", self.html)
         self.assertIn('नामकरण अक्षर जन्म के चंद्र नक्षत्र और चरण से निर्धारित होते हैं; दर्ज नाम से नहीं।', self.html)
 
     def test_rashi_and_avkahada_geocoding_errors_keep_results_readable(self):
