@@ -259,6 +259,10 @@ function horoscopeText(value){
 
 
 
+function isCompleteD9Chart(chart){
+ const required=["सूर्य","चंद्र","मंगल","बुध","गुरु","शुक्र","शनि","राहु","केतु"];
+ return !!(chart&&chart.ascendant&&Number.isInteger(chart.ascendant.sign_index)&&Array.isArray(chart.planets)&&chart.planets.length===9&&required.every(name=>chart.planets.some(p=>p&&p.name===name&&Number.isInteger(p.sign_index)))&&Array.isArray(chart.houses)&&chart.houses.length===12);
+}
 function renderChartDoshas(parent,chart,label){
  const assessment=chart&&chart.dosha_assessment;
  if(!assessment)return;
@@ -272,7 +276,7 @@ function renderChartDoshas(parent,chart,label){
   parent.appendChild(p);
   if(item.remedy_levels && /संकेत मिला/.test(item.status||"") && !/संकेत नहीं मिला/.test(item.status||""))renderRemedyLevels(parent,item.remedy_levels);
  });
- if(assessment.navamsa_review?.available && chart.navamsa && Array.isArray(chart.navamsa.planets) && chart.navamsa.planets.length===9 && Array.isArray(chart.navamsa.houses) && chart.navamsa.houses.length===12){
+ if(assessment.navamsa_review?.available && isCompleteD9Chart(chart.navamsa)){
   const d9=assessment.navamsa_review;
   const review=document.createElement("p");
   review.textContent="D9 नवांश मंगल-जाँच: "+(d9.manglik_indicator_in_d9===null?"उपलब्ध नहीं":d9.manglik_indicator_in_d9?"सूचीबद्ध भाव-संकेत मिला":"सूचीबद्ध भाव-संकेत नहीं मिला")+". संभावित शमन-संकेत: "+(d9.manglik_cancellation_candidates||[]).join("। ")+". "+d9.note;
@@ -670,7 +674,7 @@ if(highlights.length){highlights.forEach(item=>{highlightSection.appendChild(mak
 else{highlightSection.appendChild(make("p","मंगल दोष या ग्रहण योग का कोई सक्रिय/संभावित संकेत दर्ज नहीं हुआ।","bc-muted"));}
 
 // D9: display the exact backend placements; house values and cross-check share this object.
-if(data.navamsa&&data.navamsa.ascendant&&Array.isArray(data.navamsa.planets)&&data.navamsa.planets.length===9&&Array.isArray(data.navamsa.houses)&&data.navamsa.houses.length===12){const d9=data.navamsa;const d9Section=section("नवांश D9 — पूरी ग्रह स्थिति");d9Section.appendChild(make("p","D9 लग्न: "+d9.ascendant.sign+" · "+d9.ascendant.degree_dms.text+" · प्रथम भाव"));d9Section.appendChild(make("p","D9 चंद्र: "+d9.moon_sign+" · "+d9.moon_house+"वाँ भाव"));if(d9.rahu_ketu_axis?.opposite)d9Section.appendChild(make("p","राहु: "+d9.rahu_ketu_axis.rahu_house+"वाँ भाव · केतु: "+d9.rahu_ketu_axis.ketu_house+"वाँ भाव · परस्पर सप्तम (7 भाव दूर)","bc-muted"));addTable(d9Section,["ग्रह","D9 राशि","D9 अंश","भाव","स्थिति"],d9.planets.map(p=>[p.name,p.sign,p.degree_dms?.text||p.degree.toFixed(2)+"°",p.house,p.retrograde?"वक्री":"—"]));}
+if(isCompleteD9Chart(data.navamsa)){const d9=data.navamsa;const d9Section=section("नवांश D9 — पूरी ग्रह स्थिति");d9Section.appendChild(make("p","D9 लग्न: "+d9.ascendant.sign+" · "+d9.ascendant.degree_dms.text+" · प्रथम भाव"));d9Section.appendChild(make("p","D9 चंद्र: "+d9.moon_sign+" · "+d9.moon_house+"वाँ भाव"));if(d9.rahu_ketu_axis?.opposite)d9Section.appendChild(make("p","राहु: "+d9.rahu_ketu_axis.rahu_house+"वाँ भाव · केतु: "+d9.rahu_ketu_axis.ketu_house+"वाँ भाव · परस्पर सप्तम (7 भाव दूर)","bc-muted"));addTable(d9Section,["ग्रह","D9 राशि","D9 अंश","भाव","स्थिति"],d9.planets.map(p=>[p.name,p.sign,p.degree_dms?.text||p.degree.toFixed(2)+"°",p.house,p.retrograde?"वक्री":"—"]));}
 
 // Dosha findings are already shown once in the Highlights section.
 
