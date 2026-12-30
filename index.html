@@ -231,13 +231,19 @@ function normalizePdfText(value){
   .replaceAll("Capricom","Capricorn")
   .replaceAll("Sagi arius","Sagittarius")
   .replaceAll("U ar Pradesh","Uttar Pradesh")
-  .replaceAll("offse","offset")
+  .replace(/\\boffsett\\b/gi,"offset")
+  .replace(/\\\\?mathbb\\{e\\}/g,"e")
+  .replace(/(\\d+(?:\\.\\d+)?)\\s*°{2,}/g,"$1°")
+  .replace(/\\b(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}:\\d{2})(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?\\b/g,"$3/$2/$1 $4")
+  .replace(/\\b(\\d{4})-(\\d{2})-(\\d{2})\\b/g,"$3/$2/$1")
   .replaceAll("उवाँ भाव","भाव संख्या")
   .replace(/[\u0A80-\u0AFF]{2,}/g,"")
   .replace(/[ ˙·•]{2,}/g,"·")
   .replace(/[ \t]{2,}/g," ")
   .trim();
 }
+function formatPdfDate(value){const m=String(value??"").match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);return m?m[3]+"/"+m[2]+"/"+m[1]:String(value??"");}
+function formatPdfDateTime(value){const raw=String(value??"").trim();const m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}:\\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]+" "+m[4]+" UTC":raw.replace("T"," ").replace(/Z$/," UTC");}
 function addPdfButton(target){
  if(!target||target.querySelector(".pdf-report-btn"))return;
  const b=document.createElement("button");b.type="button";b.className="primary pdf-report-btn";b.textContent="Print / Save PDF";b.style.cssText="margin-top:14px;width:100%";
@@ -269,6 +275,8 @@ function addPdfButton(target){
     #matching-print-root hr{border:0;border-top:1px solid #b8bec7;margin:12px 0}
     #matching-print-root .matching-pdf-person{border:1px solid #c7cdd4!important;border-radius:7px;padding:10px;margin:10px 0 14px;break-inside:auto;page-break-inside:auto}
     #matching-print-root .matching-pdf-table{width:100%!important;max-width:100%;table-layout:fixed;border-collapse:collapse;margin:7px 0 13px;break-inside:auto;page-break-inside:auto;font-size:9pt}
+     #matching-print-root .pdf-chart-table-block{display:block;width:100%;margin:7px 0 13px;break-inside:auto;page-break-inside:auto}
+     #matching-print-root .pdf-chart-table-block h4{break-after:avoid;page-break-after:avoid}
     #matching-print-root .matching-pdf-table thead{display:table-header-group}
     #matching-print-root .matching-pdf-table tbody{display:table-row-group}
     #matching-print-root .matching-pdf-table tr{break-inside:avoid;page-break-inside:avoid}
@@ -323,7 +331,7 @@ function renderChartDoshas(parent,chart,label){
  heading.textContent=label+" — जन्मकुंडली के दोष संकेत";
  heading.style.color="var(--gold2)";
  parent.appendChild(heading);
- (assessment.items||[]).forEach(item=>{
+ (assessment.items||[]).filter(item=>!(/मंगल\\s*दोष|manglik/i.test(String(item.name||"")))).forEach(item=>{
   const block=document.createElement("section");block.className="pdf-keep-block";block.style.cssText="margin:8px 0;break-inside:avoid;page-break-inside:avoid";
   const p=document.createElement("p");
   p.textContent=item.name+" — "+item.status+"। "+item.reason;
@@ -849,8 +857,8 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   const addPersonReport=(person,role,manglik)=>{
    const reportStart=out.childNodes.length;
    addHeading(matchingRoleLabel(role)+" — "+person.name,"h3");
-   addText("जन्म तिथि: "+person.birth_date+" · समय: "+person.birth_time+" · जन्म स्थान: "+person.resolved_place+" · समय क्षेत्र: "+person.timezone);
-   addText("समय सत्यापन: स्थानीय जन्म समय "+person.birth_time+" · UTC समय "+person.utc_datetime+" · UTC offset "+person.local_utc_offset_minutes+" मिनट · निर्देशांक "+person.resolved_coordinates.latitude.toFixed(5)+", "+person.resolved_coordinates.longitude.toFixed(5)+".");
+   addText("जन्म तिथि: "+formatPdfDate(person.birth_date)+" · जन्म समय: "+person.birth_time+" · जन्म स्थान: "+person.resolved_place+" · समय क्षेत्र: "+person.timezone);
+   addText("समय सत्यापन: स्थानीय जन्म समय "+person.birth_time+" · UTC समय "+formatPdfDateTime(person.utc_datetime)+" · UTC offset "+person.local_utc_offset_minutes+" मिनट · निर्देशांक "+person.resolved_coordinates.latitude.toFixed(5)+", "+person.resolved_coordinates.longitude.toFixed(5)+".");
    if(person.birth_paya){
     addHeading("जन्म पाया — "+person.birth_paya.name+" ("+person.birth_paya.english+")","h4");
     addText("धातु: "+person.birth_paya.metal+" · लग्न: "+person.birth_paya.lagna_sign+" · चंद्र राशि: "+person.birth_paya.moon_sign+" · लग्न से चंद्र: "+person.birth_paya.moon_house_from_lagna+"वाँ भाव। "+person.birth_paya.method+" "+person.birth_paya.note);
@@ -861,25 +869,27 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
    const pt=document.createElement("table");pt.className="matching-pdf-table";const ptHead=document.createElement("thead"),ptBody=document.createElement("tbody");pt.append(ptHead,ptBody);pt.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
    const ph=document.createElement("tr");["ग्रह","राशि","अंश (D° M′ S″)","नक्षत्र","वक्री"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";ph.appendChild(th)});ptHead.appendChild(ph);
    person.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),EN[p.nakshatra?.name]||p.nakshatra?.name||"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});ptBody.appendChild(tr)});out.appendChild(pt);
-   addHeading("12 भाव — राशि आधारित जन्म-कुंडली","h4");
+   const d1Block=document.createElement("section");d1Block.className="pdf-chart-table-block";addHeading("D1 — 12 भाव राशि आधारित जन्म-कुंडली","h4",d1Block);
    const ht=document.createElement("table");ht.className="matching-pdf-table";const htHead=document.createElement("thead"),htBody=document.createElement("tbody");ht.append(htHead,htBody);ht.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
    const hh=document.createElement("tr");["भाव संख्या","राशि","ग्रह"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";hh.appendChild(th)});htHead.appendChild(hh);
    const d1Houses=Array.from({length:12},(_,index)=>person.house_planets?.find(h=>Number(h.house)===index+1)||{house:index+1,sign:"—",planets:[]});
-   d1Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});htBody.appendChild(tr)});out.appendChild(ht);
+   d1Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});htBody.appendChild(tr)});d1Block.appendChild(ht);out.appendChild(d1Block);
    if(isCompleteD9Chart(person.navamsa)){
     addHeading("D9 नवांश चार्ट","h4");
     addText("D9 लग्न: "+person.navamsa.ascendant.sign+" "+person.navamsa.ascendant.degree_dms.text+" · चंद्र राशि: "+person.navamsa.moon_sign+" · सातवाँ भाव: "+person.navamsa.seventh_house.sign);
     const d9table=document.createElement("table");d9table.className="matching-pdf-table";const d9Head=document.createElement("thead"),d9Body=document.createElement("tbody");d9table.append(d9Head,d9Body);d9table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
     const d9head=document.createElement("tr");["Planet","D9 Sign","D9 Degree","House","Retrograde"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9head.appendChild(th)});d9Head.appendChild(d9head);
     person.navamsa.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),p.house??"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});d9Body.appendChild(tr)});out.appendChild(d9table);
-    addHeading("D9 — 12 भाव तालिका","h4");
+    const d9Block=document.createElement("section");d9Block.className="pdf-chart-table-block";addHeading("D9 — 12 भाव तालिका","h4",d9Block);
     const d9HouseTable=document.createElement("table");d9HouseTable.className="matching-pdf-table";const d9HouseHeadBody=document.createElement("thead"),d9HouseRows=document.createElement("tbody");d9HouseTable.append(d9HouseHeadBody,d9HouseRows);d9HouseTable.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
     const d9HouseHead=document.createElement("tr");["House","D9 Sign","Planets"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9HouseHead.appendChild(th)});d9HouseHeadBody.appendChild(d9HouseHead);
     const d9Houses=Array.from({length:12},(_,index)=>person.navamsa.houses?.find(h=>Number(h.house)===index+1)||{house:index+1,sign:"—",planets:[]});
-    d9Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});d9HouseRows.appendChild(tr)});out.appendChild(d9HouseTable);
+    d9Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});d9HouseRows.appendChild(tr)});d9Block.appendChild(d9HouseTable);out.appendChild(d9Block);
    }
-   addHeading("मंगल दोष की पारंपरिक जाँच","h4");
-   addText("पारंपरिक मंगल स्थिति: "+(manglik.traditional_indicator?"मंगल की स्थिति जाँच के अंतर्गत आती है":"इस सरल सूची में मंगल की स्थिति शामिल नहीं है")+" · लग्न से मंगल: "+hindiOrdinalForReport(manglik.mars_house_from_lagna)+" भाव। "+manglik.method_note);
+   addHeading("मंगल दोष की पारंपरिक जाँच (D1)","h4");
+    const d1MarsPlacements=manglik.placements||{};
+    const d1MarsSummary=["लग्न से "+hindiOrdinalForReport(d1MarsPlacements["मंगल, लग्न से / Mars from Ascendant"]??manglik.mars_house_from_lagna)+" भाव","चंद्र से "+hindiOrdinalForReport(d1MarsPlacements["मंगल, चंद्र से / Mars from Moon"]??"—")+" भाव","शुक्र से "+hindiOrdinalForReport(d1MarsPlacements["मंगल, शुक्र से / Mars from Venus"]??"—")+" भाव"].join(" · ");
+    addText("D1 मंगल स्थिति: "+(manglik.traditional_indicator?"पारंपरिक सूची में संकेत मिला":"पारंपरिक सूची में संकेत नहीं मिला")+" · "+d1MarsSummary+"। "+manglik.method_note);
    addText("गणना-पद्धति: "+person.system+" · "+person.calculation_note);
    const profileCard=document.createElement("section");profileCard.className="card matching-report-person";profileCard.dataset.matchingRole=role;profileCard.style.cssText="margin:16px 0;padding:16px";
    Array.from(out.childNodes).slice(reportStart).forEach(node=>profileCard.appendChild(node));out.appendChild(profileCard);
@@ -894,7 +904,934 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   const table=document.createElement("table");table.className="matching-pdf-table";const matchHead=document.createElement("thead"),matchBody=document.createElement("tbody");table.append(matchHead,matchBody);table.style.cssText="width:100%;border-collapse:collapse;margin-top:12px";
   const head=document.createElement("tr");["कूट","प्राप्त अंक","अधिकतम अंक","विवरण"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});matchHead.appendChild(head);
   m.kootas.forEach(k=>{const tr=document.createElement("tr");[k.name,k.score,k.maximum,k.detail].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});matchBody.appendChild(tr)});out.appendChild(table);
-  addText("गणना-परंपरा: "+(m.rule_set||"Muhurta Chintamani / Maniprabha Ashta Koota")+" · Lahiri अयनांश।");
+  // गणना-पद्धति और अयनांश प्रत्येक प्रोफ़ाइल के विवरण में उपलब्ध हैं।
+  const nadiLabel=m.nadi_dosha?"सक्रिय पारंपरिक संकेत":m.nadi_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
+  const bhakootLabel=m.bhakoot_dosha?"सक्रिय पारंपरिक संकेत":m.bhakoot_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
+  addText("नाड़ी दोष-स्थिति: "+nadiLabel+" (मूल अंक "+(m.nadi_score??(m.nadi_dosha_present?0:8))+"/8)। भकूट दोष-स्थिति: "+bhakootLabel+" (मूल अंक "+(m.bhakoot_score??(m.bhakoot_dosha_present?0:7))+"/7)।");
+  if(m.nadi_dosha_cancelled)addText("नाड़ी दोष-भंग का पारंपरिक अपवाद: "+m.nadi_exception_reasons.join("। ")+". नाड़ी के मूल अंक फिर भी 0/8 ही रखे गए हैं।");
+  if(m.bhakoot_dosha_cancelled)addText("भकूट दोष-भंग का पारंपरिक अपवाद: "+m.bhakoot_exception_reasons.join("। ")+". मूल भकूट अंक 0/7 ही रखे गए हैं।");
+  if(m.gana_dosha_present)addText("गण दोष का संकेत: "+(m.gana_dosha_cancelled?"पारंपरिक अपवाद लागू — "+m.gana_exception_reasons.join("। "):"इस चुनी हुई पद्धति में दोष-भंग का जाँचा गया अपवाद नहीं मिला।"));
+  addText("योनि वर्ग: "+matchingRoleLabel("male")+" "+m.yoni_animals.male+" · "+matchingRoleLabel("female")+" "+m.yoni_animals.female+".");
+  if(data.navamsa_comparison&&isCompleteD9Chart(a.navamsa)&&isCompleteD9Chart(b.navamsa)){
+   addHeading("दोनों कुंडलियों की नवांश तुलना (D9)","h4");
+   addText(matchingRoleLabel("male")+": D9 लग्न "+data.navamsa_comparison.male.navamsa_lagna+" · चंद्र "+data.navamsa_comparison.male.moon_sign+" · सातवाँ भाव "+data.navamsa_comparison.male.seventh_house_sign+" · मंगल "+data.navamsa_comparison.male.mars_sign+" ("+data.navamsa_comparison.male.mars_house+"वाँ भाव).");
+   addText(matchingRoleLabel("female")+": D9 लग्न "+data.navamsa_comparison.female.navamsa_lagna+" · चंद्र "+data.navamsa_comparison.female.moon_sign+" · सातवाँ भाव "+data.navamsa_comparison.female.seventh_house_sign+" · मंगल "+data.navamsa_comparison.female.mars_sign+" ("+data.navamsa_comparison.female.mars_house+"वाँ भाव).");
+   addText(data.navamsa_comparison.note);
+  }
+  addText("मंगल दोष की तुलना: दोनों D1 में संकेत "+(data.manglik_comparison.both_have_traditional_indicator?"हाँ":"नहीं")+" · दोनों D9 में संकेत "+(data.manglik_comparison.both_have_d9_indicator?"हाँ":"नहीं")+" · D1 में एकतरफा संकेत "+(data.manglik_comparison.one_sided_d1_indicator?"हाँ":"नहीं")+". "+data.manglik_comparison.note);
+  if(m.dosha_findings&&m.dosha_findings.length){
+   addHeading("दोष के संकेत और पारंपरिक उपाय","h4");
+   const seenFindings=new Set();m.dosha_findings.forEach(d=>{const key=String(d.name||"").trim()+"|"+String(d.reason||"").trim();if(seenFindings.has(key))return;seenFindings.add(key);addText(d.name+" — "+d.reason);if(d.remedy_levels)renderRemedyLevels(out,d.remedy_levels);else if(d.remedy)addText("सरल उपाय: "+d.remedy);});
+  }else{
+   addText("इस अष्टकूट जाँच में नाड़ी या भकूट दोष का पारंपरिक संकेत नहीं मिला।");
+  }
+  ctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171126">
+<meta name="description" content="Free Vedic Kundli, birth chart, daily Rashifal, 36-gun Kundli matching, Avkahada naming letters, Panchang and Choghadiya from PRINCE ASTRO.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://prince-astro.onrender.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PRINCE ASTRO">
+<meta property="og:title" content="PRINCE ASTRO — Free Vedic Kundli, Horoscope & Panchang">
+<meta property="og:description" content="Explore Vedic birth charts, daily Rashifal, Kundli matching, Avkahada naming letters, Panchang and Choghadiya.">
+<meta property="og:url" content="https://prince-astro.onrender.com/">
+<meta name="twitter:card" content="summary">
+<title>Free Vedic Kundli, Rashifal & Panchang | PRINCE ASTRO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "PRINCE ASTRO",
+  "url": "https://prince-astro.onrender.com/",
+  "description": "Free Vedic astrology calculations, birth charts, daily horoscope and traditional Panchang tools.",
+  "inLanguage": ["en-IN", "hi-IN"]
+}
+</script>
+<style>
+:root{--bg:#100d1b;--panel:#1c172b;--panel2:#251e37;--gold:#e8bd68;--gold2:#ffdf9a;--text:#f7f1e7;--muted:#b9afc6;--line:#3a304d;--pink:#b88bdc}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#49315e 0,#171126 42%,#100d1b 75%);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55}a{color:inherit;text-decoration:none}button,input,select{font:inherit}.wrap{width:min(1120px,92%);margin:auto}.top{border-bottom:1px solid #ffffff16;background:#100d1bd9;position:sticky;top:0;z-index:5;backdrop-filter:blur(14px)}.nav{height:70px;display:flex;align-items:center;justify-content:space-between;gap:20px}.brand{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-weight:850;letter-spacing:1.5px;min-width:0;max-width:100%}.brand-logo{min-width:0;white-space:nowrap}.brand-logo>span:last-child{min-width:0;display:block}.brand small{letter-spacing:clamp(1px,1vw,3px)}.brand-logo{display:flex;align-items:center;gap:10px}.brand-contact{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:10px;line-height:1.3;letter-spacing:0;font-weight:600;color:var(--gold2);padding-left:35px}.brand-contact a:hover{text-decoration:underline;color:#fff}.crown{color:var(--gold);font-size:25px}.brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:3px;font-weight:600}.astro-menu{position:relative}.astro-menu summary{list-style:none;cursor:pointer;border:1px solid #80643c;border-radius:999px;padding:10px 16px;color:var(--gold2);font-weight:800;background:#ffffff0b;white-space:nowrap}.astro-menu summary::-webkit-details-marker{display:none}.astro-menu-panel{position:absolute;right:0;top:calc(100% + 12px);width:min(300px,88vw);padding:9px;background:#1c172b;border:1px solid #80643c;border-radius:16px;box-shadow:0 18px 45px #0008;z-index:20;display:grid;gap:5px}.astro-menu-panel button{width:100%;text-align:left;padding:15px 14px;margin:2px 0;border:0;border-radius:10px;background:transparent;color:var(--text);cursor:pointer;font-weight:650}.astro-menu-panel button:hover,.astro-menu-panel button:focus{background:#ffffff12;color:var(--gold2)}.tool-panel{display:none}.tool-panel.active-tool{display:block;scroll-margin-top:90px}.tool-panel .form-card{margin-bottom:22px}.astro-menu-panel{gap:8px}.astro-menu-panel button{margin:3px 0;padding:15px 14px}.ad-safe-gap{margin:28px 0}.service-launch{margin-top:14px;border:1px solid #80643c;background:#ffffff0b;color:var(--gold2);border-radius:999px;padding:9px 14px;font-weight:750;cursor:pointer}.navbtn,.primary{border:0;border-radius:999px;padding:11px 19px;background:linear-gradient(135deg,#f4d48e,#c28b3f);color:#24172b;font-weight:800;cursor:pointer}.hero{padding:78px 0 54px;text-align:center;position:relative;overflow:hidden}.eyebrow{color:var(--gold2);font-size:12px;letter-spacing:3px;text-transform:uppercase}.hero h1{font-family:Georgia,serif;font-size:clamp(38px,6vw,68px);line-height:1.08;margin:18px auto;max-width:850px}.hero h1 span{color:var(--gold)}.hero p{max-width:650px;margin:0 auto;color:var(--muted);font-size:17px}.hero-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:28px}.secondary{border:1px solid #ffffff35;border-radius:999px;padding:10px 19px;color:var(--text);background:#ffffff0b;cursor:pointer}.orb{position:absolute;border:1px solid #e8bd6830;border-radius:50%;width:280px;height:280px;left:-180px;top:10px;box-shadow:0 0 80px #9c6c3c24}.orb.r{left:auto;right:-190px;top:120px;width:340px;height:340px}.section{padding:42px 0 64px}.section-head{text-align:center;margin-bottom:25px}.section-head h2{font-family:Georgia,serif;font-size:32px;margin:5px}.section-head p{color:var(--muted);margin:0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{background:linear-gradient(145deg,#241d35,#191526);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 12px 30px #0002}.card .ico{font-size:28px;color:var(--gold)}.card h3{margin:9px 0 5px}.card p{margin:0;color:var(--muted);font-size:14px}.form-card{max-width:760px;margin:0 auto;background:linear-gradient(145deg,#2b223d,#191526);border:1px solid #66503d;border-radius:22px;padding:26px;box-shadow:0 18px 55px #0004}.fields{display:grid;grid-template-columns:1fr 1fr;gap:15px}.field label{display:block;font-size:13px;color:#d8cbdc;margin-bottom:7px}.field input,.field select{width:100%;padding:12px 13px;background:#120f1e;border:1px solid #51445e;border-radius:10px;color:var(--text);outline:none}.field input:focus,.field select:focus{border-color:var(--gold)}.wide{grid-column:1/-1}.form-card .primary{margin-top:18px;width:100%;padding:13px}.result{display:none;margin-top:18px;padding:17px;border:1px solid #80643c;border-radius:13px;background:#171324}.result.show{display:block}.result strong{color:var(--gold2)}.zodiac{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}.sign{background:#211a31;border:1px solid var(--line);border-radius:14px;text-align:center;padding:16px 5px}.sign b{display:block;font-size:25px;color:var(--gold)}.sign span{font-size:12px;color:var(--muted)}.notice{color:#a99fb3;text-align:center;font-size:12px;margin:22px auto 0;max-width:850px}.footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:13px}.foot{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
+@media(max-width:760px){.brand{max-width:calc(100% - 150px)}.brand-logo{gap:7px;font-size:clamp(13px,3.6vw,17px);letter-spacing:1px}.crown{font-size:22px;flex:0 0 auto}.brand-contact{font-size:9px;padding-left:0;gap:5px}.nav{height:auto;min-height:70px;padding:9px 0;flex-wrap:wrap}.nav>#google_translate_element{display:none!important}.astro-menu{margin-left:auto;flex:0 0 auto}.astro-menu summary{padding:9px 11px;font-size:12px}.astro-menu-panel{max-height:70vh;overflow:auto;gap:8px}.grid{grid-template-columns:1fr}.zodiac{grid-template-columns:repeat(3,1fr)}.hero{padding-top:60px}.fields{grid-template-columns:1fr}.wide{grid-column:auto}.form-card{padding:19px}}
+
+#google_translate_element{display:none!important}.language-menu-section{padding:10px 12px 13px;margin:2px 0 7px;border-bottom:1px solid #ffffff20;display:grid;gap:7px}.language-menu-section label{font-size:12px;color:var(--gold2);font-weight:800;letter-spacing:.4px}.language-menu-section select{width:100%;padding:11px 12px;border:1px solid #80643c;border-radius:10px;background:#120f1e;color:var(--text);font:inherit;font-size:14px;cursor:pointer}.language-menu-section select:focus{outline:2px solid var(--gold);outline-offset:2px}.goog-te-gadget{font:0 Inter,Arial,sans-serif!important;color:#ddd!important}.goog-te-gadget .goog-te-combo{font-size:12px!important;max-width:170px;padding:7px 9px;border:1px solid #66503d;border-radius:9px;background:#120f1e;color:#f7f1e7}.goog-logo-link,.goog-te-gadget span{display:none!important}.goog-te-banner-frame{display:none!important}body{top:0!important}
+@media print{body *{visibility:hidden!important}.print-report,.print-report *{visibility:visible!important}.print-report{position:absolute!important;left:0!important;top:0!important;width:100%!important;background:#fff!important;color:#111!important;border:0!important;box-shadow:none!important;padding:18px!important}.print-report h1,.print-report h2,.print-report h3,.print-report h4,.print-report strong{color:#111!important}.print-report p,.print-report li,.print-report td,.print-report th{color:#111!important}.print-report table{width:100%!important;border-collapse:collapse!important}.print-report td,.print-report th{border:1px solid #aaa!important;padding:6px!important}.print-report button{display:none!important}#google_translate_element{display:none!important}@page{size:A4;margin:14mm}}
+
+/* Scoped clean Birth Chart report; does not style other tools. */
+#result.birth-report{display:block;margin-top:18px;padding:20px;background:#171324;border:1px solid #51445e;border-radius:16px;color:var(--text)}
+#result.birth-report .bc-card{margin:12px 0;padding:14px;background:#211a31;border:1px solid var(--line);border-radius:12px}
+#result.birth-report .bc-muted{color:var(--muted);font-size:12px}
+#result.birth-report .bc-table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+#result.birth-report .bc-table th,#result.birth-report .bc-table td{padding:8px 7px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+#result.birth-report .bc-table th{color:var(--gold2)}
+#result.birth-report .bc-engine{font-size:12px;color:var(--muted);margin-top:12px}
+#result.birth-report .bc-verification{margin-top:9px;padding:10px;background:#100d1b;border-radius:9px}
+#result.birth-report .bc-verification summary,#result.birth-report .bc-cusps summary{cursor:pointer;color:var(--gold2)}
+#result.birth-report .bc-report-footer{padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--gold2)}
+#result.birth-report .bc-report-footer a{color:var(--gold2)}
+@media(max-width:520px){#result.birth-report{padding:11px}#result.birth-report .bc-table{font-size:11px}#result.birth-report .bc-table th,#result.birth-report .bc-table td{padding:6px 4px;overflow-wrap:anywhere}}
+</style><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9755949039782801"
+     crossorigin="anonymous"></script></head>
+<body>
+<header class="top"><div class="wrap nav"><div class="brand"><a class="brand-logo notranslate" translate="no" aria-label="PRINCE ASTRO" href="#"><span class="crown">♛</span><span>PRINCE ASTRO<small>WISDOM • COSMOS • YOU</small></span></a><div class="brand-contact"><a href="https://wa.me/917842374273?text=Hello%2C%20I%20would%20like%20to%20know%20more%20about%20PRINCE%20ASTRO" target="_blank" rel="noopener noreferrer" aria-label="Message us on WhatsApp">WhatsApp: +91 78423 74273</a><span>·</span><a href="https://www.instagram.com/princeurfsmart/" target="_blank" rel="noopener noreferrer" aria-label="Open princeurfsmart on Instagram">Instagram: @princeurfsmart</a></div></div><details class="astro-menu"><summary>☰ Astrology Menu</summary><div class="astro-menu-panel"><section class="language-menu-section" aria-label="Language settings"><label for="site-language-selector">Language</label><select id="site-language-selector" aria-label="Select language"><option value="en">English</option><option value="hi">Hindi</option><option value="mr">Marathi</option><option value="ta">Tamil</option><option value="te">Telugu</option><option value="kn">Kannada</option><option value="ml">Malayalam</option><option value="bn">Bengali</option><option value="gu">Gujarati</option><option value="pa">Punjabi</option><option value="or">Odia</option><option value="as">Assamese</option><option value="ur">Urdu</option><option value="ne">Nepali</option><option value="sa">Sanskrit</option></select><div id="google_translate_element" aria-hidden="true"></div></section><button type="button" data-open-tool="kundli">☼ Create Birth Chart</button><button type="button" data-open-tool="rashifal">☾ Daily Horoscope</button><button type="button" data-open-tool="matching">♡ Kundli Matching</button><button type="button" data-open-tool="choghadiya">✦ Use My Location · Choghadiya</button><button type="button" data-open-tool="panchang">☀ Today’s Panchang</button><button type="button" data-open-tool="avkahada">✧ Avkahada Chakra · Naming Letter Finder</button><button type="button" data-open-tool="numerology">🔢 Numerology Calculator</button><button type="button" data-open-tool="rashi">☾ Rashi Finder · DOB & Name</button></div></details></div></header>
+<main>
+<section class="hero"><div class="orb"></div><div class="orb r"></div><div class="wrap"><div class="eyebrow">✦ WELCOME TO THE WORLD OF ASTROLOGY ✦</div><h1>Understand the stars,<br><span>Discover your path.</span></h1><p>Birth charts, horoscopes and traditional astrological wisdom — in one simple, elegant experience.</p><div class="hero-actions"><button class="primary" type="button" data-open-tool="kundli">Create Your Birth Chart&nbsp; →</button><button class="secondary" type="button" data-open-tool="rashifal">View Today’s Horoscope</button></div></div></section>
+<section class="section" id="services"><div class="wrap"><div class="section-head"><div class="eyebrow">OUR SERVICES</div><h2>Astrological Guidance</h2><p>Explore the service you are interested in.</p></div><div class="grid"><article class="card"><div class="ico">☼</div><h3>Birth Chart</h3><p>Traditional birth chart details and planetary positions based on your birth information.</p><button class="service-launch" type="button" data-open-tool="kundli">Open Birth Chart →</button></article><article class="card"><div class="ico">☾</div><h3>Daily Horoscope</h3><p>A daily astrological overview for all 12 zodiac signs.</p><button class="service-launch" type="button" data-open-tool="rashifal">Open Horoscope →</button></article><article class="card"><div class="ico">♡</div><h3>Kundli Matching</h3><p>Traditional compatibility matching and its meaning.</p><button class="service-launch" type="button" data-open-tool="matching">Open Kundli Matching →</button></article><article class="card"><div class="ico">✦</div><h3>Choghadiya</h3><p>Local sunrise and sunset based Choghadiya for your current location.</p><button class="service-launch" type="button" data-open-tool="choghadiya">Use My Location →</button></article><article class="card"><div class="ico">☀</div><h3>Panchang</h3><p>Local sunrise-based tithi, nakshatra, yoga and karana.</p><button class="service-launch" type="button" data-open-tool="panchang">Open Panchang →</button></article><article class="card"><div class="ico">✧</div><h3>Avkahada Chakra</h3><p>Find traditional naming syllables from the Moon’s nakshatra and pada at birth.</p><button class="service-launch" type="button" data-open-tool="avkahada">Find Naming Letters →</button></article></div></div></section>
+<section class="section tool-panel" id="kundli" data-tool-panel="kundli"><div class="wrap"><div class="section-head"><div class="eyebrow">YOUR DETAILS</div><h2>Enter Your Birth Details</h2><p>Generate a Vedic sidereal birth chart using your date, time and place of birth.</p></div><form class="form-card" id="birthForm"><div class="fields"><div class="field"><label for="fullname">Your Name</label><input id="fullname" name="fullname" placeholder="Enter your name" required></div><div class="field"><label for="gender">Gender (optional)</label><select id="gender"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></div><div class="field"><label for="dob">Date of Birth</label><input id="dob" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" title="Enter a valid date as DD/MM/YYYY" autocomplete="bday" required></div><div class="field"><label for="tob">Time of Birth</label><input id="tob" type="time" required></div><div class="field wide"><label for="place">Place of Birth (City / Region)</label><input id="place" placeholder="e.g. Medak, Telangana, India" required></div></div><button class="primary" type="submit">Generate My Birth Chart →</button><div class="result" id="result" aria-live="polite"></div></form><div class="card" style="max-width:760px;margin:16px auto 0;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><div><div class="ico">☀</div><h3>Today’s Choghadiya</h3><p>View auspicious and inauspicious periods based on sunrise and sunset at your current location.</p></div><button class="primary" type="button" data-open-tool="choghadiya">Open Choghadiya →</button></div><p class="notice">Birth details are sent for chart calculations. The website automatically resolves coordinates and the time zone for the birthplace and date. This version does not create an account or store a persistent profile.</p></div></section>
+
+<section class="section tool-panel" id="avkahada" data-tool-panel="avkahada"><div class="wrap"><div class="section-head"><div class="eyebrow">NAKSHATRA • PADA • NAMAKARAN</div><h2>Avkahada Chakra / Naming Letter Finder</h2><p>Find the traditional starting syllable from the Moon’s sidereal position at birth.</p></div><form class="form-card" id="avkahadaForm"><div class="fields"><div class="field"><label for="avDob">Date of Birth</label><input id="avDob" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" autocomplete="bday" required></div><div class="field"><label for="avTob">Exact Birth Time</label><input id="avTob" type="time" required><small style="display:block;color:var(--muted);margin-top:6px">सही पाद और नामकरण अक्षर के लिए जन्म का समय आवश्यक है।</small></div><div class="field wide"><label for="avPlace">Birth Place (Village / City)</label><input id="avPlace" placeholder="e.g. Medak, Telangana, India" autocomplete="off" required><small style="display:block;color:var(--muted);margin-top:6px">केवल गाँव / शहर, राज्य और देश लिखें। Latitude, Longitude और Timezone अपने आप खोजे जाएँगे।</small></div></div><label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:var(--muted);font-size:13px"><input id="avApprox" type="checkbox" style="width:auto;margin-top:4px"> Birth time is approximate (not exact)</label><button class="primary" type="submit">Find Nakshatra & Naming Letter →</button><div class="result" id="avkahadaResult" aria-live="polite"></div></form><p class="notice">If birth time is missing, local noon is used as an estimate. Moon pada and the suggested naming syllable can change near a pada boundary. Enter only the village or city name. The website looks up its coordinates and local timezone automatically.</p></div></section>
+<section class="section tool-panel" id="numerology" data-tool-panel="numerology"><div class="wrap"><div class="section-head"><div class="eyebrow">TRADITIONAL NUMBER STUDY</div><h2>Numerology Calculator</h2><p>मूलांक, भाग्यांक और नामांक की पारंपरिक गणना।</p></div><form class="form-card" id="numerologyForm"><div class="fields"><div class="field"><label for="numDob">जन्म तिथि</label><input id="numDob" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" autocomplete="bday" required></div><div class="field"><label for="numName">पूरा नाम (English spelling)</label><input id="numName" type="text" maxlength="100" placeholder="Enter full name" required></div></div><button class="primary" type="submit">Calculate Numbers</button><div class="result" id="numerologyResult" aria-live="polite"></div><p class="notice">Numerology is a traditional belief system, not a scientifically validated prediction. Results depend on the spelling and method used.</p></form></div></section>
+<section class="section tool-panel" id="rashi" data-tool-panel="rashi"><div class="wrap"><div class="section-head"><div class="eyebrow">JANMA RASHI • NAKSHATRA • NAMAKARAN</div><h2>Rashi Finder</h2><p>जन्म राशि, जन्म नक्षत्र, चरण और नामकरण अक्षर — केवल जन्म विवरण से।</p></div><form class="form-card" id="rashiForm"><div class="fields"><div class="field"><label for="rashiDob">Date of Birth</label><input id="rashiDob" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" autocomplete="bday" required></div><div class="field"><label for="rashiTime">जन्म समय · स्थानीय समय</label><input id="rashiTime" type="time" required></div><div class="field wide"><label for="rashiPlace">जन्म स्थान · ग्राम/नगर, जिला, राज्य, देश</label><input id="rashiPlace" type="text" placeholder="ग्राम/नगर, जिला, राज्य, भारत" required></div></div><button class="primary" type="submit">Find Janma Rashi & Naming Letters →</button><div class="result" id="rashiResult" aria-live="polite"></div><p class="notice" id="rashiDisclaimer">भारतीय वैदिक निरयन पद्धति (लाहिड़ी अयनांश): जन्म राशि, नक्षत्र, चरण और मुख्य नामकरण अक्षर सही जन्म तारीख, स्थानीय जन्म समय और जन्म स्थान से निकाले जाते हैं। नाम का कोई प्रभाव गणना पर नहीं पड़ता। परिणाम अवकहड़ा चक्र की जन्म-गणना से समान रहेंगे।</p></form></div></section>
+<section class="section tool-panel" id="matching" data-tool-panel="matching"><div class="wrap"><div class="section-head"><div class="eyebrow">TRADITIONAL COMPATIBILITY</div><h2>Kundli Matching</h2><p>Enter both adults’ birth details for a preliminary Vedic compatibility overview.</p></div><form class="form-card" id="matchingForm"><div class="matching-person-card card" style="margin:0 0 16px;padding:16px"><h3 id="maleRoleLabel">Male</h3><div class="fields"><div class="field"><label for="maleName">Full Name</label><input id="maleName" required placeholder="Full name"></div><div class="field"><label for="maleDob">Date of Birth</label><input id="maleDob" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" autocomplete="bday" required></div><div class="field"><label for="maleTob">Time of Birth</label><input id="maleTob" type="time" required></div><div class="field"><label for="malePlace">Birth Place</label><input id="malePlace" required placeholder="City, State, Country"></div></div></div><div class="matching-person-card card" style="margin:0;padding:16px"><h3 id="femaleRoleLabel">Female</h3><div class="fields"><div class="field"><label for="femaleName">Full Name</label><input id="femaleName" required placeholder="Full name"></div><div class="field"><label for="femaleDob">Date of Birth</label><input id="femaleDob" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" autocomplete="bday" required></div><div class="field"><label for="femaleTob">Time of Birth</label><input id="femaleTob" type="time" required></div><div class="field"><label for="femalePlace">Birth Place</label><input id="femalePlace" required placeholder="City, State, Country"></div></div></div><label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:var(--muted);font-size:13px"><input id="bothAdults" type="checkbox" required style="width:auto;margin-top:4px"> I confirm both people are adults and are voluntarily requesting this compatibility report.</label><button class="primary" type="submit">Generate Compatibility Report →</button><div class="result" id="matchingResult" aria-live="polite"></div></form><p class="notice">This is a traditional astrology overview, not a scientific prediction, legal assessment or instruction to marry. It cannot determine whether a marriage will succeed. Consent, safety, shared values and practical compatibility matter more than a score.</p></div></section>
+<section class="section tool-panel" id="choghadiya" data-tool-panel="choghadiya"><div class="wrap"><div class="section-head"><div class="eyebrow">BASED ON LOCAL SOLAR TIME</div><h2>Today’s Choghadiya</h2><p>Eight daytime and eight nighttime Choghadiya periods for your current location.</p></div><div class="form-card"><div id="choghadiyaStatus" aria-live="polite">Choose a city/district or use your GPS location.</div><div class="field" style="margin:12px 0"><label for="choghadiyaManualPlace">Manual City / District</label><input id="choghadiyaManualPlace" list="toolCityPresets" placeholder="Ahmedabad, Gujarat, India" autocomplete="off"><datalist id="toolCityPresets"><option value="Ahmedabad, Gujarat, India"><option value="Bhopal, Madhya Pradesh, India"><option value="Kochi, Kerala, India"><option value="Kolkata, West Bengal, India"></datalist><button class="secondary" id="applyChoghadiyaPlace" type="button" style="margin-top:8px">Use Selected City / District</button></div><div id="choghadiyaContent"></div><button class="primary" id="refreshChoghadiya" type="button" style="width:100%;margin-top:16px">Use My Location</button></div></div></section>
+<section class="section tool-panel" id="panchang" data-tool-panel="panchang"><div class="wrap"><div class="section-head"><div class="eyebrow">LOCAL SUNRISE BASED</div><h2>Today’s Panchang</h2><p>Tithi, Nakshatra, Yoga and Karana calculated for your current location at local sunrise.</p></div><div class="form-card"><div id="panchangStatus" aria-live="polite">Choose a city/district or use your GPS location.</div><div class="field" style="margin:12px 0"><label for="panchangManualPlace">Manual City / District</label><input id="panchangManualPlace" list="toolCityPresets" placeholder="Kochi, Kerala, India" autocomplete="off"><button class="secondary" id="applyPanchangPlace" type="button" style="margin-top:8px">Use Selected City / District</button></div><div id="panchangContent"></div><button class="primary" id="refreshPanchang" type="button" style="width:100%;margin-top:16px">Use My Location</button></div><p class="notice">Panchang timings depend on the location, local time zone and sunrise. Traditional calendar information, not a scientific prediction.</p></div></section>
+<section class="section tool-panel" id="rashifal" data-tool-panel="rashifal"><div class="wrap"><div class="section-head"><div class="eyebrow">DAILY HOROSCOPE</div><h2>Today’s Daily Horoscope</h2><p id="rashifalDate">A general horoscope for all 12 zodiac signs based on today’s planetary positions.</p></div><div class="zodiac" id="zodiac"></div><div class="result" id="signResult" style="max-width:760px;margin:18px auto 0" aria-live="polite"></div><p class="notice" id="rashifalNote"></p></div></section>
+<section class="section" id="about"><div class="wrap"><div class="section-head"><div class="eyebrow">PRINCE ASTRO</div><h2>Where Tradition Meets Technology</h2><p>This platform presents traditional astrological concepts in a clear and accessible way.</p></div></div></section>
+<section class="section" id="guides"><div class="wrap"><div class="section-head"><div class="eyebrow">LEARN & EXPLORE</div><h2>Astrology Guides</h2><p>Understand the traditional methods behind the tools on PRINCE ASTRO.</p></div><div class="grid">
+<article class="card"><h3>Vedic Kundli Guide</h3><p>Learn what a birth chart shows and why birth time and place matter.</p><a href="/kundli">Read Kundli guide →</a></article>
+<article class="card"><h3>Daily Rashifal Guide</h3><p>Understand sign-based daily horoscope calculations and their limits.</p><a href="/daily-rashifal">Read Rashifal guide →</a></article>
+<article class="card"><h3>Kundli Matching Guide</h3><p>Explore the traditional 36-point Ashtakoota framework.</p><a href="/kundli-matching">Read matching guide →</a></article>
+<article class="card"><h3>Choghadiya Guide</h3><p>Learn how local sunrise and sunset define Choghadiya periods.</p><a href="/choghadiya">Read Choghadiya guide →</a></article>
+<article class="card"><h3>Panchang Guide</h3><p>Understand Tithi, Nakshatra, Yoga and Karana.</p><a href="/panchang">Read Panchang guide →</a></article>
+<article class="card"><h3>Avkahada Naming Guide</h3><p>Learn how Moon nakshatra and pada relate to traditional naming syllables.</p><a href="/avkahada">Read Avkahada guide →</a></article>
+</div></div></section>
+</main>
+
+
+<footer class="footer"><div class="wrap foot"><span>© 2026 PRINCE ASTRO. All rights reserved.</span><span>Vedic Astrology Calculations · Lahiri Ayanamsha</span><nav aria-label="Footer links"><a href="/about">About</a> · <a href="#guides">Guides</a> · <a href="/contact">Contact</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms">Terms of Use</a></nav></div></footer>
+<script>
+const SITE_LANGUAGE_KEY="princeAstroLanguage";
+const SITE_LANGUAGES={en:"English",hi:"Hindi",mr:"Marathi",ta:"Tamil",te:"Telugu",kn:"Kannada",ml:"Malayalam",bn:"Bengali",gu:"Gujarati",pa:"Punjabi",or:"Odia",as:"Assamese",ur:"Urdu",ne:"Nepali",sa:"Sanskrit"};
+function readSiteLanguage(){try{const value=localStorage.getItem(SITE_LANGUAGE_KEY);return SITE_LANGUAGES[value]?value:"en";}catch(error){return "en";}}
+function setGoogleLanguageCookie(code){const value=code==="en"?"":"/en/"+code;document.cookie="googtrans="+value+";path=/;max-age="+(code==="en"?"0":"31536000")+";SameSite=Lax";try{localStorage.setItem(SITE_LANGUAGE_KEY,code);}catch(error){}}
+function applySavedLanguage(){const code=readSiteLanguage();const select=document.getElementById("site-language-selector");if(select)select.value=code;const cookie=(document.cookie.match(/(?:^|; )googtrans=([^;]+)/)||[])[1]||"";const decoded=decodeURIComponent(cookie);if(code!=="en"&&decoded!=="/en/"+code)setGoogleLanguageCookie(code);if(code==="en"&&decoded)setGoogleLanguageCookie("en");}
+function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:"en",autoDisplay:false,multilanguagePage:true},"google_translate_element");const code=readSiteLanguage();const sync=()=>{const combo=document.querySelector("#google_translate_element select");if(!combo)return false;combo.value=code;if(code!=="en")combo.dispatchEvent(new Event("change",{bubbles:true}));return true;};if(!sync()){const observer=new MutationObserver(()=>{if(sync())observer.disconnect();});observer.observe(document.getElementById("google_translate_element"),{childList:true,subtree:true});setTimeout(()=>observer.disconnect(),10000);}}
+applySavedLanguage();
+document.getElementById("site-language-selector")?.addEventListener("change",event=>{const code=event.target.value;if(!SITE_LANGUAGES[code])return;setGoogleLanguageCookie(code);location.reload();});
+(function(){const t=document.createElement("script");t.src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";t.async=true;document.head.appendChild(t)})();
+// India-only birthplace autocomplete: settlements and administrative areas only.
+function attachBirthplaceAutocomplete(inputId){
+ const input=document.getElementById(inputId);if(!input)return;
+ const wrap=document.createElement("div");wrap.style.cssText="position:relative;width:100%";
+ input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);
+ const list=document.createElement("div");list.hidden=true;list.setAttribute("role","listbox");
+ list.style.cssText="position:absolute;z-index:1000;left:0;right:0;top:calc(100% + 4px);max-height:250px;overflow:auto;background:#171321;border:1px solid #80643c;border-radius:10px;box-shadow:0 12px 28px #0008";
+ wrap.appendChild(list);
+ let timer=null,sequence=0,activeController=null;
+ const clearChoice=()=>{delete input.dataset.geoLat;delete input.dataset.geoLon;};
+ const allowedTypes=new Set(["village","hamlet","town","city","locality","district","state"]);
+ const allowedFeatureCodes=new Set(["PPL","PPLA","PPLA2","PPLC","PPLG","ADM1","ADM2"]);
+ const isIndia=p=>String(p.countrycode||p.country_code||"").toUpperCase()==="IN"||String(p.country||"").toLowerCase()==="india";
+ const isAllowedPlace=p=>{
+  const name=String(p.name||p.village||p.town||p.city||"");
+  if(/\b(?:museum|cafe|coffee|office|farm|house|hotel|restaurant|shop|school|hospital|clinic|fuel|atm)\b/i.test(name))return false;
+  if(p.source==="official LGD"||p.type==="official LGD village")return true;
+  const kind=String(p.osm_value||p.type||p.feature||"").toLowerCase().replace(/^place[.:]/,"");
+  const key=String(p.osm_key||"").toLowerCase();
+  const code=String(p.feature_code||p.featureCode||"").toUpperCase();
+  return (key==="place"&&allowedTypes.has(kind))||
+   (key==="boundary"&&kind==="administrative"&&(allowedTypes.has(String(p.place_type||p.admin_level_name||"").toLowerCase())||String(p.admin_level)==="4"||String(p.admin_level)==="5"))||
+   (!key&&allowedTypes.has(kind))||allowedFeatureCodes.has(code);
+ };
+ const coordsOf=feature=>feature.geometry?.coordinates||(
+  feature.longitude!=null&&feature.latitude!=null?[feature.longitude,feature.latitude]:null
+ );
+ input.addEventListener("input",()=>{
+  clearChoice();const q=input.value.trim();const current=++sequence;
+  if(timer)clearTimeout(timer);
+  if(activeController)activeController.abort();
+  activeController=null;list.replaceChildren();list.hidden=true;
+  if(q.length<2)return;
+  timer=setTimeout(async()=>{
+   const controller=new AbortController();activeController=controller;
+   const signal=controller.signal;
+   try{
+    const providers=[
+     fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&limit=30&lang=en&countrycode=IN" ,{cache:"no-store",headers:{Accept:"application/json"},signal})
+      .then(r=>r.ok?r.json():null).catch(()=>null),
+     fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=30&language=en&format=json&countryCode=IN" ,{cache:"no-store",headers:{Accept:"application/json"},signal})
+      .then(r=>r.ok?r.json():null).catch(()=>null),
+     fetch("/api/locations/search?q="+encodeURIComponent(q)+"&limit=30&country_code=IN" ,{cache:"no-store",headers:{Accept:"application/json"},signal})
+      .then(r=>r.ok?r.json():null).catch(()=>null),
+     q.length>=3?fetch("https://api.dharun.dev/v1/lgd/villages?q="+encodeURIComponent(q) ,{cache:"no-store",headers:{Accept:"application/json"},signal})
+      .then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
+    ];
+    const [photonData,fallbackData,directoryData,lgdData]=await Promise.all(providers);
+    if(current!==sequence||signal.aborted)return;
+    let features=(photonData?.features||[]).filter(x=>isIndia(x.properties||{})&&isAllowedPlace(x.properties||{}));
+    const extra=(fallbackData?.results||[]).filter(item=>(item.country_code||"").toUpperCase()==="IN"&&isAllowedPlace({feature_code:item.feature_code,feature:item.feature})).map(item=>({
+     properties:{name:item.name,district:item.admin2,state:item.admin1,country:item.country,feature_code:item.feature_code,feature:item.feature},
+     geometry:{coordinates:[item.longitude,item.latitude]}
+    }));
+    const directoryFeatures=(directoryData?.results||[]).filter(item=>(item.country_code||"").toUpperCase()==="IN"&&isAllowedPlace({feature_code:item.feature_code||item.featureCode,feature:item.feature_code||item.featureCode})).map(item=>({
+     properties:{name:item.name,district:item.admin2_name||item.admin2,state:item.admin1||item.admin1_name,country:"India",feature_code:item.feature_code||item.featureCode,source:item.source},
+     geometry:{coordinates:[item.longitude,item.latitude]}
+    }));
+    features=features.concat(extra,directoryFeatures);
+    const officialVillages=(lgdData?.data||[]).slice(0,30);
+    const officialMatches=await Promise.all(officialVillages.map(async item=>{
+     const name=item.village_name||item.villageName||item.village_name_english||item.villageNameEnglish||item.name_english||item.name||item.village_name_local||item.villageNameLocal;
+     if(!name)return null;
+     const district=item.district_name||item.districtName||item.district_name_english||item.districtNameEnglish||"";
+     const subdistrict=item.subdistrict_name||item.subdistrictName||item.sub_district_name_english||item.subDistrictNameEnglish||item.subdistrict_name_english||"";
+     const state=item.state_name||item.stateName||item.state_name_english||item.stateNameEnglish||"";
+     const geoLabel=[name,district,state,"India"].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
+     try{
+      const geo=await fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(geoLabel)+"&limit=5&lang=en&countrycode=IN" ,{cache:"no-store",headers:{Accept:"application/json"},signal});
+      if(geo.ok){
+       const resolved=await geo.json();
+       const match=(resolved.features||[]).find(x=>x.geometry?.coordinates?.length>=2&&isIndia(x.properties||{})&&isAllowedPlace(x.properties||{}));
+       if(match)return {properties:{name,district,state,country:"India",type:"official LGD village",source:"official LGD"},geometry:match.geometry};
+      }
+     }catch(geocodeError){}
+     try{
+      const geo=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(name)+"&count=10&language=en&format=json&countryCode=IN" ,{cache:"no-store",headers:{Accept:"application/json"},signal});
+      if(!geo.ok)return null;
+      const resolved=await geo.json();
+      const match=(resolved.results||[]).find(x=>(x.country_code||"").toUpperCase()==="IN"&&x.latitude!=null&&x.longitude!=null&&isAllowedPlace({feature_code:x.feature_code,feature:x.feature}));
+      return match?{properties:{name,district,state,country:"India",type:"official LGD village",source:"official LGD"},geometry:{type:"Point",coordinates:[match.longitude,match.latitude]}}:null;
+     }catch(geocodeError){return null;}
+    }));
+    if(current!==sequence||signal.aborted)return;
+    features=features.concat(officialMatches.filter(Boolean));
+    const seenLocations=new Set();
+    features.forEach(feature=>{
+     const p=feature.properties||{},coords=coordsOf(feature);
+     if(!coords||coords.length<2||!isIndia(p)||!isAllowedPlace(p))return;
+     const primary=p.name||p.village||p.hamlet||p.town||p.city||p.locality;
+     if(!primary)return;
+     const district=p.district||p.city_district||p.state_district||p.admin2_name||p.admin2||p.county||"";
+     const state=p.state||p.admin1||"";
+     const cleanPart=v=>String(v||"").replace(/\b\d{5,6}\b/g,"").trim();
+     const parts=[primary,district,state].map(cleanPart).filter((v,i,a)=>v&&a.findIndex(x=>x.toLocaleLowerCase()===v.toLocaleLowerCase())===i);
+     if(!parts.length)return;
+     const label=parts.join(", ");
+     const uniqueKey=label.toLocaleLowerCase()+"|"+Number(coords[1]).toFixed(4)+"|"+Number(coords[0]).toFixed(4);
+     if(seenLocations.has(uniqueKey))return;
+     seenLocations.add(uniqueKey);
+     const option=document.createElement("button");option.type="button";option.setAttribute("role","option");
+     option.style.cssText="display:block;width:100%;padding:10px 12px;text-align:left;color:#f6f0ff;background:transparent;border:0;border-bottom:1px solid #ffffff18;cursor:pointer";
+     option.textContent=label;
+     option.addEventListener("click",()=>{input.value=label;input.dataset.geoLat=String(coords[1]);input.dataset.geoLon=String(coords[0]);list.hidden=true;input.dispatchEvent(new Event("change",{bubbles:true}));});
+     list.appendChild(option);
+    });
+    list.hidden=list.childElementCount===0;
+   }catch(error){if(current===sequence){list.replaceChildren();list.hidden=true;}}
+   finally{if(activeController===controller)activeController=null;}
+  },280);
+ });
+ input.addEventListener("keydown",event=>{if(event.key==="Escape"){if(activeController)activeController.abort();list.hidden=true;}});
+ document.addEventListener("click",event=>{if(!wrap.contains(event.target))list.hidden=true;});
+ input.setAttribute("autocomplete","off");
+ input.setAttribute("aria-autocomplete","list");
+}
+["place","avPlace","rashiPlace","malePlace","femalePlace"].forEach(attachBirthplaceAutocomplete);
+function openAstroTool(tool){
+ const panel=document.querySelector('[data-tool-panel="'+tool+'"]');
+ if(!panel)return;
+ document.querySelectorAll("[data-tool-panel]").forEach(section=>section.classList.remove("active-tool"));
+ panel.classList.add("active-tool");
+ document.querySelectorAll(".astro-menu-panel button").forEach(button=>button.setAttribute("aria-current",button.dataset.openTool===tool?"page":"false"));
+ const menu=document.querySelector(".astro-menu");
+ if(menu)menu.open=false;
+ panel.scrollIntoView({behavior:"smooth",block:"start"});
+ if(tool==="panchang")requestPanchangLocation();
+}
+document.addEventListener("click",event=>{
+ const trigger=event.target.closest("[data-open-tool]");
+ if(!trigger)return;
+ event.preventDefault();
+ openAstroTool(trigger.dataset.openTool);
+});
+function normalizePdfText(value){
+ return String(value??"").normalize("NFC")
+  .replaceAll("3\\overline{HRT}","")
+  .replaceAll("3\\tilde{T}RT","")
+  .replaceAll("7/71","7/7")
+  .replaceAll("0/11","0/1")
+  .replaceAll("22.5/36 ~ I","22.5/36")
+  .replaceAll("Capricom","Capricorn")
+  .replaceAll("Sagi arius","Sagittarius")
+  .replaceAll("U ar Pradesh","Uttar Pradesh")
+  .replace(/\\boffsett\\b/gi,"offset")
+  .replace(/\\\\?mathbb\\{e\\}/g,"e")
+  .replace(/(\\d+(?:\\.\\d+)?)\\s*°{2,}/g,"$1°")
+  .replace(/\\b(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}:\\d{2})(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?\\b/g,"$3/$2/$1 $4")
+  .replace(/\\b(\\d{4})-(\\d{2})-(\\d{2})\\b/g,"$3/$2/$1")
+  .replaceAll("उवाँ भाव","भाव संख्या")
+  .replace(/[\u0A80-\u0AFF]{2,}/g,"")
+  .replace(/[ ˙·•]{2,}/g,"·")
+  .replace(/[ \t]{2,}/g," ")
+  .trim();
+}
+function formatPdfDate(value){const m=String(value??"").match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);return m?m[3]+"/"+m[2]+"/"+m[1]:String(value??"");}
+function formatPdfDateTime(value){const raw=String(value??"").trim();const m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}:\\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]+" "+m[4]+" UTC":raw.replace("T"," ").replace(/Z$/," UTC");}
+function addPdfButton(target){
+ if(!target||target.querySelector(".pdf-report-btn"))return;
+ const b=document.createElement("button");b.type="button";b.className="primary pdf-report-btn";b.textContent="Print / Save PDF";b.style.cssText="margin-top:14px;width:100%";
+ b.addEventListener("click",()=>{
+  const printWindow=window.open("","_blank");
+  if(!printWindow){alert("Please allow pop-ups to print or save the report as PDF.");return;}
+  try{
+   const clone=target.cloneNode(true);
+   clone.querySelectorAll(".pdf-report-btn,button").forEach(x=>x.remove());
+   clone.querySelectorAll("*").forEach(el=>Array.from(el.childNodes).forEach(node=>{
+    if(node.nodeType===Node.TEXT_NODE)node.nodeValue=normalizePdfText(node.nodeValue);
+   }));
+   clone.querySelectorAll("table").forEach(table=>{
+    table.classList.add("matching-pdf-table");
+    table.style.tableLayout="fixed";table.style.width="100%";table.style.borderCollapse="collapse";
+   });
+   clone.querySelectorAll(".matching-report-person").forEach(card=>card.classList.add("matching-pdf-person"));
+   const reportName=(target.querySelector("h3")?.textContent||"PRINCE ASTRO Kundli Matching").replace(/[<>]/g,"").slice(0,100);
+   const styles=`
+    @page{size:A4;margin:12mm}
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;background:#fff!important;color:#202124!important;font-family:"Noto Sans Devanagari","Noto Sans",Inter,Arial,sans-serif!important;font-size:10pt;line-height:1.48;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{padding:0}
+    #matching-print-root{display:block!important;width:100%;max-width:none;margin:0 auto;background:#fff!important;color:#202124!important}
+    #matching-print-root *{font-family:"Noto Sans Devanagari","Noto Sans",Inter,Arial,sans-serif!important;color:#202124!important;background-color:transparent!important;box-shadow:none!important;text-shadow:none!important;overflow:visible!important}
+    #matching-print-root h1,#matching-print-root h2,#matching-print-root h3,#matching-print-root h4,#matching-print-root h5{font-weight:700;line-height:1.25;margin:12px 0 6px;break-after:avoid;page-break-after:avoid}
+    #matching-print-root h3{font-size:15pt}#matching-print-root h4{font-size:11pt}
+    #matching-print-root p{margin:5px 0 8px;orphans:3;widows:3}
+    #matching-print-root hr{border:0;border-top:1px solid #b8bec7;margin:12px 0}
+    #matching-print-root .matching-pdf-person{border:1px solid #c7cdd4!important;border-radius:7px;padding:10px;margin:10px 0 14px;break-inside:auto;page-break-inside:auto}
+    #matching-print-root .matching-pdf-table{width:100%!important;max-width:100%;table-layout:fixed;border-collapse:collapse;margin:7px 0 13px;break-inside:auto;page-break-inside:auto;font-size:9pt}
+     #matching-print-root .pdf-chart-table-block{display:block;width:100%;margin:7px 0 13px;break-inside:auto;page-break-inside:auto}
+     #matching-print-root .pdf-chart-table-block h4{break-after:avoid;page-break-after:avoid}
+    #matching-print-root .matching-pdf-table thead{display:table-header-group}
+    #matching-print-root .matching-pdf-table tbody{display:table-row-group}
+    #matching-print-root .matching-pdf-table tr{break-inside:avoid;page-break-inside:avoid}
+    #matching-print-root .matching-pdf-table th,#matching-print-root .matching-pdf-table td{border:1px solid #c7cdd4!important;padding:5px 6px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+    #matching-print-root .matching-pdf-table th{font-weight:700;background:#f1f3f5!important}
+    #matching-print-root .pdf-keep-block{border:1px solid #d6dbe1!important;border-radius:6px;padding:7px;margin:7px 0;break-inside:avoid;page-break-inside:avoid}
+    #matching-print-root .pdf-remedy-block{background:#fff!important;border:1px solid #c7cdd4!important;border-radius:7px;padding:9px;margin:8px 0 12px;break-inside:auto;page-break-inside:auto}
+    #matching-print-root .pdf-remedy-block h4,#matching-print-root .pdf-remedy-block h5{break-after:avoid;page-break-after:avoid}
+    #matching-print-root .pdf-remedy-item{break-inside:avoid;page-break-inside:avoid;margin:3px 0}
+    #matching-print-root .matching-pdf-disclaimer{border-top:1px solid #9ca3af!important;padding-top:8px;margin-top:14px;font-size:8pt;line-height:1.4;break-inside:avoid;page-break-inside:avoid}
+    a{color:#202124!important;text-decoration:none}
+    `;
+   printWindow.document.open();
+   printWindow.document.write("<!doctype html><html lang=\""+(readSiteLanguage()==="hi"?"hi":"en")+"\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>"+reportName.replace(/&/g,"&amp;")+"</title><link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin><link href=\"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap\" rel=\"stylesheet\"><style>"+styles+"</style></head><body><main id=\"matching-print-root\">"+clone.outerHTML+"</main></body></html>");
+   printWindow.document.close();
+   const printWhenReady=()=>{const fonts=printWindow.document.fonts?.ready||Promise.resolve();fonts.then(()=>{printWindow.focus();printWindow.print();});};
+   if(printWindow.document.readyState==="complete")printWhenReady();else printWindow.onload=printWhenReady;
+  }catch(error){printWindow.close();alert("Report could not be prepared: "+error.message);}
+ });
+ target.appendChild(b);
+}
+const signs=[["Aries","♈"],["Taurus","♉"],["Gemini","♊"],["Cancer","♋"],["Leo","♌"],["Virgo","♍"],["Libra","♎"],["Scorpio","♏"],["Sagittarius","♐"],["Capricorn","♑"],["Aquarius","♒"],["Pisces","♓"]];
+const zodiac=document.getElementById("zodiac");
+let dailyData=null;
+const EN={"मेष":"Aries","वृषभ":"Taurus","मिथुन":"Gemini","कर्क":"Cancer","सिंह":"Leo","कन्या":"Virgo","तुला":"Libra","वृश्चिक":"Scorpio","धनु":"Sagittarius","मकर":"Capricorn","कुंभ":"Aquarius","मीन":"Pisces","सूर्य":"Sun","चंद्र":"Moon","मंगल":"Mars","बुध":"Mercury","गुरु":"Jupiter","शुक्र":"Venus","शनि":"Saturn","राहु":"Rahu","केतु":"Ketu","अश्विनी":"Ashwini","भरणी":"Bharani","कृत्तिका":"Krittika","रोहिणी":"Rohini","मृगशिरा":"Mrigashira","आर्द्रा":"Ardra","पुनर्वसु":"Punarvasu","पुष्य":"Pushya","आश्लेषा":"Ashlesha","मघा":"Magha","पूर्वा फाल्गुनी":"Purva Phalguni","उत्तरा फाल्गुनी":"Uttara Phalguni","हस्त":"Hasta","चित्रा":"Chitra","स्वाती":"Swati","विशाखा":"Vishakha","अनुराधा":"Anuradha","ज्येष्ठा":"Jyeshtha","मूल":"Mula","पूर्वाषाढ़ा":"Purva Ashadha","उत्तराषाढ़ा":"Uttara Ashadha","श्रवण":"Shravana","धनिष्ठा":"Dhanishta","शतभिषा":"Shatabhisha","पूर्वा भाद्रपद":"Purva Bhadrapada","उत्तरा भाद्रपद":"Uttara Bhadrapada","रेवती":"Revati","सोमवार":"Monday","मंगलवार":"Tuesday","बुधवार":"Wednesday","गुरुवार":"Thursday","शुक्रवार":"Friday","शनिवार":"Saturday","रविवार":"Sunday","शुक्ल पक्ष":"Shukla Paksha","कृष्ण पक्ष":"Krishna Paksha","प्रतिपदा":"Pratipada","द्वितीया":"Dvitiya","तृतीया":"Tritiya","चतुर्थी":"Chaturthi","पंचमी":"Panchami","षष्ठी":"Shashthi","सप्तमी":"Saptami","अष्टमी":"Ashtami","नवमी":"Navami","दशमी":"Dashami","एकादशी":"Ekadashi","द्वादशी":"Dwadashi","त्रयोदशी":"Trayodashi","चतुर्दशी":"Chaturdashi","पूर्णिमा/अमावस्या":"Purnima/Amavasya","उद्वेग":"Udveg","अमृत":"Amrit","रोग":"Rog","लाभ":"Labh","शुभ":"Shubh","चर":"Char","काल":"Kaal","आत्मविश्वास और पहल":"Confidence and Initiative","परिवार और आर्थिक अनुशासन":"Family and Financial Discipline","संवाद और प्रयास":"Communication and Effort","घर और मन की शांति":"Home and Peace of Mind","रचनात्मकता और सीखना":"Creativity and Learning","दिनचर्या और जिम्मेदारियाँ":"Routine and Responsibilities","साझेदारी और रिश्ते":"Partnerships and Relationships","धैर्य और बदलाव":"Patience and Change","ज्ञान और नए विचार":"Knowledge and New Ideas","काम और लक्ष्य":"Work and Goals","मित्र और योजनाएँ":"Friends and Plans","आराम और आत्मचिंतन":"Rest and Reflection","काम और जिम्मेदारियाँ":"Work and Responsibilities","धन और परिवार":"Money and Family","संबंध और सहयोग":"Relationships and Cooperation","सीखना और संवाद":"Learning and Communication","दिनचर्या और धैर्य":"Routine and Patience","संतुलन और योजना":"Balance and Planning","अपनी ऊर्जा को स्पष्ट लक्ष्य और संतुलित दिनचर्या में लगाएँ।":"Channel your energy into clear goals and a balanced routine.","बातचीत और खर्च में संयम रखें; जरूरी बातों को प्राथमिकता दें।":"Be measured in conversations and spending; prioritize what matters.","सीखने, संवाद और छोटे प्रयासों को आगे बढ़ाने का अच्छा अवसर मानें।":"Use this as an opportunity for learning, communication and steady effort.","घर, आराम और मन की शांति से जुड़े कामों को समय दें।":"Make time for home, rest and peace of mind.","रचनात्मक काम और अध्ययन में धैर्यपूर्वक प्रगति करें।":"Make steady progress in creative work and study.","काम, जिम्मेदारियों और स्वास्थ्यकर दिनचर्या को व्यवस्थित रखें।":"Organize your work, responsibilities and healthy routines.","साझेदारी में स्पष्ट संवाद और आपसी सम्मान बनाए रखें।":"Maintain clear communication and mutual respect in partnerships.","बदलाव या अनिश्चितता में जल्दबाजी के बजाय तथ्यों पर ध्यान दें।":"In times of change or uncertainty, focus on facts rather than rushing.","ज्ञान, प्रशिक्षण और दूरगामी योजनाओं पर ध्यान देना उपयोगी रहेगा।":"Focus on knowledge, training and long-term plans.","काम की प्राथमिकताएँ तय करें और जिम्मेदारियों को व्यवस्थित रखें।":"Set work priorities and organize your responsibilities.","मित्रों, समूहों और दीर्घकालीन योजनाओं से जुड़े काम आगे बढ़ाएँ।":"Move forward with friends, groups and long-term plans.","आराम, आत्मचिंतन और अधूरे काम समेटने के लिए समय रखें।":"Make time for rest, reflection and wrapping up unfinished tasks.","आर्थिक फैसलों में जानकारी जाँचें और परिवार से स्पष्ट संवाद रखें।":"Verify information before financial decisions and communicate clearly with family.","साझेदारी में सम्मान, स्पष्टता और धैर्य रखें।":"Maintain respect, clarity and patience in partnerships.","सीखने और जरूरी बातचीत के लिए समय निकालें।":"Make time for learning and important conversations.","काम और आराम के बीच संतुलन रखें; एक समय में एक काम करें।":"Balance work and rest; focus on one task at a time.","यह सामान्य दैनिक राशिफल दिन के 12:00 बजे IST के निरयन गोचर (लाहिड़ी अयनांश) और प्रत्येक राशि से ग्रहों के भाव-स्थान पर आधारित है। ग्रहों के अंशों का उसी Swiss Ephemeris के tropical longitude और matching flags वाले extended Lahiri ayanamsha से क्रॉस-चेक किया जाता है; यह अलग खगोलीय इंजन की पुष्टि नहीं है। यह पारंपरिक ज्योतिषीय व्याख्या है, वैज्ञानिक रूप से प्रमाणित भविष्यवाणी नहीं। व्यक्तिगत फल के लिए जन्मकुंडली, दशा और जन्मस्थान सहित विस्तृत गणना आवश्यक होती है।":"This general daily horoscope is based on the 12:00 IST sidereal transit snapshot (Lahiri ayanamsha) and planetary house positions from each sign. Planetary degrees are cross-checked using the same Swiss Ephemeris tropical longitudes and extended Lahiri ayanamsha with matching flags; this is not verification by an independent astronomical engine. This is a traditional astrological interpretation, not a scientifically proven prediction. A personalized reading requires a detailed birth chart, planetary periods and birthplace.","स्थानीय सूर्योदय से सूर्यास्त और सूर्यास्त से अगले सूर्योदय तक के समय को आठ बराबर भागों में बाँटा गया है। क्रम आपके भेजे हुए चौघड़िया चार्ट के अनुसार है।":"The interval from local sunrise to sunset and from sunset to the next sunrise is divided into eight equal periods. The sequence follows the Choghadiya chart supplied for this implementation."};
+Object.assign(EN,{"इस तारीख और लोकेशन के लिए सूर्योदय/सूर्यास्त नहीं मिल पाया।":"Sunrise or sunset could not be determined for this date and location.","इस लोकेशन का समय क्षेत्र निर्धारित नहीं हो पाया।":"The time zone could not be determined for this location.","लोकेशन का समय क्षेत्र नहीं मिल पाया।":"The time zone could not be determined for this location.","कृपया नाम भरें।":"Please enter your name.","जन्म तारीख भविष्य की नहीं हो सकती।":"Date of birth cannot be in the future.","इस संस्करण में 1800 से पहले की तारीख समर्थित नहीं है।":"Dates before 1800 are not supported in this version.","लिंग का विकल्प मान्य नहीं है।":"Please select a valid gender option.","जन्मस्थान नहीं मिला। कृपया शहर, जिला, राज्य और देश लिखें।":"Birthplace not found. Please enter the city, district, state and country.","जन्मस्थान के निर्देशांक मान्य नहीं हैं।":"The birthplace coordinates are invalid.","इस जन्मस्थान का समय-क्षेत्र निर्धारित नहीं हो पाया।":"The time zone for this birthplace could not be determined.","जन्मस्थान का नाम जाँचें या थोड़ी अधिक जानकारी लिखें (जैसे शहर, राज्य, देश)।":"Check the place name or enter more detail (such as city, state and country)."});
+Object.assign(EN,{"❤️ प्रेम और रिश्ते":"❤️ Love & Relationships","💼 नौकरी और करियर":"💼 Job & Career","💼 नौकरी और कार्यक्षेत्र":"💼 Job & Career","🏪 व्यापार और कारोबार":"🏪 Business & Trade","💰 धन और खर्च":"💰 Money & Spending","🏡 परिवार और घर":"🏡 Family & Home","🌿 स्वास्थ्य और दिनचर्या":"🌿 Wellbeing & Daily Routine","प्यार और अपनापन जताने के लिए समय निकालें। मन की बात सम्मान से कहें।":"Make time to show care and affection. Express what you feel respectfully.","रिश्ते में सामने वाले की बात भी सुनें। किसी गलतफहमी को बातचीत से सुलझाएँ।":"Listen to the other person too. Clear up misunderstandings through conversation.","दोस्तों और जान-पहचान के जरिए मेलजोल बढ़ाएँ, लेकिन नए जुड़ाव में जल्दबाजी न करें।":"Connect with friends and acquaintances, but take your time with new connections.","निजी समय और भावनात्मक सीमाओं का सम्मान करें। शांत होकर बात करना बेहतर रहेगा।":"Respect personal space and emotional boundaries. A calm conversation will help.","परिवार या साथी से बात करते समय शब्दों का ध्यान रखें। छोटी बात को बढ़ने न दें।":"Choose your words carefully with family or a partner. Do not let a small issue grow.","काम की जिम्मेदारी और नतीजों पर ध्यान दें। एक जरूरी काम पहले पूरा करें।":"Focus on your responsibilities and results. Finish one important task first.","रोजमर्रा के काम व्यवस्थित रखें और सहकर्मियों के साथ तालमेल बनाएँ।":"Organize daily tasks and coordinate well with colleagues.","बातचीत, लिखने, सीखने और छोटे प्रयासों से काम आगे बढ़ाएँ।":"Move work forward through communication, writing, learning and steady effort.","नई skill, training या अनुभवी व्यक्ति की सलाह से आगे की दिशा साफ करें।":"Clarify your next step through a new skill, training or advice from an experienced person.","टीम और professional contacts से उपयोगी बातचीत करें।":"Have useful conversations with your team and professional contacts.","अपनी बात, काम की शर्तें और जरूरी कागज़ात स्पष्ट रखें।":"Be clear about what you say, work terms and important documents.","ग्राहकों और साझेदारों से साफ बात करें। किसी समझौते की शर्तें पढ़कर ही तय करें।":"Communicate clearly with customers and partners. Read the terms before agreeing to anything.","काम की योजना, गुणवत्ता और समय पर डिलीवरी पर ध्यान दें।":"Focus on planning, quality and delivering on time.","दाम, भुगतान और नकदी के हिसाब को ध्यान से जाँचें।":"Check pricing, payments and cash records carefully.","पुराने ग्राहकों से संपर्क और नए उपयोगी संपर्क बनाने पर ध्यान दें।":"Reconnect with existing customers and build useful new contacts.","प्रचार, फोन और follow-up से जुड़े छोटे काम पूरे करें।":"Complete small tasks related to promotion, calls and follow-ups.","स्टॉक, कर्मचारियों और रोज के संचालन की सूची जाँचें।":"Review stock, staffing and the daily operating checklist.","आज खर्च और बचत का हिसाब देखें। जरूरी भुगतान को पहले रखें।":"Review spending and savings. Prioritize essential payments.","आय, बकाया रकम और मिलने वाले भुगतान का रिकॉर्ड अपडेट करें।":"Update records of income, outstanding amounts and expected payments.","साझा धन, उधार, टैक्स या किसी आर्थिक कागज़ पर अतिरिक्त जाँच करें।":"Double-check shared funds, loans, taxes or financial paperwork.","बिना जरूरत खरीदारी से बचें और छोटे खर्चों पर नजर रखें।":"Avoid unnecessary purchases and keep an eye on small expenses.","बड़ा आर्थिक जोखिम लेने से पहले पूरी जानकारी और अपना बजट देखें।":"Before taking a major financial risk, review all the information and your budget.","घर के जरूरी काम निपटाएँ और परिवार के साथ कुछ शांत समय बिताएँ।":"Take care of essential household tasks and spend some calm time with family.","परिवार की बातचीत और साझा खर्चों में धैर्य और स्पष्टता रखें।":"Be patient and clear in family conversations and shared expenses.","बुजुर्गों की बात सुनें और परिवार की किसी योजना पर सलाह लें।":"Listen to elders and seek advice on a family plan.","घर के फैसले मिल-बैठकर करें। सबकी जरूरतों को जगह दें।":"Make household decisions together and consider everyone's needs.","व्यस्तता के बीच परिवार और अपने आराम के लिए समय निकालें।":"Make time for family and rest despite a busy schedule.","दिन की शुरुआत व्यवस्थित रखें और अपनी ऊर्जा के अनुसार काम बाँटें।":"Start the day in an organized way and pace tasks according to your energy.","खाने, पानी, नींद और रोज की दिनचर्या में नियमितता बनाए रखें।":"Keep meals, hydration, sleep and daily routines regular.","आराम और पर्याप्त नींद के लिए समय रखें। जरूरत से ज्यादा काम न लें।":"Make time for rest and enough sleep. Avoid taking on too much.","थकान महसूस हो तो विराम लें और काम धीरे-धीरे करें।":"Take a break if you feel tired and work at a steady pace.","लंबे समय तक बैठे रहने के बीच छोटे विराम और हलचल रखें।":"Take short breaks and move around if you have been sitting for a long time.","अपनी जिम्मेदारी लें और बात साफ रखें।":"Take responsibility and communicate clearly.","भावना में तुरंत प्रतिक्रिया देने के बजाय थोड़ा ठहरें।":"Pause before reacting emotionally.","जल्दबाजी और तीखी भाषा से बचें; ऊर्जा को काम में लगाएँ।":"Avoid rushing or harsh words; channel your energy into useful work.","बातचीत, संदेश और कागज़ात ध्यान से जाँचें।":"Check conversations, messages and documents carefully.","जरूरत हो तो अनुभवी व्यक्ति से सलाह लें।":"Seek advice from an experienced person when needed.","नरमी, सहयोग और आपसी सम्मान बनाए रखें।":"Be considerate, cooperative and respectful.","धीरे और नियमित तरीके से आगे बढ़ें।":"Make progress steadily and consistently.","नई जानकारी को परखें; बिना जाँच भरोसा न करें।":"Verify new information instead of trusting it without checking.","फालतू उलझन छोड़कर जरूरी बात पर ध्यान दें।":"Set aside distractions and focus on what matters."});
+Object.assign(EN,{"पंचांग":"Panchang","तिथि":"Tithi","नक्षत्र":"Nakshatra","योग":"Yoga","करण":"Karana","सूर्योदय":"Sunrise","सूर्यास्त":"Sunset","अयनांश":"Ayanamsha","नवांश":"Navamsa","वक्री":"Retrograde","गति":"Speed","स्थानीय सूर्योदय":"Local sunrise","ग्रह":"Planet","राशि":"Sign","अंश":"Degree","लग्न":"Ascendant"});
+const houseOrdinal={1:"First",2:"Second",3:"Third",4:"Fourth",5:"Fifth",6:"Sixth",7:"Seventh",8:"Eighth",9:"Ninth",10:"Tenth",11:"Eleventh",12:"Twelfth"};
+function houseLabel(value){const n=Number(value);return (houseOrdinal[n]||String(n))+" House";}
+function isHindiSelected(){return readSiteLanguage()==="hi";}
+const KUNDLI_ROLE_LABELS={en:["Male","Female"],hi:["पुरुष","महिला"],mr:["पुरुष","स्त्री"],ta:["ஆண்","பெண்"],te:["పురుషుడు","స్త్రీ"],kn:["ಪುರುಷ","ಮಹಿಳೆ"],ml:["പുരുഷൻ","സ്ത്രീ"],bn:["পুরুষ","মহিলা"],gu:["પુરુષ","સ્ત્રી"],pa:["ਪੁਰਸ਼","ਔਰਤ"],or:["ପୁରୁଷ","ମହିଳਾ"],as:["পুৰুষ","মহিলা"],ur:["مرد","عورت"],ne:["पुरुष","महिला"],sa:["पुरुषः","स्त्री"]};
+function matchingRoleLabel(role){const labels=KUNDLI_ROLE_LABELS[readSiteLanguage()]||KUNDLI_ROLE_LABELS.en;return labels[role==="male"?0:1];}
+function applyMatchingRoleLabels(){const male=document.getElementById("maleRoleLabel"),female=document.getElementById("femaleRoleLabel");if(male)male.textContent=matchingRoleLabel("male");if(female)female.textContent=matchingRoleLabel("female");}
+applyMatchingRoleLabels();
+function horoscopeText(value){
+ if(value==null)return "";
+ if(isHindiSelected())return value;
+ return EN[value]||value;
+}
+
+
+
+function isCompleteD9Chart(chart){
+ const required=["सूर्य","चंद्र","मंगल","बुध","गुरु","शुक्र","शनि","राहु","केतु"],axis=chart?.rahu_ketu_axis;
+ return !!(chart&&chart.verified===true&&chart.ascendant&&Number.isInteger(chart.ascendant.sign_index)&&chart.ascendant.sign_index>=0&&chart.ascendant.sign_index<12&&Array.isArray(chart.planets)&&chart.planets.length===9&&required.every(name=>chart.planets.some(p=>p&&p.name===name&&Number.isInteger(p.sign_index)&&p.sign_index>=0&&p.sign_index<12&&Number.isInteger(p.house)&&p.house>=1&&p.house<=12))&&chart.planets.every(p=>p.house===((p.sign_index-chart.ascendant.sign_index+12)%12)+1)&&Array.isArray(chart.houses)&&chart.houses.length===12&&chart.houses.every((h,i)=>h&&h.house===i+1)&&axis?.opposite===true&&axis.separation_houses===7&&((axis.ketu_house-axis.rahu_house+12)%12)===6&&chart.planets.find(p=>p.name==="राहु")?.house===axis.rahu_house&&chart.planets.find(p=>p.name==="केतु")?.house===axis.ketu_house);
+}
+function renderChartDoshas(parent,chart,label){
+ const assessment=chart&&chart.dosha_assessment;
+ if(!assessment)return;
+ const heading=document.createElement("h4");
+ heading.textContent=label+" — जन्मकुंडली के दोष संकेत";
+ heading.style.color="var(--gold2)";
+ parent.appendChild(heading);
+ (assessment.items||[]).filter(item=>!(/मंगल\\s*दोष|manglik/i.test(String(item.name||"")))).forEach(item=>{
+  const block=document.createElement("section");block.className="pdf-keep-block";block.style.cssText="margin:8px 0;break-inside:avoid;page-break-inside:avoid";
+  const p=document.createElement("p");
+  p.textContent=item.name+" — "+item.status+"। "+item.reason;
+  block.appendChild(p);
+  if(item.remedy_levels && /संकेत मिला/.test(item.status||"") && !/संकेत नहीं मिला/.test(item.status||""))renderRemedyLevels(block,item.remedy_levels);
+  parent.appendChild(block);
+ });
+ if(assessment.navamsa_review?.available && isCompleteD9Chart(chart.navamsa)){
+  const d9=assessment.navamsa_review;
+  const review=document.createElement("p");
+  review.textContent="D9 नवांश मंगल-जाँच: "+(d9.manglik_indicator_in_d9===null?"उपलब्ध नहीं":d9.manglik_indicator_in_d9?"सूचीबद्ध भाव-संकेत मिला":"सूचीबद्ध भाव-संकेत नहीं मिला")+". संभावित शमन-संकेत: "+(d9.manglik_cancellation_candidates||[]).join("। ")+". "+d9.note;
+  parent.appendChild(review);
+ }
+ const note=document.createElement("p");
+ note.textContent=(assessment.note||"").trim();
+ if(note.textContent)parent.appendChild(note);
+}
+function renderRemedyLevels(parent,levels){
+ if(!levels)return;
+ const wrap=document.createElement("section");
+ wrap.className="pdf-remedy-block";wrap.style.cssText="margin:10px 0 16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#191526;break-inside:auto;page-break-inside:auto";
+ const heading=document.createElement("h4");heading.textContent="उपाय के तीन स्तर";heading.style.color="var(--gold2)";wrap.appendChild(heading);
+ const groups=[
+  ["मुफ्त सरल उपाय",levels.free],
+  ["विस्तृत पारंपरिक पूजा-विधि",levels.puja]
+ ];
+ groups.forEach(([label,items])=>{
+  const title=document.createElement("h5");title.textContent=label;wrap.appendChild(title);
+  const ul=document.createElement("ul");ul.style.cssText="padding-left:20px;line-height:1.6";
+  (items||[]).forEach(item=>{const li=document.createElement("li");li.className="pdf-remedy-item";li.textContent=item;li.style.cssText="break-inside:avoid;page-break-inside:avoid;margin:4px 0";ul.appendChild(li);});
+  wrap.appendChild(ul);
+ });
+ const timing=document.createElement("p");timing.textContent="शुभ समय: "+(levels.timing||"स्थानीय पंचांग से अलग गणना जरूरी है।");wrap.appendChild(timing);
+ const gemTitle=document.createElement("h5");gemTitle.textContent="रत्न मार्गदर्शन";wrap.appendChild(gemTitle);
+ const gem=document.createElement("p");gem.textContent=levels.gemstone||"इस संकेत के आधार पर रत्न की सलाह नहीं दी जाती।";wrap.appendChild(gem);
+ const avoid=document.createElement("p");avoid.textContent="सावधानी: "+(levels.avoid||"महँगे उपाय अनिवार्य नहीं हैं।");wrap.appendChild(avoid);
+ const note=document.createElement("p");note.style.cssText="font-size:12px;color:var(--muted,#b9afc6)";note.textContent=levels.disclaimer||"पारंपरिक आस्थात्मक जानकारी; परिणाम की गारंटी नहीं।";wrap.appendChild(note);
+ parent.appendChild(wrap);
+}
+function showDaily(sign){
+ if(!dailyData)return;
+ const item=dailyData.rashifal.find(x=>(EN[x.sign]||x.sign)===sign);
+ if(!item)return;
+ const symbol=signs.find(x=>(EN[x[0]]||x[0])===sign)?.[1]||"✦";
+ const out=document.getElementById("signResult");
+ out.replaceChildren();
+ const add=(tag,txt,parent=out)=>{const el=document.createElement(tag);el.textContent=txt;parent.appendChild(el);return el;};
+ add("h3",symbol+" "+sign+" — "+dailyData.date);
+ add("p","पंचांग: "+dailyData.weekday+" · "+dailyData.tithi.paksha+" "+dailyData.tithi.name+" · चंद्र नक्षत्र: "+dailyData.moon_nakshatra.name+" (चरण "+dailyData.moon_nakshatra.pada+")");
+ add("h4","आज का मुख्य संकेत");
+ add("p",item.theme+" — "+item.forecast);
+ add("h4","आज के जीवन के अलग-अलग पहलू");
+ const grid=document.createElement("div");
+ grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0 18px";
+ const categories=[
+  ["love","❤️"],["career","💼"],["business","🏪"],
+  ["money","💰"],["family","🏡"],["wellbeing","🌿"]
+ ];
+ categories.forEach(([key,icon])=>{
+  const data=item.guidance?.[key];
+  if(!data)return;
+  const card=document.createElement("article");
+  card.style.cssText="background:linear-gradient(145deg,#241d35,#191526);border:1px solid var(--line);border-radius:14px;padding:15px";
+  const title=document.createElement("h4");
+  title.style.cssText="margin:0 0 8px;color:var(--gold2)";
+  title.textContent=horoscopeText(data.title);
+  const body=document.createElement("p");
+  body.style.cssText="margin:0;color:var(--text);font-size:14px;line-height:1.65";
+  body.textContent=isHindiSelected()?(data.text||data.base_text||""):(horoscopeText(data.base_text||data.text)+(data.planet_advice?" "+horoscopeText(data.planet_advice):""));
+  card.append(title,body);
+  grid.appendChild(card);
+ });
+ out.appendChild(grid);
+ if(item.daily_caution){
+  add("h4",item.daily_caution.title||"आज की सावधानी");
+  add("p",item.daily_caution.message||"");
+  add("p","सरल उपाय: "+(item.daily_caution.remedy||""));
+  renderRemedyLevels(out,item.daily_caution.remedy_levels);
+  add("p","आधार: "+(item.daily_caution.basis||"")+" यह जन्मकुंडली का दोष-निर्णय नहीं है।");
+ }
+ if(item.transit_doshas){
+  add("h4","आज के ग्रह-गोचर के विशेष योग");
+  if(item.transit_doshas.items&&item.transit_doshas.items.length){
+   item.transit_doshas.items.forEach(d=>{
+    add("p",d.name+" — "+d.reason+" "+d.note);
+    renderRemedyLevels(out,d.remedy_levels);
+   });
+  }else{
+   add("p","आज की सीमित गोचर-जाँच में इन विशेष युतियों का संकेत नहीं मिला।");
+  }
+  add("p",item.transit_doshas.note||"यह सीमित गोचर-जाँच है।");
+ }
+ add("p","यह सामान्य राशिफल आज के ग्रह-गोचर पर आधारित है। इसे पक्का परिणाम न मानें; अपने फैसले जानकारी और परिस्थिति देखकर लें।");
+ const details=document.createElement("details");
+ details.style.cssText="margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#171324";
+ const summary=document.createElement("summary");
+ summary.style.cssText="cursor:pointer;color:var(--gold2);font-weight:700";
+ summary.textContent="ज्योतिषीय गणना देखें (वैकल्पिक)";
+ details.appendChild(summary);
+ add("p","चंद्रमा: "+item.transit_moon_house+"वाँ भाव · सूर्य: "+item.transit_sun_house+"वाँ भाव",details);
+ add("p","ग्रहों की पारंपरिक दृष्टि: "+Object.entries(item.aspects).filter(([h,ps])=>ps.length).map(([h,ps])=>"भाव "+h+": "+ps.map(p=>EN[p]||p).join(", ")).join(" · "),details);
+ add("p","निरयन ग्रह स्थिति: "+dailyData.transits.map(p=>(EN[p.name]||p.name)+" — "+(EN[p.sign]||p.sign)+" "+p.degree.toFixed(4)+"°"+(p.retrograde?" (वक्री)":"")).join(" · "),details);
+ out.appendChild(details);
+ out.className="result show";
+ addPdfButton(out);
+}
+async function loadDaily(){const out=document.getElementById("signResult");out.className="result show";out.textContent="Loading today’s horoscope…";try{const localTimezone=Intl.DateTimeFormat().resolvedOptions().timeZone||"Asia/Kolkata";const res=await fetch("/api/daily-rashifal?timezone_name="+encodeURIComponent(localTimezone),{cache:"no-store"});const body=await res.json().catch(()=>({}));if(!res.ok)throw new Error(body.detail||"Daily horoscope service returned HTTP "+res.status);dailyData=body;document.getElementById("rashifalDate").textContent="Date: "+dailyData.date+" · Moon Sign: "+(EN[dailyData.moon_sign]||dailyData.moon_sign)+" · Sun Sign: "+(EN[dailyData.sun_sign]||dailyData.sun_sign);document.getElementById("rashifalNote").textContent=dailyData.calculation_note;out.textContent="Select your zodiac sign to read today’s horoscope.";addPdfButton(out);zodiac.replaceChildren();signs.forEach(([name,symbol])=>{const b=document.createElement("button");b.className="sign";b.type="button";b.innerHTML="<b>"+symbol+"</b><span>"+name+"</span>";b.addEventListener("click",()=>showDaily(name));zodiac.appendChild(b)});}catch(err){out.textContent="Daily horoscope could not load: "+err.message;const retry=document.createElement("button");retry.type="button";retry.className="secondary";retry.textContent="Retry Daily Horoscope";retry.addEventListener("click",loadDaily);out.appendChild(retry);}}
+loadDaily();
+
+const chStatus=document.getElementById("choghadiyaStatus");
+const chContent=document.getElementById("choghadiyaContent");
+function renderChoghadiya(data,placeLabel=""){
+ chStatus.textContent=(placeLabel?"Live location: "+placeLabel+" · ":"Current GPS location · ")+data.date+" · "+data.timezone;
+ 
+ chContent.replaceChildren();
+ const names={"अमृत":"Amrit","काल":"Kaal","लाभ":"Labh","रोग":"Rog","शुभ":"Shubh","चर":"Char","उद्वेग":"Udveg"};
+ const good=new Set(["अमृत","लाभ","शुभ","चर"]);
+ const makeTable=(heading,rows)=>{const h=document.createElement("h3");h.textContent=heading;chContent.appendChild(h);const table=document.createElement("table");table.className="matching-pdf-table";const matchHead=document.createElement("thead"),matchBody=document.createElement("tbody");table.append(matchHead,matchBody);table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 22px";const head=document.createElement("tr");["Time","Choghadiya","Status"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="padding:9px;text-align:left;border-bottom:1px solid var(--line);color:var(--gold2)";head.appendChild(th)});matchHead.appendChild(head);rows.forEach(r=>{const tr=document.createElement("tr");const values=[r.time,names[r.name]||r.name,good.has(r.name)?"Auspicious":"Inauspicious"];values.forEach(v=>{const td=document.createElement("td");td.textContent=v;td.style.cssText="padding:10px;border-bottom:1px solid var(--line)";tr.appendChild(td)});tr.style.background=good.has(r.name)?"#24402c55":"#51252c33";table.appendChild(tr)});chContent.appendChild(table)};
+ makeTable("☀ Daytime Choghadiya",data.day);makeTable("☾ Nighttime Choghadiya",data.night);
+ const note=document.createElement("p");note.className="notice";note.textContent=data.note;chContent.appendChild(note);
+}
+const toolUrlParams=new URLSearchParams(window.location.search);
+const urlToolDate=(toolUrlParams.get("date")||toolUrlParams.get("target_date")||"").match(/^\d{4}-\d{2}-\d{2}$/)?.[0]||"";
+const rawUrlLat=toolUrlParams.get("lat")||toolUrlParams.get("latitude");
+const rawUrlLon=toolUrlParams.get("lon")||toolUrlParams.get("lng")||toolUrlParams.get("longitude");
+const urlToolCity=(toolUrlParams.get("city")||toolUrlParams.get("location")||"").trim();
+const hasUrlToolOverride=(rawUrlLat!==null&&rawUrlLon!==null&&Number.isFinite(Number(rawUrlLat))&&Number.isFinite(Number(rawUrlLon))&&Math.abs(Number(rawUrlLat))<=90&&Math.abs(Number(rawUrlLon))<=180)||Boolean(urlToolCity);
+let urlToolLocation=null,chManualLocation=null,panchangManualLocation=null;
+function makeToolLocationKey(location){return [Number(location.latitude).toFixed(4),Number(location.longitude).toFixed(4),urlToolDate||"local-date"].join("|");}
+function toolLocationQuery(location){const q=new URLSearchParams({latitude:String(location.latitude),longitude:String(location.longitude),location_key:makeToolLocationKey(location)});if(urlToolDate)q.set("target_date",urlToolDate);return q;}
+async function resolveManualToolLocation(place){
+ const response=await fetch("/api/location/resolve?"+new URLSearchParams({place:place.trim()}),{cache:"no-store"});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.detail||"City or district could not be resolved");
+ const latitude=Number(data.latitude),longitude=Number(data.longitude);
+ if(!Number.isFinite(latitude)||!Number.isFinite(longitude))throw new Error("The selected place did not return valid coordinates");
+ return {latitude,longitude,label:data.display_name||place.trim(),timezone:data.timezone,source:data.source||"manual selection"};
+}
+async function fetchChoghadiyaForLocation(location,sourceLabel){
+ while(chRequestBusy)await new Promise(resolve=>setTimeout(resolve,50));
+ chRequestBusy=true;chStatus.textContent="Calculating Choghadiya for "+sourceLabel+"…";
+ try{
+  const response=await fetch("/api/choghadiya?"+toolLocationQuery(location).toString(),{cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.detail||"Could not load Choghadiya");
+  lastChLocation={latitude:location.latitude,longitude:location.longitude};chLastFetchAt=Date.now();
+  renderChoghadiya(data,sourceLabel);
+  chStatus.textContent=sourceLabel+" · "+data.date+" · "+data.timezone;
+ }catch(error){chStatus.textContent="Choghadiya location failed: "+error.message;}
+ finally{chRequestBusy=false;}
+}
+async function applyManualChoghadiyaPlace(){
+ const field=document.getElementById("choghadiyaManualPlace"),place=field.value.trim();
+ if(place.length<2){chStatus.textContent="Enter a city or district with state and country for an accurate match.";return;}
+ chManualLocation={pending:true};chStatus.textContent="Resolving "+place+"…";
+ try{
+  const location=await resolveManualToolLocation(place);chManualLocation=location;
+  if(princeAstroWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(princeAstroWatchId);princeAstroWatchId=null;}
+  panchangManualLocation=location;
+  await Promise.all([fetchChoghadiyaForLocation(location,"Manual: "+location.label),fetchPanchangForLocation(location,"Manual: "+location.label)]);
+ }catch(error){chManualLocation=null;chStatus.textContent="Location not found: "+error.message;}
+}
+let lastChLocation=null,chRequestBusy=false,chLastFetchAt=0,lastPlaceLabel="",lastPlaceAt=0;
+function distanceMeters(a,b){const rad=x=>x*Math.PI/180,R=6371000;const dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude),x=Math.sin(dLat/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
+async function resolveLivePlace(here){
+ if(lastPlaceLabel&&Date.now()-lastPlaceAt<300000&&lastChLocation&&distanceMeters(lastChLocation,here)<1000)return lastPlaceLabel;
+ try{
+  const url="https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+encodeURIComponent(here.latitude)+"&lon="+encodeURIComponent(here.longitude);
+  const res=await fetch(url,{headers:{"Accept":"application/json"},cache:"no-store"});
+  if(!res.ok)throw new Error("Reverse geocoding unavailable");
+  const data=await res.json(),a=data.address||{};
+  const parts=[a.village||a.town||a.city||a.municipality,a.state_district||a.district||a.county,a.state].filter((v,i,x)=>v&&x.indexOf(v)===i);
+  lastPlaceLabel=parts.join(", ")||data.display_name||"GPS coordinates "+here.latitude.toFixed(5)+", "+here.longitude.toFixed(5);
+  lastPlaceAt=Date.now();return lastPlaceLabel;
+ }catch(e){return "GPS coordinates "+here.latitude.toFixed(5)+", "+here.longitude.toFixed(5);}
+}
+async function updateChoghadiya(pos,force=false){
+ if(chManualLocation)return;
+ const here={latitude:pos.coords.latitude,longitude:pos.coords.longitude};
+ if(!Number.isFinite(here.latitude)||!Number.isFinite(here.longitude)){chStatus.textContent="GPS returned invalid coordinates. Please retry.";return;}
+ if(chRequestBusy)return;
+ if(!force&&lastChLocation&&distanceMeters(lastChLocation,here)<500&&Date.now()-chLastFetchAt<300000)return;
+ chRequestBusy=true;
+ chStatus.textContent="GPS detected. Calculating Choghadiya for your exact coordinates…";
+ try{
+  // Fetch the Choghadiya result first; reverse-geocoding must never block the calculation.
+  const q=new URLSearchParams({latitude:String(here.latitude),longitude:String(here.longitude)});
+  const res=await fetch("/api/choghadiya?"+q.toString(),{cache:"no-store"});
+  const data=await res.json();
+  if(!res.ok)throw new Error(data.detail||"Could not load Choghadiya");
+  lastChLocation=here;chLastFetchAt=Date.now();
+  const coordinateLabel="GPS "+here.latitude.toFixed(5)+", "+here.longitude.toFixed(5);
+  renderChoghadiya(data,coordinateLabel);
+  // Resolve a readable place name in the background, without delaying the result.
+  resolveLivePlace(here).then(placeLabel=>{
+   if(lastChLocation===here)chStatus.textContent="Live location: "+placeLabel+" · "+data.date+" · "+data.timezone;
+  }).catch(()=>{});
+ }catch(e){
+  chStatus.textContent="Location/Choghadiya update failed: "+(e&&e.message?e.message:String(e))+". Check GPS and internet, then tap Use My Location.";
+ }finally{chRequestBusy=false;}
+}
+let princeAstroWatchId=null,princeAstroPermission=null;
+function startLocationWatch(){
+ if(chManualLocation||!navigator.geolocation)return;
+ if(princeAstroWatchId!==null)navigator.geolocation.clearWatch(princeAstroWatchId);
+ chStatus.textContent="Live GPS is on. Your Choghadiya will update automatically when you move.";
+ princeAstroWatchId=navigator.geolocation.watchPosition(
+  pos=>updateChoghadiya(pos,false),
+  err=>{
+   if(err.code===1)chStatus.textContent="Location permission is blocked. Allow Location for this website in browser site settings.";
+   else chStatus.textContent="Live location is temporarily unavailable. Keep Location enabled; the website will retry when available.";
+  },
+  {enableHighAccuracy:true,timeout:25000,maximumAge:30000}
+ );
+}
+async function syncLocationPermission(){
+ if(hasUrlToolOverride||chManualLocation){chStatus.textContent="Manual or URL location override is active; GPS will not replace it.";return;}
+ if(!window.isSecureContext){chStatus.textContent="GPS needs a secure HTTPS page. Open https://prince-astro.onrender.com in Chrome.";return;}
+ if(!navigator.geolocation){chStatus.textContent="This browser does not provide GPS access. Open the website in Chrome.";return;}
+ if(!navigator.permissions||!navigator.permissions.query){
+  chStatus.textContent="Tap Use My Location once to allow GPS. After permission is granted, this page will keep your location updated while open.";
+  return;
+ }
+ try{
+  princeAstroPermission=await navigator.permissions.query({name:"geolocation"});
+  const apply=()=>{
+   if(chManualLocation||hasUrlToolOverride)return;
+   if(princeAstroPermission.state==="granted"){
+    chStatus.textContent="Location permission already allowed. Getting your current location automatically…";
+    navigator.geolocation.getCurrentPosition(
+     pos=>{updateChoghadiya(pos,true);startLocationWatch();},
+     ()=>{chStatus.textContent="Location permission is allowed, but the phone's current location is unavailable. Turn on device Location and retry.";},
+     {enableHighAccuracy:true,timeout:20000,maximumAge:30000}
+    );
+   }else if(princeAstroPermission.state==="prompt"){
+    chStatus.textContent="Tap Use My Location once and allow browser Location permission. Next visits will detect your location automatically.";
+   }else{
+    chStatus.textContent="Location permission is blocked. Allow Location for prince-astro.onrender.com in browser site settings, then reload this page.";
+   }
+  };
+  apply();
+  princeAstroPermission.addEventListener("change",apply);
+ }catch(e){
+  chStatus.textContent="Tap Use My Location once to allow GPS. The location will update automatically while this page is open.";
+ }
+}
+function requestCurrentLocation(){
+ chManualLocation=null;
+ if(!window.isSecureContext){chStatus.textContent="GPS needs a secure HTTPS page. Open https://prince-astro.onrender.com in Chrome.";return;}
+ if(!navigator.geolocation){chStatus.textContent="This browser does not provide GPS access. Open the website in Chrome and allow Location permission.";return;}
+ chStatus.textContent="Requesting your phone's current GPS location… Allow the location permission if prompted.";
+ try{
+  const onLocationError=err=>{
+   if(err.code===1){
+    chStatus.textContent="Location permission blocked. Allow Location for prince-astro.onrender.com in browser site settings, then tap again.";
+    return;
+   }
+   navigator.geolocation.getCurrentPosition(
+    pos=>{updateChoghadiya(pos,true);startLocationWatch();},
+    fallbackErr=>{
+     chStatus.textContent=fallbackErr.code===1
+      ?"Location permission blocked. Allow Location for prince-astro.onrender.com and retry."
+      :"Phone location is unavailable. Turn on Location, allow precise location in browser settings, and retry.";
+    },
+    {enableHighAccuracy:false,timeout:25000,maximumAge:60000}
+   );
+  };
+  navigator.geolocation.getCurrentPosition(
+   pos=>{updateChoghadiya(pos,true);startLocationWatch();},
+   onLocationError,
+   {enableHighAccuracy:true,timeout:20000,maximumAge:0}
+  );
+ }catch(e){chStatus.textContent="Could not start GPS: "+(e&&e.message?e.message:String(e))+". Open the site in Chrome and retry.";}
+}
+document.getElementById("refreshChoghadiya").addEventListener("click",requestCurrentLocation);
+document.getElementById("applyChoghadiyaPlace").addEventListener("click",applyManualChoghadiyaPlace);
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden||chManualLocation)return;
+ if(princeAstroPermission&&princeAstroPermission.state==="granted"){
+  navigator.geolocation.getCurrentPosition(pos=>updateChoghadiya(pos,true),()=>{}, {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+  if(princeAstroWatchId===null)startLocationWatch();
+ }else if(lastChLocation&&Date.now()-chLastFetchAt>300000){
+  navigator.geolocation.getCurrentPosition(pos=>updateChoghadiya(pos,true),()=>{}, {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+ }
+});
+
+
+const panchangStatus=document.getElementById("panchangStatus");
+const panchangContent=document.getElementById("panchangContent");
+let panchangBusy=false;
+async function fetchPanchangForLocation(location,sourceLabel){
+ while(panchangBusy)await new Promise(resolve=>setTimeout(resolve,50));
+ panchangBusy=true;panchangStatus.textContent="Calculating Panchang for "+sourceLabel+"…";
+ try{
+  const response=await fetch("/api/panchang?"+toolLocationQuery(location).toString(),{cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.detail||"Panchang could not be calculated");
+  renderPanchang(data);panchangStatus.textContent=sourceLabel+" · "+data.date+" · "+data.timezone;
+ }catch(error){panchangStatus.textContent="Panchang location failed: "+error.message;}
+ finally{panchangBusy=false;}
+}
+async function applyManualPanchangPlace(){
+ const field=document.getElementById("panchangManualPlace"),place=field.value.trim();
+ if(place.length<2){panchangStatus.textContent="Enter a city or district with state and country for an accurate match.";return;}
+ panchangManualLocation={pending:true};panchangStatus.textContent="Resolving "+place+"…";
+ try{
+  const location=await resolveManualToolLocation(place);panchangManualLocation=location;chManualLocation=location;
+  if(princeAstroWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(princeAstroWatchId);princeAstroWatchId=null;}
+  document.getElementById("choghadiyaManualPlace").value=place;
+  await Promise.all([fetchPanchangForLocation(location,"Manual: "+location.label),fetchChoghadiyaForLocation(location,"Manual: "+location.label)]);
+ }
+ catch(error){panchangManualLocation=null;chManualLocation=null;panchangStatus.textContent="Location not found: "+error.message;}
+}
+async function applyUrlToolLocation(){
+ if(rawUrlLat!==null&&rawUrlLon!==null&&Number.isFinite(Number(rawUrlLat))&&Number.isFinite(Number(rawUrlLon))&&Math.abs(Number(rawUrlLat))<=90&&Math.abs(Number(rawUrlLon))<=180){
+  urlToolLocation={latitude:Number(rawUrlLat),longitude:Number(rawUrlLon),label:"URL coordinates "+Number(rawUrlLat).toFixed(4)+", "+Number(rawUrlLon).toFixed(4)};
+ }else if(urlToolCity){urlToolLocation=await resolveManualToolLocation(urlToolCity);}
+ chManualLocation=urlToolLocation;panchangManualLocation=urlToolLocation;
+ const label="URL override: "+(urlToolLocation.label||"selected coordinates");
+ await Promise.all([fetchChoghadiyaForLocation(urlToolLocation,label),fetchPanchangForLocation(urlToolLocation,label)]);
+}
+
+function renderPanchang(data){
+ panchangContent.replaceChildren();
+ panchangStatus.textContent="GPS "+data.coordinates.latitude.toFixed(5)+", "+data.coordinates.longitude.toFixed(5)+" · "+data.date+" · "+data.timezone;
+ const localTime=value=>new Date(value).toLocaleTimeString("en-IN",{timeZone:data.timezone,hour:"2-digit",minute:"2-digit"});
+ const items=[
+  ["तिथि",data.tithi.paksha+" "+data.tithi.name,data.tithi.ends_at],
+  ["नक्षत्र",data.nakshatra.name+" · चरण "+data.nakshatra.pada,data.nakshatra.ends_at],
+  ["योग",data.yoga.name,data.yoga.ends_at],
+  ["करण",data.karana.name,data.karana.ends_at]
+ ];
+ const grid=document.createElement("div");
+ grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:16px";
+ items.forEach(([label,value,end])=>{
+  const card=document.createElement("article");
+  card.style.cssText="background:linear-gradient(145deg,#241d35,#191526);border:1px solid var(--line);border-radius:14px;padding:15px";
+  const h=document.createElement("h3");h.style.cssText="margin:0 0 8px;color:var(--gold2)";h.textContent=label;
+  const v=document.createElement("p");v.style.cssText="margin:0 0 8px;font-weight:750";v.textContent=value;
+  const e=document.createElement("p");e.style.cssText="margin:0;color:var(--muted);font-size:13px";e.textContent="समाप्ति: "+localTime(end);
+  card.append(h,v,e);grid.appendChild(card);
+ });
+ panchangContent.appendChild(grid);
+ const solar=document.createElement("p");
+ solar.style.cssText="margin-top:16px";
+ solar.textContent="सूर्योदय: "+localTime(data.sunrise)+" · सूर्यास्त: "+localTime(data.sunset)+" · सूर्य राशि: "+(EN[data.sun_sign]||data.sun_sign)+" · चंद्र राशि: "+(EN[data.moon_sign]||data.moon_sign)+(data.moon_sign_ends_at?" (समाप्ति: "+localTime(data.moon_sign_ends_at)+")":"");
+ panchangContent.appendChild(solar);
+ const method=document.createElement("p");method.className="notice";
+ method.textContent="अयनांश: "+data.ayanamsha_degrees.toFixed(6)+"° ("+data.ayanamsha_source+"). "+data.note;
+ panchangContent.appendChild(method);
+ addPdfButton(panchangContent);
+}
+function requestPanchangLocation(){
+ panchangManualLocation=null;
+ if(panchangBusy)return;
+ if(!window.isSecureContext){panchangStatus.textContent="GPS के लिए HTTPS वेबसाइट खोलें।";return;}
+ if(!navigator.geolocation){panchangStatus.textContent="इस ब्राउज़र में GPS उपलब्ध नहीं है।";return;}
+ panchangBusy=true;panchangStatus.textContent="आपकी वर्तमान GPS लोकेशन प्राप्त की जा रही है…";
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  const latitude=pos.coords.latitude,longitude=pos.coords.longitude;
+  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)){
+   panchangStatus.textContent="GPS ने मान्य निर्देशांक नहीं दिए। दोबारा प्रयास करें।";panchangBusy=false;return;
+  }
+  try{
+   const query=new URLSearchParams({latitude:String(latitude),longitude:String(longitude)});
+   const response=await fetch("/api/panchang?"+query.toString(),{cache:"no-store"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.detail||"Panchang could not be calculated");
+   renderPanchang(data);
+  }catch(error){panchangStatus.textContent="Panchang लोड नहीं हुआ: "+error.message;}
+  finally{panchangBusy=false;}
+ },err=>{
+  panchangStatus.textContent=err.code===1
+   ?"Location permission blocked. Browser site settings में Location allow करें।"
+   :"Phone GPS उपलब्ध नहीं है। Device Location चालू करके दोबारा प्रयास करें।";
+  panchangBusy=false;
+ },{enableHighAccuracy:true,timeout:20000,maximumAge:30000});
+}
+document.getElementById("refreshPanchang").addEventListener("click",requestPanchangLocation);
+document.getElementById("applyPanchangPlace").addEventListener("click",applyManualPanchangPlace);
+if(hasUrlToolOverride){applyUrlToolLocation().catch(error=>{chStatus.textContent="URL location override failed: "+error.message;panchangStatus.textContent="URL location override failed: "+error.message;});}else{syncLocationPermission();}
+
+
+let birthChartRequestId=0;
+const dobInput=document.getElementById("dob");
+function validBirthDateText(value){
+ const m=String(value||"").match(/^([0-9]{2})\/([0-9]{2})\/([0-9]{4})$/);
+ if(!m)return false;
+ const day=Number(m[1]),month=Number(m[2]),year=Number(m[3]);
+ const date=new Date(Date.UTC(year,month-1,day));
+ return year>=1800&&date.getUTCFullYear()===year&&date.getUTCMonth()===month-1&&date.getUTCDate()===day&&date.getTime()<=Date.now();
+}
+function maskBirthDate(raw){
+ let value=String(raw??"").trim();
+ if(/^\d{4}-\d{2}-\d{2}$/.test(value))value=value.slice(8,10)+"/"+value.slice(5,7)+"/"+value.slice(0,4);
+ const digits=value.replace(/[^0-9]/g,"").slice(0,8);
+ if(digits.length===7)return digits;
+ const day=digits.slice(0,2),month=digits.slice(2,4),year=digits.slice(4,8);
+ return day+(digits.length>2?"/"+month:"")+(digits.length>4?"/"+year:"");
+}
+function sanitizeDateInput(input){
+ const raw=String(input.value||"").replace(/[^0-9]/g,"");
+ input.value=maskBirthDate(input.value);
+ input.setCustomValidity(raw.length===7?"सात अंकों की तारीख मान्य नहीं है; DD/MM/YYYY में पूरी तारीख भरें.":"");
+}
+function sanitizeBirthDate(){sanitizeDateInput(dobInput);}
+dobInput.addEventListener("input",sanitizeBirthDate);
+dobInput.addEventListener("change",sanitizeBirthDate);
+dobInput.addEventListener("blur",()=>{
+ sanitizeBirthDate();
+ if(dobInput.value&&!validBirthDateText(dobInput.value)){
+  dobInput.value="";
+  dobInput.setCustomValidity("Enter a real date as DD/MM/YYYY.");
+  dobInput.reportValidity();
+ }
+});
+const allBirthDateIds=["dob","avDob","numDob","rashiDob","maleDob","femaleDob"];
+function dateValueISO(id){
+ const input=document.getElementById(id),text=input?.value.trim()||"";
+ if(!validBirthDateText(text)){if(input)input.setCustomValidity("Enter a real date as DD/MM/YYYY.");return "";}
+ const m=text.match(/^([0-9]{2})\/([0-9]{2})\/([0-9]{4})$/);
+ if(input)input.setCustomValidity("");
+ return m[3]+"-"+m[2]+"-"+m[1];
+}
+function makeFreshRequestKey(name,dob,birthTime,place){
+ const seed=[name,dob,birthTime,place].map(v=>String(v??"").trim().toLocaleLowerCase()).join("|");
+ let hash=2166136261;
+ for(let i=0;i<seed.length;i++){hash^=seed.charCodeAt(i);hash=Math.imul(hash,16777619);}
+ const nonce=window.crypto?.randomUUID?window.crypto.randomUUID():Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+ return (hash>>>0).toString(16)+"-"+nonce;
+}
+allBirthDateIds.filter(id=>id!=="dob").forEach(id=>{
+ const input=document.getElementById(id);
+ input.addEventListener("input",()=>sanitizeDateInput(input));
+ input.addEventListener("change",()=>sanitizeDateInput(input));
+ input.addEventListener("blur",()=>{
+  sanitizeDateInput(input);
+  if(input.value&&!validBirthDateText(input.value)){
+   input.value="";input.setCustomValidity("Enter a real date as DD/MM/YYYY.");input.reportValidity();
+  }
+ });
+});
+document.getElementById("birthForm").addEventListener("submit",async e=>{e.preventDefault();const requestId=++birthChartRequestId;const out=document.getElementById("result");const dobText=dobInput.value.trim();const match=dobText.match(/^([0-9]{2})\/([0-9]{2})\/([0-9]{4})$/);if(!match||!validBirthDateText(dobText)){dobInput.setCustomValidity("Enter a real date as DD/MM/YYYY.");dobInput.reportValidity();out.className="result show";out.textContent="Please enter a valid date of birth in DD/MM/YYYY format. Seven-digit or incomplete values are not accepted.";return;}dobInput.setCustomValidity("");const day=Number(match[1]),month=Number(match[2]),year=Number(match[3]);out.className="result show";out.textContent="Calculating your birth chart…";const addReportHeading=(text)=>{const el=document.createElement("h4");el.textContent=text;el.style.color="var(--gold2)";out.appendChild(el);return el;};const addReportText=(text)=>{const el=document.createElement("p");el.textContent=String(text??"");out.appendChild(el);return el;};const payload={name:document.getElementById("fullname").value.trim(),gender:({"Male":"पुरुष","Female":"महिला","Other":"अन्य"})[document.getElementById("gender").value]||null,birth_date:year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"),birth_time:document.getElementById("tob").value,place:document.getElementById("place").value.trim(),latitude:document.getElementById("place").dataset.geoLat?Number(document.getElementById("place").dataset.geoLat):null,longitude:document.getElementById("place").dataset.geoLon?Number(document.getElementById("place").dataset.geoLon):null};const requestKey=makeFreshRequestKey(payload.name,payload.birth_date,payload.birth_time,payload.place);payload.request_id=requestKey;try{const response=await fetch("/api/kundli",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Cache-Control":"no-cache"},body:JSON.stringify(payload)});const data=await response.json();if(requestId!==birthChartRequestId)return;if(!response.ok)throw new Error(data.detail||"Could not generate birth chart");if(data.request_id!==requestKey)return;out.replaceChildren();
+out.className="result show birth-report";
+const make=(tag,value,cls)=>{const n=document.createElement(tag);if(value!==undefined&&value!==null)n.textContent=String(value);if(cls)n.className=cls;return n;};
+const section=(heading)=>{const box=make("section",undefined,"bc-card");box.appendChild(make("h4",heading));out.appendChild(box);return box;};
+const addTable=(parent,headers,rows)=>{const t=make("table",undefined,"bc-table");const hr=make("tr");headers.forEach(h=>hr.appendChild(make("th",h)));t.appendChild(hr);rows.forEach(row=>{const tr=make("tr");row.forEach(v=>tr.appendChild(make("td",v??"—")));t.appendChild(tr);});parent.appendChild(t);return t;};
+
+// Summary card
+const summary=section("♛ PRINCE ASTRO · जन्म कुंडली");
+summary.appendChild(make("h2",data.name||payload.name));
+summary.appendChild(make("p","लग्न: "+data.ascendant.sign+" "+data.ascendant.degree.toFixed(2)+"°"));
+summary.appendChild(make("p","चंद्र राशि: "+data.moon_sign));
+summary.appendChild(make("p","नक्षत्र: "+data.moon_nakshatra.name+" · चरण "+data.moon_nakshatra.pada));
+if(data.moon_boundary_note){const boundary=make("p",data.moon_boundary_note.text,"bc-muted");boundary.setAttribute("role","note");summary.appendChild(boundary);}
+summary.appendChild(make("p","तिथि: "+data.tithi.paksha+" "+data.tithi.name));
+if(data.birth_paya){summary.appendChild(make("p","जन्म पाया — "+data.birth_paya.name));summary.appendChild(make("p","पारंपरिक संकेत मात्र; इसे दोष न समझें।","bc-muted"));}
+summary.appendChild(make("p","जन्म: "+data.birth_date+" · "+data.birth_time+" · "+data.resolved_place,"bc-muted"));
+
+// Engine line and expandable verification details
+const engine=make("div",undefined,"bc-engine");
+engine.appendChild(make("span","Swiss Ephemeris (Lahiri 23.77°, Moshier fallback)"));
+const verify=document.createElement("details");verify.className="bc-verification";
+const verifySummary=make("summary","जन्म-समय सत्यापन · ग्रह गणना सत्यापन");verify.appendChild(verifySummary);
+verify.appendChild(make("p",data.ephemeris_verification.note));
+verify.appendChild(make("p","लाहिड़ी अयनांश: "+data.ayanamsha_degrees.toFixed(8)+"° · स्रोत: "+data.ayanamsha_source));
+verify.appendChild(make("p","ग्रह स्रोत: "+Object.entries(data.ephemeris_verification.planet_sources||{}).map(([planet,source])=>planet+" — "+source).join(" · ")));
+verify.appendChild(make("p","UTC: "+data.utc_datetime+" · UTC offset: "+data.local_utc_offset_minutes+" मिनट · Julian Day UT: "+data.julian_day_ut+" · Julian Day TT: "+data.julian_day_tt+" · Delta T: "+data.delta_t_seconds+" सेकंड"));
+if(data.ascendant_geometric_cross_check){const g=data.ascendant_geometric_cross_check;verify.appendChild(make("p","लग्न geometry cross-check: "+g.longitude.toFixed(8)+"° · अंतर "+g.difference_degrees.toFixed(8)+"° · "+(g.within_0_02_degree?"0.02° सीमा के भीतर":"0.02° सीमा से बाहर")+" · "+g.method));}
+if(!data.ephemeris_verification.all_planets_use_swiss_ephemeris){verify.appendChild(make("p","कुछ गणनाओं में Swiss Ephemeris का built-in Moshier fallback उपयोग हुआ है; external .se1 डेटा फ़ाइल उपलब्ध होना आवश्यक नहीं है।"));}
+if(data.house_cusps?.length){const cuspDetails=document.createElement("details");cuspDetails.className="bc-cusps";cuspDetails.appendChild(make("summary","वैकल्पिक: भाव-संधि संदर्भ देखें"));cuspDetails.appendChild(make("p","मुख्य D1 भाव Whole-Sign पद्धति से दिखाए गए हैं। यह अतिरिक्त cusp संदर्भ है: "+data.house_cusps_system));addTable(cuspDetails,["भाव","राशि","अंश"],data.house_cusps.map(h=>[h.house,h.sign,h.degree_dms?.text||h.degree.toFixed(2)+"°"]));verify.appendChild(cuspDetails);}
+engine.appendChild(verify);summary.appendChild(engine);
+
+// Sidereal planetary positions
+const planetSection=section("ग्रह स्थिति · Sidereal Lahiri · Whole-Sign");
+addTable(planetSection,["ग्रह","राशि","अंश","नक्षत्र","स्थिति"],data.planets.map(p=>[p.name,p.sign,p.degree_dms?.text||p.degree.toFixed(2)+"°",p.nakshatra.name,p.retrograde?"वक्री":"—"]));
+
+// Twelve D1 houses in two columns
+const houseSection=section("12 भाव / Twelve Houses (D1 Whole-Sign Chart)");
+const houseRows=[];
+const planetByName=new Map(data.planets.map(p=>[p.name,p]));
+const housePlanetLabel=name=>name+(planetByName.get(name)?.retrograde?" (वक्री)":"");
+for(let i=0;i<data.house_planets.length;i+=2){const left=data.house_planets[i],right=data.house_planets[i+1];houseRows.push([left.house+" · "+left.sign+" · "+(left.planets.map(housePlanetLabel).join(", ")||"—"),right?right.house+" · "+right.sign+" · "+(right.planets.map(housePlanetLabel).join(", ")||"—"):""]); }
+addTable(houseSection,["भाव / राशि / ग्रह","भाव / राशि / ग्रह"],houseRows);
+
+// Only active or potential highlights; no long not-found list
+const highlightSection=section("प्रमुख संकेत · Highlights");
+const highlights=(data.dosha_assessment?.items||[]).filter(item=>{
+ const relevant=/मंगल दोष|ग्रहण योग/.test(item.name||"");
+ const active=/संभावित पारंपरिक संकेत मिला|समीक्षा योग्य संकेत/.test(item.status||"");
+ return relevant&&active;
+});
+if(highlights.length){highlights.forEach(item=>{highlightSection.appendChild(make("p",item.name+" · "+item.status));highlightSection.appendChild(make("p",item.reason,"bc-muted"));});}
+else{highlightSection.appendChild(make("p","मंगल दोष या ग्रहण योग का कोई सक्रिय/संभावित संकेत दर्ज नहीं हुआ।","bc-muted"));}
+
+// D9: display the exact backend placements; house values and cross-check share this object.
+if(isCompleteD9Chart(data.navamsa)){const d9=data.navamsa;const d9Section=section("नवांश D9 — पूरी ग्रह स्थिति");d9Section.appendChild(make("p","D9 लग्न: "+d9.ascendant.sign+" · "+d9.ascendant.degree_dms.text+" · प्रथम भाव"));d9Section.appendChild(make("p","D9 चंद्र: "+d9.moon_sign+" · "+d9.moon_house+"वाँ भाव"));if(d9.rahu_ketu_axis?.opposite)d9Section.appendChild(make("p","राहु: "+d9.rahu_ketu_axis.rahu_house+"वाँ भाव · केतु: "+d9.rahu_ketu_axis.ketu_house+"वाँ भाव · परस्पर सप्तम (7 भाव दूर)","bc-muted"));addTable(d9Section,["ग्रह","D9 राशि","D9 अंश","भाव","स्थिति"],d9.planets.map(p=>[p.name,p.sign,p.degree_dms?.text||p.degree.toFixed(2)+"°",p.house,p.retrograde?"वक्री":"—"]));}
+
+// Dosha findings are already shown once in the Highlights section.
+
+// Compact report footer
+out.appendChild(make("p","गणना निरयन राशि-पद्धति और लाहिड़ी अयनांश पर आधारित है।","bc-muted"));
+const reportFooter=make("div",undefined,"bc-report-footer");
+const wa=make("a","WhatsApp: +91 78423 74273");wa.href="https://wa.me/917842374273";wa.target="_blank";wa.rel="noopener noreferrer";
+const ig=make("a","Instagram: @princeurfsmart");ig.href="https://www.instagram.com/princeurfsmart/";ig.target="_blank";ig.rel="noopener noreferrer";
+reportFooter.append(wa,make("span"," · "),ig);out.appendChild(reportFooter);
+addPdfButton(out)}catch(err){if(requestId!==birthChartRequestId)return;out.textContent="Error: "+err.message+". Check the place name or enter more detail (such as city, state and country)."}});
+
+function hindiOrdinalForReport(n){return ({1:"पहले",2:"दूसरे",3:"तीसरे",4:"चौथे",5:"पाँचवें",6:"छठे",7:"सातवें",8:"आठवें",9:"नौवें",10:"दसवें",11:"ग्यारहवें",12:"बारहवें"}[Number(n)]||String(n)+"वें");}
+let matchingRequestSequence=0;
+document.getElementById("matchingForm").addEventListener("submit",async e=>{
+ e.preventDefault();const matchSequence=++matchingRequestSequence;const out=document.getElementById("matchingResult");out.className="result show";out.textContent="Calculating both adult birth charts and Ashtakoota matching…";
+  if(!dateValueISO("maleDob")||!dateValueISO("femaleDob")){out.textContent="दोनों जन्म तिथियाँ DD/MM/YYYY में सही भरें।";return;}
+ const get=(id)=>document.getElementById(id).value;
+ const payload=(prefix)=>{const item={name:get(prefix+"Name").trim(),birth_date:dateValueISO(prefix+"Dob"),birth_time:get(prefix+"Tob"),place:get(prefix+"Place").trim(),gender:prefix==="male"?"पुरुष":"महिला",latitude:document.getElementById(prefix+"Place").dataset.geoLat?Number(document.getElementById(prefix+"Place").dataset.geoLat):null,longitude:document.getElementById(prefix+"Place").dataset.geoLon?Number(document.getElementById(prefix+"Place").dataset.geoLon):null};item.request_id=makeFreshRequestKey(item.name,item.birth_date,item.birth_time,item.place);return item;};
+ try{
+  const male=payload("male"),female=payload("female"),matchRequestId=makeFreshRequestKey(male.name+"|"+female.name,male.birth_date+"|"+female.birth_date,male.birth_time+"|"+female.birth_time,male.place+"|"+female.place);
+  const r=await fetch("/api/kundli-match",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Cache-Control":"no-cache","X-Request-ID":matchRequestId},body:JSON.stringify({male,female,request_id:matchRequestId})});
+  const data=await r.json();if(matchSequence!==matchingRequestSequence)return;if(!r.ok)throw new Error(data.detail||"Kundli matching failed");if(data.male?.request_id!==male.request_id||data.female?.request_id!==female.request_id)return;
+  const a=data.male,b=data.female,m=data.matching;out.replaceChildren();
+  const addHeading=(text,level="h3",parent=out)=>{const el=document.createElement(level);el.textContent=text;parent.appendChild(el);return el;};
+  const addText=(text,parent=out)=>{const el=document.createElement("p");el.textContent=text;parent.appendChild(el);return el;};
+  const addPersonReport=(person,role,manglik)=>{
+   const reportStart=out.childNodes.length;
+   addHeading(matchingRoleLabel(role)+" — "+person.name,"h3");
+   addText("जन्म तिथि: "+formatPdfDate(person.birth_date)+" · जन्म समय: "+person.birth_time+" · जन्म स्थान: "+person.resolved_place+" · समय क्षेत्र: "+person.timezone);
+   addText("समय सत्यापन: स्थानीय जन्म समय "+person.birth_time+" · UTC समय "+formatPdfDateTime(person.utc_datetime)+" · UTC offset "+person.local_utc_offset_minutes+" मिनट · निर्देशांक "+person.resolved_coordinates.latitude.toFixed(5)+", "+person.resolved_coordinates.longitude.toFixed(5)+".");
+   if(person.birth_paya){
+    addHeading("जन्म पाया — "+person.birth_paya.name+" ("+person.birth_paya.english+")","h4");
+    addText("धातु: "+person.birth_paya.metal+" · लग्न: "+person.birth_paya.lagna_sign+" · चंद्र राशि: "+person.birth_paya.moon_sign+" · लग्न से चंद्र: "+person.birth_paya.moon_house_from_lagna+"वाँ भाव। "+person.birth_paya.method+" "+person.birth_paya.note);
+   }
+   addText("लग्न: "+person.ascendant.sign+" "+person.ascendant.degree.toFixed(2)+"° · चंद्र राशि: "+person.moon_sign+" · नक्षत्र: "+person.moon_nakshatra.name+" (चरण "+person.moon_nakshatra.pada+") · तिथि: "+person.tithi.paksha+" "+person.tithi.name);
+
+   addHeading("ग्रहों की स्थिति","h4");
+   const pt=document.createElement("table");pt.className="matching-pdf-table";const ptHead=document.createElement("thead"),ptBody=document.createElement("tbody");pt.append(ptHead,ptBody);pt.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
+   const ph=document.createElement("tr");["ग्रह","राशि","अंश (D° M′ S″)","नक्षत्र","वक्री"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";ph.appendChild(th)});ptHead.appendChild(ph);
+   person.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),EN[p.nakshatra?.name]||p.nakshatra?.name||"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});ptBody.appendChild(tr)});out.appendChild(pt);
+   const d1Block=document.createElement("section");d1Block.className="pdf-chart-table-block";addHeading("D1 — 12 भाव राशि आधारित जन्म-कुंडली","h4",d1Block);
+   const ht=document.createElement("table");ht.className="matching-pdf-table";const htHead=document.createElement("thead"),htBody=document.createElement("tbody");ht.append(htHead,htBody);ht.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
+   const hh=document.createElement("tr");["भाव संख्या","राशि","ग्रह"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";hh.appendChild(th)});htHead.appendChild(hh);
+   const d1Houses=Array.from({length:12},(_,index)=>person.house_planets?.find(h=>Number(h.house)===index+1)||{house:index+1,sign:"—",planets:[]});
+   d1Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});htBody.appendChild(tr)});d1Block.appendChild(ht);out.appendChild(d1Block);
+   if(isCompleteD9Chart(person.navamsa)){
+    addHeading("D9 नवांश चार्ट","h4");
+    addText("D9 लग्न: "+person.navamsa.ascendant.sign+" "+person.navamsa.ascendant.degree_dms.text+" · चंद्र राशि: "+person.navamsa.moon_sign+" · सातवाँ भाव: "+person.navamsa.seventh_house.sign);
+    const d9table=document.createElement("table");d9table.className="matching-pdf-table";const d9Head=document.createElement("thead"),d9Body=document.createElement("tbody");d9table.append(d9Head,d9Body);d9table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
+    const d9head=document.createElement("tr");["Planet","D9 Sign","D9 Degree","House","Retrograde"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9head.appendChild(th)});d9Head.appendChild(d9head);
+    person.navamsa.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),p.house??"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});d9Body.appendChild(tr)});out.appendChild(d9table);
+    const d9Block=document.createElement("section");d9Block.className="pdf-chart-table-block";addHeading("D9 — 12 भाव तालिका","h4",d9Block);
+    const d9HouseTable=document.createElement("table");d9HouseTable.className="matching-pdf-table";const d9HouseHeadBody=document.createElement("thead"),d9HouseRows=document.createElement("tbody");d9HouseTable.append(d9HouseHeadBody,d9HouseRows);d9HouseTable.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
+    const d9HouseHead=document.createElement("tr");["House","D9 Sign","Planets"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9HouseHead.appendChild(th)});d9HouseHeadBody.appendChild(d9HouseHead);
+    const d9Houses=Array.from({length:12},(_,index)=>person.navamsa.houses?.find(h=>Number(h.house)===index+1)||{house:index+1,sign:"—",planets:[]});
+    d9Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});d9HouseRows.appendChild(tr)});d9Block.appendChild(d9HouseTable);out.appendChild(d9Block);
+   }
+   addHeading("मंगल दोष की पारंपरिक जाँच (D1)","h4");
+    const d1MarsPlacements=manglik.placements||{};
+    const d1MarsSummary=["लग्न से "+hindiOrdinalForReport(d1MarsPlacements["मंगल, लग्न से / Mars from Ascendant"]??manglik.mars_house_from_lagna)+" भाव","चंद्र से "+hindiOrdinalForReport(d1MarsPlacements["मंगल, चंद्र से / Mars from Moon"]??"—")+" भाव","शुक्र से "+hindiOrdinalForReport(d1MarsPlacements["मंगल, शुक्र से / Mars from Venus"]??"—")+" भाव"].join(" · ");
+    addText("D1 मंगल स्थिति: "+(manglik.traditional_indicator?"पारंपरिक सूची में संकेत मिला":"पारंपरिक सूची में संकेत नहीं मिला")+" · "+d1MarsSummary+"। "+manglik.method_note);
+   addText("गणना-पद्धति: "+person.system+" · "+person.calculation_note);
+   const profileCard=document.createElement("section");profileCard.className="card matching-report-person";profileCard.dataset.matchingRole=role;profileCard.style.cssText="margin:16px 0;padding:16px";
+   Array.from(out.childNodes).slice(reportStart).forEach(node=>profileCard.appendChild(node));out.appendChild(profileCard);
+  };
+  addPersonReport(a,"male",data.manglik_comparison.male);
+  const sep=document.createElement("hr");sep.style.cssText="border:0;border-top:1px solid #80643c;margin:24px 0";out.appendChild(sep);
+  addPersonReport(b,"female",data.manglik_comparison.female);
+  const sep2=document.createElement("hr");sep2.style.cssText="border:0;border-top:1px solid #80643c;margin:24px 0";out.appendChild(sep2);
+  addHeading("अष्टकूट गुण-मिलान का सार","h3");
+  const total=document.createElement("p");total.innerHTML="<strong>Guna Milan: "+m.total+" / 36</strong>";out.appendChild(total);
+  addText(matchingRoleLabel("male")+" — "+a.name+": "+m.moon_signs.male+" राशि · "+m.nakshatras.male+" नक्षत्र | "+matchingRoleLabel("female")+" — "+b.name+": "+m.moon_signs.female+" राशि · "+m.nakshatras.female+" नक्षत्र");
+  const table=document.createElement("table");table.className="matching-pdf-table";const matchHead=document.createElement("thead"),matchBody=document.createElement("tbody");table.append(matchHead,matchBody);table.style.cssText="width:100%;border-collapse:collapse;margin-top:12px";
+  const head=document.createElement("tr");["कूट","प्राप्त अंक","अधिकतम अंक","विवरण"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});matchHead.appendChild(head);
+  m.kootas.forEach(k=>{const tr=document.createElement("tr");[k.name,k.score,k.maximum,k.detail].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});matchBody.appendChild(tr)});out.appendChild(table);
+  // गणना-पद्धति और अयनांश प्रत्येक प्रोफ़ाइल के विवरण में उपलब्ध हैं।
   const nadiLabel=m.nadi_dosha?"सक्रिय पारंपरिक संकेत":m.nadi_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
   const bhakootLabel=m.bhakoot_dosha?"सक्रिय पारंपरिक संकेत":m.bhakoot_dosha_cancelled?"संकेत मिला, लेकिन अपवाद लागू":"कोई संकेत नहीं";
   addText("नाड़ी दोष-स्थिति: "+nadiLabel+" (मूल अंक "+(m.nadi_score??(m.nadi_dosha_present?0:8))+"/8)। भकूट दोष-स्थिति: "+bhakootLabel+" (मूल अंक "+(m.bhakoot_score??(m.bhakoot_dosha_present?0:7))+"/7)।");
@@ -920,7 +1857,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   }
   renderChartDoshas(out,a,matchingRoleLabel("male"));
   renderChartDoshas(out,b,matchingRoleLabel("female"));
-  addText(m.interpretation);
+  // अतिरिक्त परंपरा-पैराग्राफ हटाया; अंत में एक-पंक्ति disclaimer है।
   const endDisclaimer={
    hi:"Lahiri / Muhurta Chintamani परंपरा पर आधारित; समय/स्थान की शुद्धता पर निर्भर, अंतिम निर्णय नहीं।",
    en:"Based on Lahiri / Muhurta Chintamani rules; depends on birth details, not a final decision.",
