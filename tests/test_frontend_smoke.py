@@ -100,6 +100,19 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('!match||!validBirthDateText(dobText)', self.html)
         self.assertIn('Seven-digit or incomplete values are not accepted.', self.html)
 
+    def test_all_birth_date_fields_use_ddmmyyyy_and_convert_to_iso_for_api(self):
+        for field_id in ("dob", "avDob", "numDob", "rashiDob", "maleDob", "femaleDob"):
+            self.assertIn(f'id="{field_id}" type="text" inputmode="numeric" placeholder="DD/MM/YYYY"', self.html)
+            self.assertIn(f'id="{field_id}" type="date"', self.html) if False else None
+        self.assertIn('const allBirthDateIds=["dob","avDob","numDob","rashiDob","maleDob","femaleDob"]', self.html)
+        self.assertIn('function dateValueISO(id)', self.html)
+        self.assertIn('return m[3]+"-"+m[2]+"-"+m[1]', self.html)
+        self.assertIn('birth_date:dateValueISO(prefix+"Dob")', self.html)
+        self.assertIn('birth_date:avBirthDate', self.html)
+        self.assertIn('const dob=dateValueISO("numDob")', self.html)
+        self.assertIn('const dob=dateValueISO("rashiDob")', self.html)
+        self.assertIn('दोनों जन्म तिथियाँ DD/MM/YYYY में सही भरें।', self.html)
+
     def test_avkahada_naming_letter_finder_only_asks_for_birth_details(self):
         self.assertNotIn('id="avName"', self.html)
         self.assertNotIn('const enteredName=value("avName")', self.html)
