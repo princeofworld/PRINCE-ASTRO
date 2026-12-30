@@ -2144,8 +2144,10 @@ def _tool_location_cache_key(latitude: float, longitude: float, local_day: date)
 def resolve_tool_location(place: str = Query(min_length=2, max_length=180)) -> dict[str, Any]:
     """Resolve a manually selected city/town or district for Panchang and Choghadiya."""
     cleaned = ", ".join(part.strip() for part in place.split(",") if part.strip())
-    requested_parts = [part.casefold() for part in cleaned.split(",")]
-    query = quote(cleaned, safe=",")
+    is_district_query = bool(re.search(r"\\bdistrict\\b", cleaned, re.IGNORECASE))
+    search_place = re.sub(r"\\s+district\\b", "", cleaned, flags=re.IGNORECASE).strip() if is_district_query else cleaned
+    requested_parts = [part.casefold() for part in search_place.split(",")]
+    query = quote(search_place, safe=",")
     request = Request(
         "https://nominatim.openstreetmap.org/search?q=" + query
         + "&format=jsonv2&addressdetails=1&limit=12",
@@ -2164,6 +2166,8 @@ def resolve_tool_location(place: str = Query(min_length=2, max_length=180)) -> d
                 continue
             place_type = str(item.get("type") or "").casefold()
             category = str(item.get("class") or "").casefold()
+            if is_district_query and not (category == "place" and place_type in {"city", "town", "village", "municipality"}):
+                continue
             precision = ({"city": 0, "town": 1, "village": 2, "municipality": 3}.get(place_type, 8)
                          if category == "place" else 10)
             candidates.append((score, precision, float(item.get("importance") or 0), item))
@@ -2177,6 +2181,8 @@ def resolve_tool_location(place: str = Query(min_length=2, max_length=180)) -> d
         resolution_type = str(item.get("type") or item.get("class") or "geocoder")
         source = "OpenStreetMap Nominatim"
     else:
+        if is_district_query:
+            raise HTTPException(status_code=422, detail="इस जिले का मुख्यालय शहर नहीं मिला। कृपया जिला मुख्यालय का शहर, राज्य और देश लिखें।")
         try:
             item = geocode_birthplace(cleaned)
             latitude, longitude = float(item["lat"]), float(item["lon"])
