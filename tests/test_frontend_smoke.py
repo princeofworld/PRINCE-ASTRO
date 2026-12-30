@@ -241,7 +241,8 @@ class FrontendSmokeTests(unittest.TestCase):
 
     def test_pdf_daily_horoscope_and_translation_are_wired(self):
         self.assertIn("function loadHtml2Pdf()", self.html)
-        self.assertIn(".from(clone).save()", self.html)
+        self.assertIn(".from(clone).toCanvas()", self.html)
+        self.assertIn("worker.toPdf().save()", self.html)
         self.assertIn("html2pdf().set({", self.html)
         self.assertIn("matching-print-root", self.html)
         self.assertIn('fetch("/api/daily-rashifal?', self.html)
@@ -289,7 +290,8 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('replaceAll("Capricom","Capricorn")', self.html)
         self.assertIn('replaceAll("7/71","7/7")', self.html)
         self.assertIn('replaceAll("0/11","0/1")', self.html)
-        self.assertIn('.from(clone).save()', self.html)
+        self.assertIn('.from(clone).toCanvas()', self.html)
+        self.assertIn('worker.toPdf().save()', self.html)
         self.assertIn('matching-pdf-table', self.html)
         self.assertIn('display:table-header-group', self.html)
         self.assertIn('const d1Houses=Array.from({length:12}', self.html)
@@ -322,7 +324,8 @@ class FrontendSmokeTests(unittest.TestCase):
             self.html.index('const signs=[["Aries"')
         ]
         self.assertIn('loadHtml2Pdf()', pdf_function)
-        self.assertIn('.from(clone).save()', pdf_function)
+        self.assertIn('.from(clone).toCanvas()', pdf_function)
+        self.assertIn('worker.toPdf().save()', pdf_function)
         self.assertIn('html2canvas:{scale:2', pdf_function)
         self.assertIn('image:{type:"jpeg",quality:0.98}', pdf_function)
         self.assertNotIn('window.open', pdf_function)
