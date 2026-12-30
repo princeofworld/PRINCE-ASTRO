@@ -288,7 +288,12 @@ function addPdfButton(target){
     table.style.tableLayout="fixed";table.style.width="100%";table.style.borderCollapse="collapse";
    });
    clone.querySelectorAll(".matching-report-person").forEach(card=>card.classList.add("matching-pdf-person"));
-   clone.style.cssText="width:100%;max-width:186mm;margin:0 auto;padding:0;background:#fff;color:#202124;font-family:'Noto Sans Devanagari','Noto Sans',Arial,sans-serif;font-size:10pt;line-height:1.48";
+   clone.style.cssText="display:block;width:186mm;max-width:186mm;min-height:20mm;margin:0;padding:0;background:#fff;color:#202124;font-family:'Noto Sans Devanagari','Noto Sans',Arial,sans-serif;font-size:10pt;line-height:1.48;visibility:visible;opacity:1";
+   const pdfMount=document.createElement("div");
+   pdfMount.setAttribute("aria-hidden","true");
+   pdfMount.style.cssText="position:fixed;left:0;top:0;width:186mm;max-width:186mm;z-index:-1;pointer-events:none;background:#fff;overflow:visible;display:block";
+   pdfMount.appendChild(clone);
+   document.body.appendChild(pdfMount);
    const reportName=(target.querySelector("h3")?.textContent||"PRINCE ASTRO Report").replace(/[<>]/g,"").replace(/[^\\p{L}\\p{N} _-]/gu,"").trim().slice(0,70)||"PRINCE ASTRO Report";
    const safeName=reportName.replace(/\\s+/g,"_")+".pdf";
    await html2pdf().set({
@@ -301,6 +306,7 @@ function addPdfButton(target){
   }catch(error){
    alert("PDF डाउनलोड नहीं हो पाया: "+error.message);
   }finally{
+   document.getElementById("matching-print-root")?.parentElement?.remove();
    b.disabled=false;b.textContent=originalLabel;
   }
  });
