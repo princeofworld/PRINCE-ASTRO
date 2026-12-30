@@ -855,8 +855,10 @@ document.getElementById("avkahadaForm").addEventListener("submit",async event=>{
  out.className="result show";
  out.textContent="Calculating Moon position and naming syllable…";
  const value=id=>document.getElementById(id).value.trim();
+ const avBirthDate=dateValueISO("avDob");
+ if(!avBirthDate){out.textContent="कृपया जन्म तिथि DD/MM/YYYY में सही भरें।";return;}
  const payload={
-  birth_date:dateValueISO("avDob"),
+  birth_date:avBirthDate,
   birth_time:value("avTob")||null,
   place:value("avPlace"),
   latitude:document.getElementById("avPlace").dataset.geoLat?Number(document.getElementById("avPlace").dataset.geoLat):null,
