@@ -962,12 +962,14 @@ def calculate_avkahada(payload: AvkahadaRequest) -> dict[str, Any]:
 
         latitude, longitude = payload.latitude, payload.longitude
         resolved_place = (payload.place or "").strip() or None
+        resolved_location = None
         timezone_source = "user supplied" if payload.timezone_name else "fallback"
         if latitude is None and resolved_place:
             try:
                 location = geocode_birthplace(resolved_place)
+                resolved_location = location
                 latitude, longitude = float(location["lat"]), float(location["lon"])
-                resolved_place = location.get("display_name", resolved_place)
+                resolved_place = format_birthplace_display(location, resolved_place)
             except Exception:
                 if not payload.timezone_name:
                     raise
@@ -1022,6 +1024,7 @@ def calculate_avkahada(payload: AvkahadaRequest) -> dict[str, Any]:
         if not resolved_place and latitude is None:
             warnings.append("जन्म स्थान या निर्देशांक नहीं दिए गए; केवल दिए गए/डिफ़ॉल्ट समय-क्षेत्र से गणना हुई है।")
 
+        resolved_place = format_birthplace_display(resolved_location, resolved_place or payload.place or "")
         request_id = payload.request_id or uuid.uuid4().hex
         cache_key = request_cache_key(
             request_id, payload.birth_date.isoformat(), used_time.isoformat(),
@@ -2049,9 +2052,10 @@ def build_panchang(local_day: date, latitude: float, longitude: float) -> dict[s
     sunset = _jd_to_local(sunset_jd, timezone_name)
 
     sun_longitude, moon_longitude, elongation = _panchang_angles(sunrise_jd)
-    tithi_lunar_number = int(elongation // 12.0) + 1
-    tithi_number = ((tithi_lunar_number - 1) % 15) + 1
-    paksha = "शुक्ल पक्ष" if elongation < 180.0 else "कृष्ण पक्ष"
+    tithi_result = calculate_tithi(sun_longitude, moon_longitude)
+    tithi_number = tithi_result["number"]
+    tithi_lunar_number = tithi_result["lunar_day_number"]
+    paksha = tithi_result["paksha"]
     nakshatra_number = min(27, int(moon_longitude / (360.0 / 27.0)) + 1)
     yoga_angle = norm(sun_longitude + moon_longitude)
     yoga_number = min(27, int(yoga_angle / (360.0 / 27.0)) + 1)
@@ -2097,8 +2101,7 @@ def build_panchang(local_day: date, latitude: float, longitude: float) -> dict[s
         "sunset": sunset.isoformat(),
         "calculated_at": "स्थानीय सूर्योदय",
         "tithi": {
-            "name": TITHI_NAMES[tithi_number - 1], "paksha": paksha,
-            "number": tithi_number, "lunar_day_number": tithi_lunar_number,
+            **tithi_result,
             "ends_at": tithi_end,
         },
         "nakshatra": {
