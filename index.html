@@ -840,7 +840,11 @@ document.getElementById("numerologyForm").addEventListener("submit",event=>{
   const data=await response.json();
   if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:"जन्म विवरण से गणना नहीं हो सकी।");
   if(requestSequence!==rashiRequestSequence||data.request_id!==rashiPayload.request_id)return;
-  const moonLongitude=Number(data.moon?.longitude);\n  const rashiNames=["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुंभ","मीन"];\n  const normalizedMoonLongitude=((moonLongitude%360)+360)%360;\n  const computedMoonSign=Number.isFinite(moonLongitude)?rashiNames[Math.floor(normalizedMoonLongitude/30)]:data.moon.sign;\n  status.textContent="जन्म राशि: "+computedMoonSign+" · नक्षत्र: "+data.moon.nakshatra.name+" · चरण: "+data.moon.nakshatra.pada;
+  const moonLongitude=Number(data.moon?.longitude);
+  const rashiNames=["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुंभ","मीन"];
+  const normalizedMoonLongitude=((moonLongitude%360)+360)%360;
+  const computedMoonSign=Number.isFinite(moonLongitude)?rashiNames[Math.floor(normalizedMoonLongitude/30)]:data.moon.sign;
+  status.textContent="जन्म राशि: "+computedMoonSign+" · नक्षत्र: "+data.moon.nakshatra.name+" · चरण: "+data.moon.nakshatra.pada;
   add("p","जन्म स्थान: "+data.resolved_place+" · समय क्षेत्र: "+data.timezone+" · चंद्रमा का निरयन अंश: "+data.moon.longitude.toFixed(6)+"°");
   add("h3","जन्म नक्षत्र-पाद से मुख्य नामकरण अक्षर");
   const mainTile=document.createElement("div");
