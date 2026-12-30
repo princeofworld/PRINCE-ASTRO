@@ -703,9 +703,10 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
  e.preventDefault();const out=document.getElementById("matchingResult");out.className="result show";out.textContent="Calculating both adult birth charts and Ashtakoota matching…";
   if(!dateValueISO("maleDob")||!dateValueISO("femaleDob")){out.textContent="दोनों जन्म तिथियाँ DD/MM/YYYY में सही भरें।";return;}
  const get=(id)=>document.getElementById(id).value;
- const payload=(prefix)=>({name:get(prefix+"Name").trim(),birth_date:dateValueISO(prefix+"Dob"),birth_time:get(prefix+"Tob"),place:get(prefix+"Place").trim(),gender:null,latitude:document.getElementById(prefix+"Place").dataset.geoLat?Number(document.getElementById(prefix+"Place").dataset.geoLat):null,longitude:document.getElementById(prefix+"Place").dataset.geoLon?Number(document.getElementById(prefix+"Place").dataset.geoLon):null});
+ const payload=(prefix)=>{const item={name:get(prefix+"Name").trim(),birth_date:dateValueISO(prefix+"Dob"),birth_time:get(prefix+"Tob"),place:get(prefix+"Place").trim(),gender:null,latitude:document.getElementById(prefix+"Place").dataset.geoLat?Number(document.getElementById(prefix+"Place").dataset.geoLat):null,longitude:document.getElementById(prefix+"Place").dataset.geoLon?Number(document.getElementById(prefix+"Place").dataset.geoLon):null};item.request_id=makeFreshRequestKey(item.name,item.birth_date,item.birth_time,item.place);return item;};
  try{
-  const r=await fetch("/api/kundli-match",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({male:payload("male"),female:payload("female")})});
+  const male=payload("male"),female=payload("female"),matchRequestId=makeFreshRequestKey(male.name+"|"+female.name,male.birth_date+"|"+female.birth_date,male.birth_time+"|"+female.birth_time,male.place+"|"+female.place);
+  const r=await fetch("/api/kundli-match",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Cache-Control":"no-cache","X-Request-ID":matchRequestId},body:JSON.stringify({male,female,request_id:matchRequestId})});
   const data=await r.json();if(!r.ok)throw new Error(data.detail||"Kundli matching failed");
   const a=data.male,b=data.female,m=data.matching;out.replaceChildren();
   const addHeading=(text,level="h3")=>{const el=document.createElement(level);el.textContent=text;out.appendChild(el);return el;};
