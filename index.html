@@ -77,7 +77,7 @@
 <script>
 function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:"en",autoDisplay:false,multilanguagePage:true},"google_translate_element");}
 (function(){const t=document.createElement("script");t.src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";t.async=true;document.head.appendChild(t)})();
-// Worldwide city/town/village autocomplete. Photon returns OpenStreetMap place records.
+// India-only birthplace autocomplete: settlements and administrative areas only.
 function attachBirthplaceAutocomplete(inputId){
  const input=document.getElementById(inputId);if(!input)return;
  const wrap=document.createElement("div");wrap.style.cssText="position:relative;width:100%";
@@ -85,91 +85,107 @@ function attachBirthplaceAutocomplete(inputId){
  const list=document.createElement("div");list.hidden=true;list.setAttribute("role","listbox");
  list.style.cssText="position:absolute;z-index:1000;left:0;right:0;top:calc(100% + 4px);max-height:250px;overflow:auto;background:#171321;border:1px solid #80643c;border-radius:10px;box-shadow:0 12px 28px #0008";
  wrap.appendChild(list);
- let timer=null,sequence=0;
+ let timer=null,sequence=0,activeController=null;
  const clearChoice=()=>{delete input.dataset.geoLat;delete input.dataset.geoLon;};
+ const allowedTypes=new Set(["village","hamlet","town","city","suburb","locality","neighbourhood","neighborhood","district","state"]);
+ const allowedFeatureCodes=new Set(["PPL","PPLA","PPLA2","PPLA3","PPLA4","PPLC","PPLG","PPLX","ADM1","ADM2","ADM3","ADM4","ADM5"]);
+ const isIndia=p=>String(p.countrycode||p.country_code||"").toUpperCase()==="IN"||String(p.country||"").toLowerCase()==="india";
+ const isAllowedPlace=p=>{
+  if(p.source==="official LGD"||p.type==="official LGD village")return true;
+  const kind=String(p.osm_value||p.type||p.feature||"").toLowerCase().replace(/^place[.:]/,"");
+  const key=String(p.osm_key||"").toLowerCase();
+  const code=String(p.feature_code||p.featureCode||"").toUpperCase();
+  return (key==="place"&&allowedTypes.has(kind))||
+   (key==="boundary"&&kind==="administrative"&&allowedTypes.has(String(p.place_type||p.admin_level_name||"").toLowerCase()))||
+   allowedTypes.has(kind)||allowedFeatureCodes.has(code);
+ };
+ const coordsOf=feature=>feature.geometry?.coordinates||(
+  feature.longitude!=null&&feature.latitude!=null?[feature.longitude,feature.latitude]:null
+ );
  input.addEventListener("input",()=>{
   clearChoice();const q=input.value.trim();const current=++sequence;
-  if(timer)clearTimeout(timer);list.replaceChildren();list.hidden=true;
+  if(timer)clearTimeout(timer);
+  if(activeController)activeController.abort();
+  activeController=null;list.replaceChildren();list.hidden=true;
   if(q.length<2)return;
   timer=setTimeout(async()=>{
+   const controller=new AbortController();activeController=controller;
+   const signal=controller.signal;
    try{
-    // Run every provider independently: one unavailable geocoder must not hide
-    // valid LGD village results from the suggestion list.
     const providers=[
-     fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(q+" India")+"&limit=15&lang=en",{headers:{Accept:"application/json"}})
+     fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&limit=30&lang=en&countrycode=IN",{headers:{Accept:"application/json"},signal})
       .then(r=>r.ok?r.json():null).catch(()=>null),
-     fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=15&language=en&format=json",{headers:{Accept:"application/json"}})
+     fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=30&language=en&format=json&countryCode=IN",{headers:{Accept:"application/json"},signal})
       .then(r=>r.ok?r.json():null).catch(()=>null),
-     fetch("/api/locations/search?q="+encodeURIComponent(q)+"&limit=30",{headers:{Accept:"application/json"}})
+     fetch("/api/locations/search?q="+encodeURIComponent(q)+"&limit=30&country_code=IN",{headers:{Accept:"application/json"},signal})
       .then(r=>r.ok?r.json():null).catch(()=>null),
-     q.length>=3?fetch("https://api.dharun.dev/v1/lgd/villages?q="+encodeURIComponent(q),{headers:{Accept:"application/json"}})
+     q.length>=3?fetch("https://api.dharun.dev/v1/lgd/villages?q="+encodeURIComponent(q),{headers:{Accept:"application/json"},signal})
       .then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
     ];
     const [photonData,fallbackData,directoryData,lgdData]=await Promise.all(providers);
-    if(current!==sequence)return;
-    let features=(photonData?.features||[]).filter(x=>String(x.properties?.countrycode||x.properties?.country_code||"").toUpperCase()==="IN"||String(x.properties?.country||"").toLowerCase()==="india");
-    const extra=(fallbackData?.results||[]).filter(item=>(item.country_code||"").toUpperCase()==="IN").map(item=>({
-     properties:{name:item.name,district:item.admin2||item.admin3,state:item.admin1,country:item.country,type:item.feature||"settlement"},
+    if(current!==sequence||signal.aborted)return;
+    let features=(photonData?.features||[]).filter(x=>isIndia(x.properties||{})&&isAllowedPlace(x.properties||{}));
+    const extra=(fallbackData?.results||[]).filter(item=>(item.country_code||"").toUpperCase()==="IN"&&isAllowedPlace({feature_code:item.feature_code,feature:item.feature})).map(item=>({
+     properties:{name:item.name,district:item.admin2||item.admin3,state:item.admin1,country:item.country,feature_code:item.feature_code,feature:item.feature},
      geometry:{coordinates:[item.longitude,item.latitude]}
     }));
-    const directoryFeatures=(directoryData?.results||[]).filter(item=>(item.country_code||"").toUpperCase()==="IN").map(item=>({
-     properties:{name:item.name,district:item.admin2_code,state:item.admin1_code,country:item.country_code,type:item.feature_code||"place",source:item.source},
+    const directoryFeatures=(directoryData?.results||[]).filter(item=>(item.country_code||"").toUpperCase()==="IN"&&isAllowedPlace({feature_code:item.feature_code||item.featureCode,feature:item.feature_code||item.featureCode})).map(item=>({
+     properties:{name:item.name,district:item.admin2||item.admin2_name||item.admin2_code,state:item.admin1||item.admin1_name||item.admin1_code,country:"India",feature_code:item.feature_code||item.featureCode,source:item.source},
      geometry:{coordinates:[item.longitude,item.latitude]}
     }));
     features=features.concat(extra,directoryFeatures);
-    const officialVillages=(lgdData?.data||[]).slice(0,15);
+    const officialVillages=(lgdData?.data||[]).slice(0,30);
     const officialMatches=await Promise.all(officialVillages.map(async item=>{
      const name=item.village_name||item.villageName||item.village_name_english||item.villageNameEnglish||item.name_english||item.name||item.village_name_local||item.villageNameLocal;
      if(!name)return null;
      const district=item.district_name||item.districtName||item.district_name_english||item.districtNameEnglish||"";
      const subdistrict=item.subdistrict_name||item.subdistrictName||item.sub_district_name_english||item.subDistrictNameEnglish||item.subdistrict_name_english||"";
      const state=item.state_name||item.stateName||item.state_name_english||item.stateNameEnglish||"";
-     const label=[name,subdistrict,district,state,"India"].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
-     // LGD supplies the official village name and hierarchy; resolve coordinates
-     // with Photon first, then Open-Meteo if Photon has no match or is unavailable.
-     const geoLabel=label+", India";
+     const geoLabel=[name,subdistrict,district,state,"India"].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
      try{
-      const geo=await fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(geoLabel)+"&limit=3&lang=en",{headers:{Accept:"application/json"}});
+      const geo=await fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(geoLabel)+"&limit=5&lang=en&countrycode=IN",{headers:{Accept:"application/json"},signal});
       if(geo.ok){
        const resolved=await geo.json();
-       const match=(resolved.features||[]).find(x=>x.geometry?.coordinates?.length>=2&&(String(x.properties?.countrycode||x.properties?.country_code||"").toUpperCase()==="IN"||String(x.properties?.country||"").toLowerCase()==="india"));
-       if(match)return {properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village"},geometry:match.geometry};
+       const match=(resolved.features||[]).find(x=>x.geometry?.coordinates?.length>=2&&isIndia(x.properties||{})&&isAllowedPlace(x.properties||{}));
+       if(match)return {properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village",source:"official LGD"},geometry:match.geometry};
       }
      }catch(geocodeError){}
      try{
-      const geo=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(name)+"&count=10&language=en&format=json",{headers:{Accept:"application/json"}});
+      const geo=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(name)+"&count=10&language=en&format=json&countryCode=IN",{headers:{Accept:"application/json"},signal});
       if(!geo.ok)return null;
       const resolved=await geo.json();
-      const matches=(resolved.results||[]).filter(x=>x.latitude!=null&&x.longitude!=null);
-      const match=matches.find(x=>(x.country_code||"").toUpperCase()==="IN"&&(!state||String(x.admin1||"").toLowerCase()===String(state).toLowerCase()));
-      const selected=match||(!state?matches.find(x=>(x.country_code||"").toUpperCase()==="IN"):null);
-      return selected?{properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village"},geometry:{type:"Point",coordinates:[selected.longitude,selected.latitude]}}:null;
+      const match=(resolved.results||[]).find(x=>(x.country_code||"").toUpperCase()==="IN"&&x.latitude!=null&&x.longitude!=null&&isAllowedPlace({feature_code:x.feature_code,feature:x.feature}));
+      return match?{properties:{name,district:district||subdistrict,state,country:"India",type:"official LGD village",source:"official LGD"},geometry:{type:"Point",coordinates:[match.longitude,match.latitude]}}:null;
      }catch(geocodeError){return null;}
     }));
+    if(current!==sequence||signal.aborted)return;
     features=features.concat(officialMatches.filter(Boolean));
     const seenLocations=new Set();
     features.forEach(feature=>{
-     const p=feature.properties||{},coords=feature.geometry&&feature.geometry.coordinates;
-     if(!coords||coords.length<2)return;
+     const p=feature.properties||{},coords=coordsOf(feature);
+     if(!coords||coords.length<2||!isIndia(p)||!isAllowedPlace(p))return;
      const primary=p.name||p.village||p.hamlet||p.town||p.city||p.locality;
      if(!primary)return;
-     const parts=[primary,p.district||p.county,p.state,p.country].filter((v,i,a)=>v&&a.indexOf(v)===i);
+     const district=p.district||p.city_district||p.state_district||p.county||"";
+     const state=p.state||p.admin1||"";
+     const parts=[primary,district,state].map(v=>String(v||"").trim()).filter((v,i,a)=>v&&a.findIndex(x=>x.toLocaleLowerCase()===v.toLocaleLowerCase())===i);
+     if(!parts.length)return;
      const label=parts.join(", ");
-     const uniqueKey=primary.toLocaleLowerCase()+"|"+Number(coords[1]).toFixed(4)+"|"+Number(coords[0]).toFixed(4);
+     const uniqueKey=label.toLocaleLowerCase()+"|"+Number(coords[1]).toFixed(4)+"|"+Number(coords[0]).toFixed(4);
      if(seenLocations.has(uniqueKey))return;
      seenLocations.add(uniqueKey);
      const option=document.createElement("button");option.type="button";option.setAttribute("role","option");
      option.style.cssText="display:block;width:100%;padding:10px 12px;text-align:left;color:#f6f0ff;background:transparent;border:0;border-bottom:1px solid #ffffff18;cursor:pointer";
-     const strong=document.createElement("strong");strong.textContent=primary;option.appendChild(strong);
-     const detail=document.createElement("small");detail.textContent=parts.slice(1).join(", ")+(p.type?" · "+p.type:"");detail.style.cssText="display:block;color:#c2b7d0;margin-top:3px";option.appendChild(detail);
+     option.textContent=label;
      option.addEventListener("click",()=>{input.value=label;input.dataset.geoLat=String(coords[1]);input.dataset.geoLon=String(coords[0]);list.hidden=true;input.dispatchEvent(new Event("change",{bubbles:true}));});
      list.appendChild(option);
     });
     list.hidden=list.childElementCount===0;
    }catch(error){if(current===sequence){list.replaceChildren();list.hidden=true;}}
+   finally{if(activeController===controller)activeController=null;}
   },280);
  });
- input.addEventListener("keydown",event=>{if(event.key==="Escape")list.hidden=true;});
+ input.addEventListener("keydown",event=>{if(event.key==="Escape"){if(activeController)activeController.abort();list.hidden=true;}});
  document.addEventListener("click",event=>{if(!wrap.contains(event.target))list.hidden=true;});
  input.setAttribute("autocomplete","off");
  input.setAttribute("aria-autocomplete","list");
