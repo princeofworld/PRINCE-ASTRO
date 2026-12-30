@@ -293,6 +293,24 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('className="pdf-keep-block"', self.html)
         self.assertIn('className="pdf-remedy-block"', self.html)
 
+    def test_kundli_matching_pdf_is_compact_unicode_safe_and_has_one_localized_disclaimer(self):
+        self.assertIn('replaceAll("3\\\\tilde{T}RT","")', self.html)
+        self.assertIn('replaceAll("U ar Pradesh","Uttar Pradesh")', self.html)
+        self.assertIn('replaceAll("Sagi arius","Sagittarius")', self.html)
+        self.assertIn('replaceAll("offse","offset")', self.html)
+        self.assertIn('document.fonts.load', self.html)
+        self.assertIn('Noto Sans Devanagari', self.html)
+        self.assertIn('const endDisclaimer={', self.html)
+        self.assertIn('hi:"Lahiri / Muhurta Chintamani परंपरा पर आधारित; समय/स्थान की शुद्धता पर निर्भर, अंतिम निर्णय नहीं।"', self.html)
+        self.assertIn('en:"Based on Lahiri / Muhurta Chintamani rules; depends on birth details, not a final decision."', self.html)
+        self.assertNotIn('D9 cross-check:', self.html)
+        self.assertNotIn('अपवाद-जाँच:', self.html)
+        self.assertNotIn('अभी गणना में शामिल नहीं:', self.html)
+        self.assertNotIn('गुण-मिलान के 8 अंकों का आसान अर्थ', self.html)
+        self.assertIn('className="matching-pdf-disclaimer"', self.html)
+        self.assertIn('p.house??"—"', self.html)
+        self.assertIn('String(p.retrograde).toLowerCase()==="true"', self.html)
+
     def test_inline_javascript_parses_when_node_is_available(self):
         node = shutil.which("node")
         if not node:
