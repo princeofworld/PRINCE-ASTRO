@@ -240,7 +240,9 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn("julian_day_tt", self.html)
 
     def test_pdf_daily_horoscope_and_translation_are_wired(self):
-        self.assertIn("html2pdf.bundle.min.js", self.html)
+        self.assertIn('window.open("","_blank")', self.html)
+        self.assertIn("printWindow.document.write", self.html)
+        self.assertIn("matching-print-root", self.html)
         self.assertIn('fetch("/api/daily-rashifal?', self.html)
         self.assertIn("googleTranslateElementInit", self.html)
         self.assertIn("google_translate_element", self.html)
@@ -286,7 +288,9 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('replaceAll("Capricom","Capricorn")', self.html)
         self.assertIn('replaceAll("7/71","7/7")', self.html)
         self.assertIn('replaceAll("0/11","0/1")', self.html)
-        self.assertIn('image:{type:"png"}', self.html)
+        self.assertIn('window.print();', self.html)
+        self.assertIn('matching-pdf-table', self.html)
+        self.assertIn('display:table-header-group', self.html)
         self.assertIn('const d1Houses=Array.from({length:12}', self.html)
         self.assertIn('const d9Houses=Array.from({length:12}', self.html)
         self.assertIn('p.retrograde===true||String(p.retrograde).toLowerCase()==="true"', self.html)
@@ -310,6 +314,33 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('disclaimer.className="matching-pdf-disclaimer"', self.html)
         self.assertIn('p.house??"—"', self.html)
         self.assertIn('String(p.retrograde).toLowerCase()==="true"', self.html)
+
+    def test_kundli_matching_pdf_layout_is_input_independent_and_text_selectable(self):
+        pdf_function = self.html[
+            self.html.index("function addPdfButton(target)"):
+            self.html.index('const signs=[["Aries"')
+        ]
+        self.assertIn('window.open("","_blank")', pdf_function)
+        self.assertIn("printWindow.document.write", pdf_function)
+        self.assertIn("printWindow.print()", pdf_function)
+        self.assertNotIn("html2canvas", pdf_function)
+        self.assertNotIn('image:{type:"png"}', pdf_function)
+        self.assertIn('matching-pdf-person', pdf_function)
+        self.assertIn('matching-pdf-table', pdf_function)
+        self.assertIn('display:table-header-group', pdf_function)
+        self.assertIn('break-inside:avoid', pdf_function)
+        self.assertIn('background:#fff!important;color:#202124!important', pdf_function)
+        self.assertIn('matching-pdf-disclaimer', pdf_function)
+        self.assertIn('document.fonts?.ready', pdf_function)
+        matching = self.html[self.html.index('id="matching"'):self.html.index('id="choghadiya"')]
+        self.assertGreaterEqual(matching.count('className="matching-pdf-table"'), 5)
+        self.assertIn('pt.append(ptHead,ptBody)', matching)
+        self.assertIn('ht.append(htHead,htBody)', matching)
+        self.assertIn('d9table.append(d9Head,d9Body)', matching)
+        self.assertIn('d9HouseTable.append(d9HouseHeadBody,d9HouseRows)', matching)
+        self.assertIn('table.append(matchHead,matchBody)', matching)
+        self.assertIn('className="pdf-keep-block"', matching)
+        self.assertIn('className="pdf-remedy-block"', matching)
 
     def test_inline_javascript_parses_when_node_is_available(self):
         node = shutil.which("node")
