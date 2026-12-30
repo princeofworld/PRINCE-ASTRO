@@ -2144,8 +2144,8 @@ def _tool_location_cache_key(latitude: float, longitude: float, local_day: date)
 def resolve_tool_location(place: str = Query(min_length=2, max_length=180)) -> dict[str, Any]:
     """Resolve a manually selected city/town or district for Panchang and Choghadiya."""
     cleaned = ", ".join(part.strip() for part in place.split(",") if part.strip())
-    is_district_query = bool(re.search(r"\\bdistrict\\b", cleaned, re.IGNORECASE))
-    search_place = re.sub(r"\\s+district\\b", "", cleaned, flags=re.IGNORECASE).strip() if is_district_query else cleaned
+    is_district_query = bool(re.search(r"\bdistrict\b", cleaned, re.IGNORECASE))
+    search_place = re.sub(r"\s+district\b", "", cleaned, flags=re.IGNORECASE).strip() if is_district_query else cleaned
     requested_parts = [part.casefold() for part in search_place.split(",")]
     query = quote(search_place, safe=",")
     request = Request(
