@@ -84,7 +84,8 @@ class DoshaRuleBoundaryTests(unittest.TestCase):
         report = main.build_kundli_dosha_assessment(manglik, planets, 0)
         item = next(x for x in report["items"] if x["name"] == "मंगल दोष")
         self.assertIn("अपनी राशि", item["reason"])
-        self.assertTrue(report["navamsa_review"]["note"].startswith("D9 केवल"))
+        self.assertFalse(report["navamsa_review"]["available"])
+        self.assertIn("केवल D1", report["navamsa_review"]["note"])
         self.assertTrue(manglik["traditional_indicator"])
 
 
