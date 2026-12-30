@@ -288,7 +288,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('replaceAll("Capricom","Capricorn")', self.html)
         self.assertIn('replaceAll("7/71","7/7")', self.html)
         self.assertIn('replaceAll("0/11","0/1")', self.html)
-        self.assertIn('window.print();', self.html)
+        self.assertIn('printWindow.print();', self.html)
         self.assertIn('matching-pdf-table', self.html)
         self.assertIn('display:table-header-group', self.html)
         self.assertIn('const d1Houses=Array.from({length:12}', self.html)
