@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timezone, timedelta
+import hashlib
+import uuid
 import math
 from zoneinfo import ZoneInfo
 import json
@@ -20,6 +22,9 @@ from location_directory import search_location_directory
 ROOT = Path(__file__).resolve().parent
 SIGNS = ["मेष", "वृषभ", "मिथुन", "कर्क", "सिंह", "कन्या",
          "तुला", "वृश्चिक", "धनु", "मकर", "कुंभ", "मीन"]
+TITHI_NAMES = ["प्रतिपदा", "द्वितीया", "तृतीया", "चतुर्थी", "पंचमी", "षष्ठी", "सप्तमी",
+               "अष्टमी", "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी",
+               "पूर्णिमा", "अमावस्या"]
 NAKSHATRAS = [
     "अश्विनी", "भरणी", "कृत्तिका", "रोहिणी", "मृगशिरा", "आर्द्रा",
     "पुनर्वसु", "पुष्य", "आश्लेषा", "मघा", "पूर्वा फाल्गुनी", "उत्तरा फाल्गुनी",
@@ -109,6 +114,33 @@ def calculate_planet_positions(julian_day_ut: float) -> tuple[list[dict[str, Any
     return planets, longitudes, sources
 
 
+def calculate_tithi(sun_longitude: float, moon_longitude: float) -> dict[str, Any]:
+    """Return an unambiguous tithi name and paksha from the Sun-Moon elongation."""
+    elongation = norm(moon_longitude - sun_longitude)
+    lunar_day_number = min(30, int(elongation // 12.0) + 1)
+    paksha = "शुक्ल पक्ष" if lunar_day_number <= 15 else "कृष्ण पक्ष"
+    paksha_tithi_number = ((lunar_day_number - 1) % 15) + 1
+    if paksha_tithi_number == 15:
+        name = "पूर्णिमा" if paksha == "शुक्ल पक्ष" else "अमावस्या"
+    else:
+        name = TITHI_NAMES[paksha_tithi_number - 1]
+    return {
+        "name": name, "paksha": paksha, "number": paksha_tithi_number,
+        "lunar_day_number": lunar_day_number,
+        "elongation_degrees": round(elongation, 8),
+    }
+
+
+def request_cache_key(*parts: Any) -> str:
+    """Create a unique, input-bound cache token for every calculation request."""
+    payload = json.dumps(
+        {"inputs": [str(part or "").strip().casefold() for part in parts],
+         "nonce": uuid.uuid4().hex},
+        ensure_ascii=False, separators=(",", ":"),
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def degree_components(degrees: float) -> dict[str, Any]:
     """Return a stable D° M′ S″ breakdown without changing the legacy decimal degree."""
     value = norm(degrees) % 30.0
@@ -196,6 +228,7 @@ def build_navamsa_chart(planets: list[dict[str, Any]],
         "rahu_ketu_axis": {"rahu_house": rahu_house, "ketu_house": ketu_house,
                            "separation_houses": node_house_separation + 1,
                            "opposite": True},
+        "verified": True,
         "mars": next(p for p in d9_planets if p["name"] == "मंगल"),
         "venus": next(p for p in d9_planets if p["name"] == "शुक्र"),
         "jupiter": next(p for p in d9_planets if p["name"] == "गुरु"),
@@ -264,22 +297,31 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
     """Screen selected widely-used traditional indicators; never present this as exhaustive."""
     items = []
     detected_keys: set[str] = set()
+    emitted_keys: set[str] = set()
     by_name = {p["name"]: p for p in planets}
     d9_planet_names = {"सूर्य", "चंद्र", "मंगल", "बुध", "गुरु", "शुक्र", "शनि", "राहु", "केतु"}
     supplied_d9_planets = (navamsa or {}).get("planets", []) if isinstance(navamsa, dict) else []
+    d9_axis = navamsa.get("rahu_ketu_axis", {}) if isinstance(navamsa, dict) else {}
     d9_is_complete = bool(
         isinstance(navamsa, dict)
+        and navamsa.get("verified") is True
         and isinstance(navamsa.get("ascendant"), dict)
         and isinstance(navamsa["ascendant"].get("sign_index"), int)
+        and 0 <= navamsa["ascendant"]["sign_index"] <= 11
         and isinstance(supplied_d9_planets, list)
         and len(supplied_d9_planets) == 9
-        and d9_planet_names.issubset({p.get("name") for p in supplied_d9_planets if isinstance(p, dict)})
+        and {p.get("name") for p in supplied_d9_planets if isinstance(p, dict)} == d9_planet_names
         and all(
             isinstance(p, dict) and isinstance(p.get("sign_index"), int)
-            for p in supplied_d9_planets if isinstance(p, dict)
+            and 0 <= p["sign_index"] <= 11 and isinstance(p.get("house"), int)
+            and 1 <= p["house"] <= 12
+            for p in supplied_d9_planets
         )
         and isinstance(navamsa.get("houses"), list)
         and len(navamsa["houses"]) == 12
+        and d9_axis.get("opposite") is True
+        and d9_axis.get("separation_houses") == 7
+        and (d9_axis.get("ketu_house", 0) - d9_axis.get("rahu_house", 0)) % 12 == 6
     )
     d9_planets = {p["name"]: p for p in supplied_d9_planets if isinstance(p, dict)} if d9_is_complete else {}
     d9_mars = d9_planets.get("मंगल")
@@ -322,6 +364,9 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
                 "D9 में गुरु की युति/पाराशरी दृष्टि मंगल पर है"
             )
     def add(name: str, reason: str, key: str, status: str = "संभावित पारंपरिक संकेत मिला") -> None:
+        if key in emitted_keys:
+            return
+        emitted_keys.add(key)
         if status == "संभावित पारंपरिक संकेत मिला":
             detected_keys.add(key)
         items.append({"name": name, "status": status, "reason": reason,
@@ -892,6 +937,7 @@ def geocode_birthplace(place: str) -> dict[str, Any]:
     )
 
 class AvkahadaRequest(BaseModel):
+    request_id: str | None = Field(default=None, max_length=100)
     birth_date: date
     birth_time: time | None = None
     place: str | None = Field(default=None, max_length=180)
@@ -976,7 +1022,14 @@ def calculate_avkahada(payload: AvkahadaRequest) -> dict[str, Any]:
         if not resolved_place and latitude is None:
             warnings.append("जन्म स्थान या निर्देशांक नहीं दिए गए; केवल दिए गए/डिफ़ॉल्ट समय-क्षेत्र से गणना हुई है।")
 
+        request_id = payload.request_id or uuid.uuid4().hex
+        cache_key = request_cache_key(
+            request_id, payload.birth_date.isoformat(), used_time.isoformat(),
+            resolved_place, latitude, longitude,
+        )
         return {
+            "request_id": request_id,
+            "cache_key": cache_key,
             "birth_date": payload.birth_date.isoformat(),
             "birth_time_used": used_time.isoformat(),
             "birth_time_was_supplied": payload.birth_time is not None,
@@ -1079,19 +1132,19 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             (geometric_ascendant - ascendant + 180.0) % 360.0 - 180.0
         )
         delta_t_seconds = swe.deltat(jd) * 86400.0
-        sun_moon_gap = norm(longitudes["चंद्र"] - longitudes["सूर्य"])
-        tithi_number = int(sun_moon_gap // 12) + 1
-        paksha = "शुक्ल पक्ष" if sun_moon_gap < 180 else "कृष्ण पक्ष"
-        tithi_names = ["प्रतिपदा", "द्वितीया", "तृतीया", "चतुर्थी", "पंचमी", "षष्ठी",
-                       "सप्तमी", "अष्टमी", "नवमी", "दशमी", "एकादशी", "द्वादशी",
-                       "त्रयोदशी", "चतुर्दशी", "पूर्णिमा/अमावस्या"]
-        tithi_paksha_number = ((tithi_number - 1) % 15) + 1
-        tithi_label = tithi_names[tithi_paksha_number - 1]
+        tithi_result = calculate_tithi(longitudes["सूर्य"], longitudes["चंद्र"])
         manglik = manglik_assessment(planets, int(ascendant // 30))
         navamsa = build_navamsa_chart(planets, ascendant)
 
+        request_id = payload.request_id or uuid.uuid4().hex
+        cache_key = request_cache_key(
+            request_id, payload.name, payload.birth_date.isoformat(),
+            payload.birth_time.isoformat(), display_place, latitude, birth_longitude,
+        )
         return {
             "name": payload.name.strip(),
+            "request_id": request_id,
+            "cache_key": cache_key,
             "gender": payload.gender,
             "birth_date": payload.birth_date.isoformat(),
             "birth_time": payload.birth_time.isoformat(),
@@ -1123,8 +1176,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "moon_nakshatra": nakshatra_info(longitudes["चंद्र"]),
             "moon_boundary_note": nakshatra_boundary_note(longitudes["चंद्र"]),
             "birth_paya": calculate_birth_paya(longitudes["चंद्र"], ascendant),
-            "tithi": {"name": tithi_label, "paksha": paksha, "number": tithi_paksha_number,
-                      "lunar_day_number": tithi_number},
+            "tithi": tithi_result,
             "planets": [
                 {**planet, "degree_dms": degree_components(planet["longitude"]),
                  "house": ((planet["sign_index"] - int(ascendant // 30)) % 12) + 1}
@@ -1755,10 +1807,6 @@ def build_daily_interpretation(sign: str, planet_houses: dict[str, int],
     }
 
 WEEKDAYS_HI = ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"]
-TITHI_NAMES = ["प्रतिपदा", "द्वितीया", "तृतीया", "चतुर्थी", "पंचमी", "षष्ठी", "सप्तमी",
-               "अष्टमी", "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी",
-               "पूर्णिमा/अमावस्या"]
-
 def build_daily_rashifal_for_date(today: date,
                                   timezone_name: str = "Asia/Kolkata") -> dict[str, Any]:
     """Build all twelve sign reports from local noon in the requested IANA timezone."""
@@ -1822,10 +1870,8 @@ def build_daily_rashifal_for_date(today: date,
     })
 
     moon_longitude = transit_longitudes["चंद्र"]
-    sun_moon_gap = norm(moon_longitude - transit_longitudes["सूर्य"])
-    tithi_number = int(sun_moon_gap // 12) + 1
-    tithi_paksha_number = ((tithi_number - 1) % 15) + 1
-    paksha = "शुक्ल पक्ष" if sun_moon_gap < 180 else "कृष्ण पक्ष"
+    tithi_result = calculate_tithi(transit_longitudes["सूर्य"], moon_longitude)
+    paksha = tithi_result["paksha"]
     moon_sign = int(moon_longitude // 30)
     sun_sign = int(transit_longitudes["सूर्य"] // 30)
 
@@ -1855,8 +1901,7 @@ def build_daily_rashifal_for_date(today: date,
         "moon_sign": SIGNS[moon_sign],
         "sun_sign": SIGNS[sun_sign],
         "moon_nakshatra": nakshatra_info(moon_longitude),
-        "tithi": {"name": TITHI_NAMES[tithi_paksha_number - 1],
-                  "paksha": paksha, "number": tithi_paksha_number},
+        "tithi": tithi_result,
         "snapshot_time": f"12:00 {timezone_name}",
         "transits": transits,
         "verification": {
