@@ -141,11 +141,13 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn("navamsa_comparison", self.html)
 
     def test_birth_chart_report_is_compact_and_keeps_calculation_sections(self):
-        self.assertIn('renderBirthChartDoshas(out,data)', self.html)
+        self.assertNotIn('renderBirthChartDoshas(out,data)', self.html)
+        self.assertNotIn('दोषों की संक्षिप्त गणितीय जाँच', self.html)
+        self.assertIn('जन्म पाया — "+data.birth_paya.name)', self.html)
+        self.assertNotIn('data.birth_paya.name+" ("+data.birth_paya.metal+" पाया)"', self.html)
         birth_handler = self.html[self.html.index('document.getElementById("birthForm")'):self.html.index('function hindiOrdinalForReport')]
         self.assertIn('const addReportHeading=(text)=>', birth_handler)
         self.assertIn('const addReportText=(text)=>', birth_handler)
-        self.assertIn('दोषों की संक्षिप्त गणितीय जाँच', self.html)
         self.assertIn('12 भाव / Twelve Houses (D1 Whole-Sign Chart)', self.html)
         self.assertIn('नवांश D9 — पूरी ग्रह स्थिति', self.html)
         self.assertIn('ग्रह गणना सत्यापन', self.html)
