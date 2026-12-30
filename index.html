@@ -115,13 +115,13 @@ function attachBirthplaceAutocomplete(inputId){
    const signal=controller.signal;
    try{
     const providers=[
-     fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&limit=30&lang=en&countrycode=IN",{headers:{Accept:"application/json"},signal})
+     fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(q)+"&limit=30&lang=en&countrycode=IN" ,{cache:"no-store",headers:{Accept:"application/json"},signal})
       .then(r=>r.ok?r.json():null).catch(()=>null),
-     fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=30&language=en&format=json&countryCode=IN",{headers:{Accept:"application/json"},signal})
+     fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=30&language=en&format=json&countryCode=IN" ,{cache:"no-store",headers:{Accept:"application/json"},signal})
       .then(r=>r.ok?r.json():null).catch(()=>null),
-     fetch("/api/locations/search?q="+encodeURIComponent(q)+"&limit=30&country_code=IN",{headers:{Accept:"application/json"},signal})
+     fetch("/api/locations/search?q="+encodeURIComponent(q)+"&limit=30&country_code=IN" ,{cache:"no-store",headers:{Accept:"application/json"},signal})
       .then(r=>r.ok?r.json():null).catch(()=>null),
-     q.length>=3?fetch("https://api.dharun.dev/v1/lgd/villages?q="+encodeURIComponent(q),{headers:{Accept:"application/json"},signal})
+     q.length>=3?fetch("https://api.dharun.dev/v1/lgd/villages?q="+encodeURIComponent(q) ,{cache:"no-store",headers:{Accept:"application/json"},signal})
       .then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
     ];
     const [photonData,fallbackData,directoryData,lgdData]=await Promise.all(providers);
@@ -145,7 +145,7 @@ function attachBirthplaceAutocomplete(inputId){
      const state=item.state_name||item.stateName||item.state_name_english||item.stateNameEnglish||"";
      const geoLabel=[name,district,state,"India"].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(", ");
      try{
-      const geo=await fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(geoLabel)+"&limit=5&lang=en&countrycode=IN",{headers:{Accept:"application/json"},signal});
+      const geo=await fetch("https://photon.komoot.io/api/?q="+encodeURIComponent(geoLabel)+"&limit=5&lang=en&countrycode=IN" ,{cache:"no-store",headers:{Accept:"application/json"},signal});
       if(geo.ok){
        const resolved=await geo.json();
        const match=(resolved.features||[]).find(x=>x.geometry?.coordinates?.length>=2&&isIndia(x.properties||{})&&isAllowedPlace(x.properties||{}));
@@ -153,7 +153,7 @@ function attachBirthplaceAutocomplete(inputId){
       }
      }catch(geocodeError){}
      try{
-      const geo=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(name)+"&count=10&language=en&format=json&countryCode=IN",{headers:{Accept:"application/json"},signal});
+      const geo=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(name)+"&count=10&language=en&format=json&countryCode=IN" ,{cache:"no-store",headers:{Accept:"application/json"},signal});
       if(!geo.ok)return null;
       const resolved=await geo.json();
       const match=(resolved.results||[]).find(x=>(x.country_code||"").toUpperCase()==="IN"&&x.latitude!=null&&x.longitude!=null&&isAllowedPlace({feature_code:x.feature_code,feature:x.feature}));
@@ -401,7 +401,7 @@ async function resolveLivePlace(here){
   const res=await fetch(url,{headers:{"Accept":"application/json"},cache:"no-store"});
   if(!res.ok)throw new Error("Reverse geocoding unavailable");
   const data=await res.json(),a=data.address||{};
-  const parts=[a.suburb||a.neighbourhood||a.village||a.town||a.city||a.county,a.city_district||a.state_district,a.state,a.country].filter((v,i,x)=>v&&x.indexOf(v)===i);
+  const parts=[a.village||a.town||a.city||a.municipality,a.state_district||a.district||a.county,a.state].filter((v,i,x)=>v&&x.indexOf(v)===i);
   lastPlaceLabel=parts.join(", ")||data.display_name||"GPS coordinates "+here.latitude.toFixed(5)+", "+here.longitude.toFixed(5);
   lastPlaceAt=Date.now();return lastPlaceLabel;
  }catch(e){return "GPS coordinates "+here.latitude.toFixed(5)+", "+here.longitude.toFixed(5);}
