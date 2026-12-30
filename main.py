@@ -2134,6 +2134,66 @@ def build_panchang(local_day: date, latitude: float, longitude: float) -> dict[s
     }
 
 
+def _tool_location_cache_key(latitude: float, longitude: float, local_day: date) -> str:
+    """Stable cache identity scoped to rounded coordinates and the local calendar date."""
+    raw = f"{round(latitude, 4):.4f}|{round(longitude, 4):.4f}|{local_day.isoformat()}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+
+@app.get("/api/location/resolve")
+def resolve_tool_location(place: str = Query(min_length=2, max_length=180)) -> dict[str, Any]:
+    """Resolve a manually selected city/town or district for Panchang and Choghadiya."""
+    cleaned = ", ".join(part.strip() for part in place.split(",") if part.strip())
+    requested_parts = [part.casefold() for part in cleaned.split(",")]
+    query = quote(cleaned, safe=",")
+    request = Request(
+        "https://nominatim.openstreetmap.org/search?q=" + query
+        + "&format=jsonv2&addressdetails=1&limit=12",
+        headers={"User-Agent": "PrinceAstro/1.0 (Panchang location lookup)",
+                 "Accept": "application/json"},
+    )
+    candidates = []
+    try:
+        with urlopen(request, timeout=12) as response:
+            matches = json.loads(response.read().decode("utf-8"))
+        for item in matches if isinstance(matches, list) else []:
+            if not isinstance(item, dict) or item.get("lat") is None or item.get("lon") is None:
+                continue
+            score = _geocoder_match_score(item, requested_parts)
+            if not score[0]:
+                continue
+            place_type = str(item.get("type") or "").casefold()
+            category = str(item.get("class") or "").casefold()
+            precision = ({"city": 0, "town": 1, "village": 2, "municipality": 3}.get(place_type, 8)
+                         if category == "place" else 10)
+            candidates.append((score, precision, -float(item.get("importance") or 0), item))
+    except Exception:
+        candidates = []
+    if candidates:
+        candidates.sort(key=lambda entry: (entry[0], -entry[1], entry[2]), reverse=True)
+        item = candidates[0][3]
+        latitude, longitude = float(item["lat"]), float(item["lon"])
+        label = format_birthplace_display(item, cleaned)
+        resolution_type = str(item.get("type") or item.get("class") or "geocoder")
+        source = "OpenStreetMap Nominatim"
+    else:
+        try:
+            item = geocode_birthplace(cleaned)
+            latitude, longitude = float(item["lat"]), float(item["lon"])
+            label = format_birthplace_display(item, cleaned)
+            resolution_type = str(item.get("type") or item.get("class") or "geocoder fallback")
+            source = "verified geocoder fallback"
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    timezone_name = resolve_timezone(latitude, longitude)
+    if not timezone_name:
+        raise HTTPException(status_code=422, detail="इस स्थान का स्थानीय समय क्षेत्र नहीं मिल पाया।")
+    return {
+        "latitude": latitude, "longitude": longitude, "display_name": label,
+        "timezone": timezone_name, "resolution_type": resolution_type, "source": source,
+    }
+
+
 @app.get("/api/panchang")
 def panchang(latitude: float = Query(..., ge=-90, le=90),
              longitude: float = Query(..., ge=-180, le=180),
@@ -2143,7 +2203,9 @@ def panchang(latitude: float = Query(..., ge=-90, le=90),
         raise HTTPException(status_code=422, detail="लोकेशन का समय क्षेत्र नहीं मिल पाया।")
     local_day = target_date or datetime.now(ZoneInfo(timezone_name)).date()
     try:
-        return build_panchang(local_day, latitude, longitude)
+        result = build_panchang(local_day, latitude, longitude)
+        result["location_cache_key"] = _tool_location_cache_key(latitude, longitude, local_day)
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -2157,7 +2219,9 @@ def choghadiya(latitude: float = Query(..., ge=-90, le=90),
         raise HTTPException(status_code=422, detail="लोकेशन का समय क्षेत्र नहीं मिल पाया।")
     local_day = target_date or datetime.now(ZoneInfo(timezone_name)).date()
     try:
-        return build_choghadiya(local_day, latitude, longitude)
+        result = build_choghadiya(local_day, latitude, longitude)
+        result["location_cache_key"] = _tool_location_cache_key(latitude, longitude, local_day)
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
