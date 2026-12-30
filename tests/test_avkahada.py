@@ -69,6 +69,23 @@ class AvkahadaMappingTests(unittest.TestCase):
         self.assertTrue(result["naming_syllable"]["romanized"])
         self.assertFalse(any("जन्म समय" in warning for warning in result["warnings"]))
 
+    def test_avkahada_returns_fresh_request_key_and_nine_rashi_syllables(self):
+        payload = main.AvkahadaRequest(
+            request_id="avkahada-request-unique",
+            birth_date=date(2000, 1, 1),
+            birth_time=time(12, 0),
+            place="Hyderabad, Telangana, India",
+            latitude=17.385,
+            longitude=78.4867,
+            timezone_name="Asia/Kolkata",
+        )
+        first = main.calculate_avkahada(payload)
+        second = main.calculate_avkahada(payload)
+        self.assertEqual(first["request_id"], "avkahada-request-unique")
+        self.assertNotEqual(first["cache_key"], second["cache_key"])
+        self.assertEqual(len(first["rashi_naming_syllables"]), 9)
+        self.assertEqual(first["resolved_place"], "Hyderabad, Telangana")
+
     def test_moon_longitude_matches_lahiri_reference_for_avkahada(self):
         # Synthetic adult reference: 1990-01-01 12:00 Asia/Kolkata = 06:30 UTC.
         payload = main.AvkahadaRequest(
