@@ -39,6 +39,65 @@ PLANETS = [
     ("शनि", swe.SATURN), ("राहु", swe.MEAN_NODE)
 ]
 FLAGS = swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
+
+# Canonical, deliberately finite vocabulary for Hindi PDF chart labels.
+# Unknown English identifiers must never leak into a Hindi report.
+PDF_HINDI_RASHIS = {
+    "Aries": "मेष", "Taurus": "वृषभ", "Gemini": "मिथुन",
+    "Cancer": "कर्क", "Leo": "सिंह", "Virgo": "कन्या",
+    "Libra": "तुला", "Scorpio": "वृश्चिक", "Sagittarius": "धनु",
+    "Capricorn": "मकर", "Aquarius": "कुंभ", "Pisces": "मीन",
+}
+PDF_HINDI_PLANETS = {
+    "Sun": "सूर्य", "Moon": "चंद्र", "Mars": "मंगल",
+    "Mercury": "बुध", "Jupiter": "गुरु", "Venus": "शुक्र",
+    "Saturn": "शनि", "Rahu": "राहु", "Ketu": "केतु",
+}
+PDF_HINDI_NAKSHATRAS = {
+    "Ashwini": "अश्विनी", "Bharani": "भरणी", "Krittika": "कृत्तिका",
+    "Rohini": "रोहिणी", "Mrigashira": "मृगशिरा", "Ardra": "आर्द्रा",
+    "Punarvasu": "पुनर्वसु", "Pushya": "पुष्य", "Ashlesha": "आश्लेषा",
+    "Magha": "मघा", "Purva Phalguni": "पूर्वा फाल्गुनी",
+    "Uttara Phalguni": "उत्तरा फाल्गुनी", "Hasta": "हस्त",
+    "Chitra": "चित्रा", "Swati": "स्वाती", "Vishakha": "विशाखा",
+    "Anuradha": "अनुराधा", "Jyeshtha": "ज्येष्ठा", "Mula": "मूल",
+    "Purva Ashadha": "पूर्वाषाढ़ा", "Uttara Ashadha": "उत्तराषाढ़ा",
+    "Shravana": "श्रवण", "Dhanishta": "धनिष्ठा", "Shatabhisha": "शतभिषा",
+    "Purva Bhadrapada": "पूर्वा भाद्रपद",
+    "Uttara Bhadrapada": "उत्तरा भाद्रपद", "Revati": "रेवती",
+}
+PDF_HINDI_PAYA = {
+    "Gold": "स्वर्ण", "Silver": "रजत", "Copper": "ताम्र", "Iron": "लौह",
+}
+PDF_HINDI_HEADERS = {
+    "Planet": "ग्रह", "Sign": "राशि", "Degree": "अंश",
+    "House": "भाव", "Nakshatra": "नक्षत्र", "Pada": "चरण",
+    "Retrograde": "वक्री", "Ascendant": "लग्न", "D1": "जन्म कुण्डली",
+    "D9": "नवांश कुण्डली", "Position": "स्थिति", "Result": "फल",
+}
+PDF_HINDI_TERMS = {
+    **PDF_HINDI_RASHIS, **PDF_HINDI_PLANETS,
+    **PDF_HINDI_NAKSHATRAS, **PDF_HINDI_PAYA, **PDF_HINDI_HEADERS,
+}
+PDF_HINDI_ALLOWED = frozenset(
+    list(SIGNS) + [name for name, _ in PLANETS] + ["केतु"] + NAKSHATRAS
+    + list(PDF_HINDI_PAYA.values()) + list(PDF_HINDI_HEADERS.values())
+)
+
+
+def strict_hindi_pdf_term(value: str) -> str:
+    """Translate only explicitly mapped PDF vocabulary; reject unknown English."""
+    raw = str(value or "").strip()
+    if raw in PDF_HINDI_ALLOWED:
+        return raw
+    translated = PDF_HINDI_TERMS.get(raw)
+    if translated is None:
+        translated = PDF_HINDI_TERMS.get(raw.title())
+    if translated is None:
+        raise ValueError(f"Hindi PDF term is not mapped: {raw!r}")
+    return translated
+
+
 TZ_FINDER = TimezoneFinder()
 
 
