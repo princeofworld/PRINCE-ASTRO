@@ -7,7 +7,9 @@ import math
 import re
 from zoneinfo import ZoneInfo
 import json
-from urllib.parse import quote
+import time as _time
+from threading import Lock
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 from pathlib import Path
 from typing import Any
@@ -2245,10 +2247,121 @@ def _tool_location_cache_key(latitude: float, longitude: float, local_day: date)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
+_INTERNATIONAL_LOCATION_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_INTERNATIONAL_LOCATION_CACHE_LOCK = Lock()
+_INTERNATIONAL_LOCATION_CACHE_TTL = 3600.0
+_INTERNATIONAL_LOCATION_CACHE_LIMIT = 256
+
+
+def _parse_international_place(place: str) -> tuple[str, str | None, str] | None:
+    """Accept City, Country or City, State/Region, Country; India stays on its legacy path."""
+    parts = [part.strip() for part in str(place or "").split(",")]
+    if len(parts) not in (2, 3) or any(not part for part in parts):
+        return None
+    city, country = parts[0], parts[-1]
+    region = parts[1] if len(parts) == 3 else None
+    if country.casefold() in {"india", "भारत", "in"}:
+        return None
+    return city, region, country
+
+
+def _international_location_cache_get(key: str) -> dict[str, Any] | None:
+    now = _time.monotonic()
+    with _INTERNATIONAL_LOCATION_CACHE_LOCK:
+        entry = _INTERNATIONAL_LOCATION_CACHE.get(key)
+        if not entry:
+            return None
+        expires, value = entry
+        if expires <= now:
+            _INTERNATIONAL_LOCATION_CACHE.pop(key, None)
+            return None
+        return dict(value)
+
+
+def _international_location_cache_put(key: str, value: dict[str, Any]) -> None:
+    now = _time.monotonic()
+    with _INTERNATIONAL_LOCATION_CACHE_LOCK:
+        for item in [item for item, (expiry, _) in _INTERNATIONAL_LOCATION_CACHE.items() if expiry <= now]:
+            _INTERNATIONAL_LOCATION_CACHE.pop(item, None)
+        if len(_INTERNATIONAL_LOCATION_CACHE) >= _INTERNATIONAL_LOCATION_CACHE_LIMIT:
+            oldest = min(_INTERNATIONAL_LOCATION_CACHE, key=lambda item: _INTERNATIONAL_LOCATION_CACHE[item][0])
+            _INTERNATIONAL_LOCATION_CACHE.pop(oldest, None)
+        _INTERNATIONAL_LOCATION_CACHE[key] = (now + _INTERNATIONAL_LOCATION_CACHE_TTL, dict(value))
+
+
+def resolve_international_location(place: str) -> dict[str, Any] | None:
+    """Resolve an explicitly non-India city/region/country with bounded timeout and cache."""
+    parsed = _parse_international_place(place)
+    if parsed is None:
+        return None
+    city, region, country = parsed
+    cache_key = "|".join(part.casefold() for part in (city, region or "", country))
+    cached = _international_location_cache_get(cache_key)
+    if cached is not None:
+        return cached
+    params = {"city": city, "country": country, "format": "jsonv2",
+              "addressdetails": "1", "limit": "8"}
+    if region:
+        params["state"] = region
+    request = Request(
+        "https://nominatim.openstreetmap.org/search?" + urlencode(params),
+        headers={"User-Agent": "PrinceAstro/1.0 (international location lookup)",
+                 "Accept": "application/json"},
+    )
+    try:
+        with urlopen(request, timeout=6) as response:
+            matches = json.loads(response.read().decode("utf-8"))
+    except Exception:
+        return None
+    if not isinstance(matches, list):
+        return None
+    candidates = []
+    for item in matches:
+        if not isinstance(item, dict) or item.get("lat") is None or item.get("lon") is None:
+            continue
+        address = item.get("address") if isinstance(item.get("address"), dict) else {}
+        returned_country = str(address.get("country") or "").casefold()
+        returned_city = " ".join(str(address.get(key) or "") for key in
+                                 ("city", "town", "village", "municipality", "hamlet")).casefold()
+        returned_region = str(address.get("state") or address.get("region") or "").casefold()
+        if country.casefold() not in returned_country:
+            continue
+        if city.casefold() not in returned_city and city.casefold() not in str(item.get("name") or "").casefold():
+            continue
+        if region and region.casefold() not in returned_region:
+            continue
+        try:
+            latitude, longitude = float(item["lat"]), float(item["lon"])
+            if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+                continue
+            timezone_name = resolve_timezone(latitude, longitude)
+            if not timezone_name:
+                continue
+            ZoneInfo(timezone_name)
+        except (TypeError, ValueError, KeyError):
+            continue
+        candidates.append((float(item.get("importance") or 0), {
+            "latitude": latitude, "longitude": longitude,
+            "display_name": ", ".join(part for part in (city, region, country) if part),
+            "timezone": timezone_name,
+            "resolution_type": str(item.get("type") or item.get("class") or "city"),
+            "source": "OpenStreetMap Nominatim · international fallback",
+        }))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda entry: entry[0], reverse=True)
+    result = candidates[0][1]
+    _international_location_cache_put(cache_key, result)
+    return result
+
+
 @app.get("/api/location/resolve")
 def resolve_tool_location(place: str = Query(min_length=2, max_length=180)) -> dict[str, Any]:
     """Resolve a manually selected city/town or district for Panchang and Choghadiya."""
     cleaned = ", ".join(part.strip() for part in place.split(",") if part.strip())
+    international = resolve_international_location(cleaned)
+    if international is not None:
+        return international
     is_district_query = bool(re.search(r"\bdistrict\b", cleaned, re.IGNORECASE))
     search_place = re.sub(r"\s+district\b", "", cleaned, flags=re.IGNORECASE).strip() if is_district_query else cleaned
     requested_parts = [part.casefold() for part in search_place.split(",")]
