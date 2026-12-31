@@ -251,7 +251,8 @@ class FrontendSmokeTests(unittest.TestCase):
 
     def test_pdf_export_uses_consistent_report_locale_and_natural_page_flow(self):
         self.assertIn("function reportTerm(value,locale=readSiteLanguage())", self.html)
-        self.assertIn('const PDF_HINDI_TERMS=Object.freeze({', self.html)
+        self.assertIn('const PDF_LOCALE_TERMS=Object.freeze({', self.html)
+        self.assertIn('if(code!=="en"&&code!=="hi")', self.html)
         self.assertIn('Hindi PDF term is not mapped:', self.html)
         self.assertNotIn('const localeAliases=', self.html)
         self.assertIn("reportTerm(p.sign)", self.html)
