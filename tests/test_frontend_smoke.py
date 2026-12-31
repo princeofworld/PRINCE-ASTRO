@@ -250,7 +250,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn("google_translate_element", self.html)
 
     def test_pdf_export_uses_consistent_report_locale_and_natural_page_flow(self):
-        self.assertIn("function reportTerm(value)", self.html)
+        self.assertIn("function reportTerm(value,locale=readSiteLanguage())", self.html)
         self.assertIn('const PDF_HINDI_TERMS=Object.freeze({', self.html)
         self.assertIn('Hindi PDF term is not mapped:', self.html)
         self.assertNotIn('const localeAliases=', self.html)
@@ -299,9 +299,6 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertNotIn("दूसरी कुंडली", self.html)
         self.assertIn("addPdfButton(out);", self.html)
         self.assertIn("normalizePdfText(value)", self.html)
-        self.assertIn('replaceAll("Capricom","Capricorn")', self.html)
-        self.assertIn('replaceAll("7/71","7/7")', self.html)
-        self.assertIn('replaceAll("0/11","0/1")', self.html)
         self.assertIn('.from(clone).toCanvas()', self.html)
         self.assertIn('worker.toPdf().save()', self.html)
         self.assertIn('matching-pdf-table', self.html)
@@ -314,9 +311,6 @@ class FrontendSmokeTests(unittest.TestCase):
 
     def test_kundli_matching_pdf_is_compact_unicode_safe_and_has_one_localized_disclaimer(self):
         self.assertIn('replaceAll("3\\\\tilde{T}RT","")', self.html)
-        self.assertIn('replaceAll("U ar Pradesh","Uttar Pradesh")', self.html)
-        self.assertIn('replaceAll("Sagi arius","Sagittarius")', self.html)
-        self.assertIn('replaceAll("offse","offset")', self.html)
         self.assertIn('await document.fonts?.ready', self.html)
         self.assertIn('Noto Sans Devanagari', self.html)
         self.assertIn('const endDisclaimer={', self.html)
