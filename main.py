@@ -92,8 +92,6 @@ def strict_hindi_pdf_term(value: str) -> str:
         return raw
     translated = PDF_HINDI_TERMS.get(raw)
     if translated is None:
-        translated = PDF_HINDI_TERMS.get(raw.title())
-    if translated is None:
         raise ValueError(f"Hindi PDF term is not mapped: {raw!r}")
     return translated
 
