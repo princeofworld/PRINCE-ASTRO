@@ -51,6 +51,19 @@ class AshtakootaRegressionTests(unittest.TestCase):
         self.assertEqual(main._GANA, expected)
         self.assertEqual(len(main._GANA), 27)
 
+    def test_perfect_compatibility_fixture_scores_35_not_fabricated_36(self):
+        # Nakshatra 5 (Mrigashira) groom and 4 (Rohini) bride,
+        # both with Aries Moon: all kootas are maximal except Gana (5/6).
+        result = main.ashtakoota_match(chart(5, 0), chart(4, 0))
+        self.assertEqual(
+            [row["score"] for row in result["kootas"]],
+            [1, 2, 3, 4, 5, 5, 7, 8],
+        )
+        self.assertEqual(result["total"], 35)
+        self.assertEqual(result["score_state"]["total"], 35)
+        self.assertEqual(result["maximum"], 36)
+        self.assertNotEqual(result["total"], 36)
+
     def test_eight_kootas_and_maximum_total_are_consistent(self):
         result = main.ashtakoota_match(chart(1, 0), chart(2, 1))
         self.assertEqual(len(result["kootas"]), 8)
