@@ -46,6 +46,8 @@ def audit_chart(chart):
 def export_report(page, form_id, fields, output):
     page.locator(form_id).scroll_into_view_if_needed()
     for selector, value in fields.items():
+        if selector == "__coords__":
+            continue
         page.locator(selector).fill(value)
     for selector, lat, lon in fields.get("__coords__", []):
         page.locator(selector).evaluate(
