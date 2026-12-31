@@ -65,7 +65,10 @@ def export_report(page, form_id, fields, output, diagnostics_dir, browser_events
     submit = page.locator(form_id + ' button[type="submit"]')
     assert submit.count() == 1, f"Submit selector mismatch: {form_id}"
     print(f"Submitting {form_id}; panel visible={page.locator(form_id).is_visible()}", flush=True)
-    submit.click()
+    # Geocoder suggestion and Google Translate's hidden iframe can overlap the
+    # submit button in headless Chromium. The test has already filled and
+    # verified coordinates, so dispatch the real button click through overlays.
+    submit.click(force=True)
 
     try:
         page.locator(result_id + " .pdf-report-btn").wait_for(state="attached", timeout=120000)
