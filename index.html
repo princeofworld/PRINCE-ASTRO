@@ -102,7 +102,7 @@ const SITE_LANGUAGES={en:"English",hi:"Hindi",mr:"Marathi",ta:"Tamil",te:"Telugu
 function readSiteLanguage(){try{const value=localStorage.getItem(SITE_LANGUAGE_KEY);return SITE_LANGUAGES[value]?value:"en";}catch(error){return "en";}}
 function setGoogleLanguageCookie(code){const value=code==="en"?"":"/en/"+code;document.cookie="googtrans="+value+";path=/;max-age="+(code==="en"?"0":"31536000")+";SameSite=Lax";try{localStorage.setItem(SITE_LANGUAGE_KEY,code);}catch(error){}}
 function applySavedLanguage(){const code=readSiteLanguage();const select=document.getElementById("site-language-selector");if(select)select.value=code;const cookie=(document.cookie.match(/(?:^|; )googtrans=([^;]+)/)||[])[1]||"";const decoded=decodeURIComponent(cookie);if(code!=="en"&&decoded!=="/en/"+code)setGoogleLanguageCookie(code);if(code==="en"&&decoded)setGoogleLanguageCookie("en");}
-function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:"en",autoDisplay:false,multilanguagePage:true},"google_translate_element");const code=readSiteLanguage();const sync=()=>{const combo=document.querySelector("#google_translate_element select");if(!combo)return false;combo.value=code;if(code!=="en")combo.dispatchEvent(new Event("change",{bubbles:true}));return true;};if(!sync()){const observer=new MutationObserver(()=>{if(sync())observer.disconnect();});observer.observe(document.getElementById("google_translate_element"),{childList:true,subtree:true});setTimeout(()=>observer.disconnect(),10000);}}
+function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:"en",autoDisplay:false,multilanguagePage:true},"google_translate_element");const code=readSiteLanguage();const sync=()=>{const combo=document.querySelector("#google_translate_element select");if(!combo)return false;combo.value=code;if(code!=="en"&&code!=="hi")combo.dispatchEvent(new Event("change",{bubbles:true}));return true;};if(!sync()){const observer=new MutationObserver(()=>{if(sync())observer.disconnect();});observer.observe(document.getElementById("google_translate_element"),{childList:true,subtree:true});setTimeout(()=>observer.disconnect(),10000);}}
 applySavedLanguage();
 document.getElementById("site-language-selector")?.addEventListener("change",event=>{const code=event.target.value;if(!SITE_LANGUAGES[code])return;setGoogleLanguageCookie(code);location.reload();});
 (function(){const t=document.createElement("script");t.src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";t.async=true;document.head.appendChild(t)})();
@@ -249,7 +249,6 @@ function normalizePdfText(value){
   .replace(/\\b(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}:\\d{2})(?::\\d{2}(?:\\.\\d+)?)?(?:Z|[+-]\\d{2}:?\\d{2})?\\b/g,"$3/$2/$1 $4")
   .replace(/\\b(\\d{4})-(\\d{2})-(\\d{2})\\b/g,"$3/$2/$1")
   .replace(/[ \\t]{2,}/g," ")
-  .replace(/^\\s*।\\s*$/gm,"")
   .trim();
 }
 const PDF_LOCALE_TERMS=Object.freeze({
