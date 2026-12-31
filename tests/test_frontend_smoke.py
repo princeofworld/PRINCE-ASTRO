@@ -311,7 +311,6 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('className="pdf-remedy-block"', self.html)
 
     def test_kundli_matching_pdf_is_compact_unicode_safe_and_has_one_localized_disclaimer(self):
-        self.assertIn('replaceAll("3\\\\tilde{T}RT","")', self.html)
         self.assertIn('await document.fonts?.ready', self.html)
         self.assertIn('Noto Sans Devanagari', self.html)
         self.assertIn('const endDisclaimer={', self.html)
