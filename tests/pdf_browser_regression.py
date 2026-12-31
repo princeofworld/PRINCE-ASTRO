@@ -164,7 +164,7 @@ def main():
         # distinct timezone/date/time inputs as the backend assertions.
         for name, dob, tob, place, lat, lon in cases:
             page.locator('[data-open-tool="kundli"]:visible').first.click()
-            day, month, year = dob.split("-")
+            year, month, day = dob.split("-")
             fields = {
                 "#fullname": name, "#dob": f"{day}/{month}/{year}",
                 "#tob": tob, "#place": place,
