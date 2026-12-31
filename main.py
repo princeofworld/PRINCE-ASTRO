@@ -2,6 +2,10 @@ from __future__ import annotations
 
 from datetime import date, datetime, time, timezone, timedelta
 import hashlib
+import os
+import secrets
+import hmac
+import base64
 import uuid
 import math
 import re
@@ -15,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import swisseph as swe
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request as FastAPIRequest
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from timezonefinder import TimezoneFinder
@@ -304,6 +308,125 @@ app = FastAPI(title="PRINCE ASTRO API", version="0.3.0",
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
     return {"status": "ok"}
+
+
+# India-only Profile OTP authentication via MSG91. MSG91 manages OTP generation and expiry.
+class ProfileOtpSendRequest(BaseModel):
+    phone: str = Field(min_length=10, max_length=24)
+
+class ProfileOtpVerifyRequest(BaseModel):
+    phone: str = Field(min_length=10, max_length=24)
+    otp: str = Field(min_length=4, max_length=9, pattern=r"^[0-9]{4,9}$")
+
+_PROFILE_OTP_EVENTS: dict[str, list[float]] = {}
+_PROFILE_OTP_PENDING: dict[str, float] = {}
+_PROFILE_OTP_LOCK = Lock()
+
+def _normalize_indian_mobile(value: str) -> str:
+    digits = re.sub(r"\D", "", str(value or ""))
+    if len(digits) == 10:
+        national = digits
+    elif len(digits) == 12 and digits.startswith("91"):
+        national = digits[2:]
+    else:
+        raise HTTPException(status_code=422, detail="केवल भारत का 10 अंकों वाला मोबाइल नंबर या +91 नंबर दर्ज करें।")
+    if not re.fullmatch(r"[6-9][0-9]{9}", national):
+        raise HTTPException(status_code=422, detail="मान्य भारतीय मोबाइल नंबर दर्ज करें।")
+    return "91" + national
+
+def _profile_otp_config() -> tuple[str, str, str]:
+    authkey = os.getenv("MSG91_AUTHKEY", "").strip()
+    template_id = os.getenv("MSG91_OTP_TEMPLATE_ID", "").strip()
+    session_secret = os.getenv("PROFILE_SESSION_SECRET", "").strip()
+    if not authkey or not template_id or len(session_secret) < 32:
+        raise HTTPException(status_code=503, detail="Profile OTP सेवा अभी configure नहीं है। Render में MSG91_AUTHKEY, MSG91_OTP_TEMPLATE_ID और कम-से-कम 32 अक्षरों का PROFILE_SESSION_SECRET जोड़ें।")
+    return authkey, template_id, session_secret
+
+def _profile_rate_limit(key: str, limit: int, window_seconds: int) -> bool:
+    now = _time.time()
+    with _PROFILE_OTP_LOCK:
+        events = [stamp for stamp in _PROFILE_OTP_EVENTS.get(key, []) if now - stamp < window_seconds]
+        if len(events) >= limit:
+            _PROFILE_OTP_EVENTS[key] = events
+            return False
+        events.append(now)
+        _PROFILE_OTP_EVENTS[key] = events
+        return True
+
+def _msg91_send_otp(phone: str, authkey: str, template_id: str) -> bool:
+    query = urlencode({"template_id": template_id, "mobile": phone, "otp_length": 6, "otp_expiry": 5})
+    req = Request("https://control.msg91.com/api/v5/otp?" + query, data=b"{}",
+                  headers={"authkey": authkey, "Content-Type": "application/json"}, method="POST")
+    try:
+        with urlopen(req, timeout=12) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        return isinstance(data, dict) and data.get("type") == "success" and bool(data.get("request_id"))
+    except Exception:
+        return False
+
+def _msg91_verify_otp(phone: str, otp: str, authkey: str) -> bool:
+    query = urlencode({"otp": otp, "mobile": phone})
+    req = Request("https://control.msg91.com/api/v5/otp/verify?" + query,
+                  headers={"authkey": authkey}, method="GET")
+    try:
+        with urlopen(req, timeout=12) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        return isinstance(data, dict) and data.get("type") == "success"
+    except Exception:
+        return False
+
+def _issue_profile_session(phone: str, secret: str) -> str:
+    expires = int(_time.time()) + 900
+    payload = f"{phone}.{expires}.{secrets.token_urlsafe(12)}"
+    encoded = base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii").rstrip("=")
+    signature = hmac.new(secret.encode("utf-8"), encoded.encode("ascii"), hashlib.sha256).hexdigest()
+    return encoded + "." + signature
+
+def _verify_profile_session(token: str, secret: str) -> str | None:
+    try:
+        encoded, supplied_signature = token.split(".", 1)
+        expected = hmac.new(secret.encode("utf-8"), encoded.encode("ascii"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(supplied_signature, expected):
+            return None
+        padded = encoded + "=" * (-len(encoded) % 4)
+        phone, expires, _nonce = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8").split(".", 2)
+        if int(expires) < int(_time.time()):
+            return None
+        return phone if re.fullmatch(r"91[6-9][0-9]{9}", phone) else None
+    except Exception:
+        return None
+
+@app.post("/api/profile/otp/send")
+def send_profile_otp(payload: ProfileOtpSendRequest, request: FastAPIRequest) -> dict[str, Any]:
+    authkey, template_id, _secret = _profile_otp_config()
+    phone = _normalize_indian_mobile(payload.phone)
+    client_ip = request.client.host if request.client else "unknown"
+    if not _profile_rate_limit("send-phone:" + phone, 3, 900):
+        raise HTTPException(status_code=429, detail="इस नंबर पर OTP भेजने की सीमा पूरी हुई। 15 मिनट बाद प्रयास करें।")
+    if not _profile_rate_limit("send-ip:" + client_ip, 8, 900):
+        raise HTTPException(status_code=429, detail="बहुत अधिक OTP अनुरोध हुए। कुछ देर बाद प्रयास करें।")
+    if not _msg91_send_otp(phone, authkey, template_id):
+        raise HTTPException(status_code=502, detail="MSG91 से OTP भेजने की पुष्टि नहीं मिली। नंबर और MSG91 OTP template/DLT configuration जाँचें।")
+    with _PROFILE_OTP_LOCK:
+        _PROFILE_OTP_PENDING[phone] = _time.time()
+    return {"status": "sent", "message": "OTP भेजने का अनुरोध सफल हुआ। OTP 5 मिनट तक मान्य है।"}
+
+@app.post("/api/profile/otp/verify")
+def verify_profile_otp(payload: ProfileOtpVerifyRequest) -> dict[str, Any]:
+    authkey, _template_id, secret = _profile_otp_config()
+    phone = _normalize_indian_mobile(payload.phone)
+    with _PROFILE_OTP_LOCK:
+        sent_at = _PROFILE_OTP_PENDING.get(phone)
+    if sent_at is None or _time.time() - sent_at > 300:
+        raise HTTPException(status_code=400, detail="OTP की समय-सीमा समाप्त है। नया OTP भेजें।")
+    if not _profile_rate_limit("verify-phone:" + phone, 5, 600):
+        raise HTTPException(status_code=429, detail="कई गलत प्रयास हुए। नया OTP बाद में भेजें।")
+    if not _msg91_verify_otp(phone, payload.otp, authkey):
+        raise HTTPException(status_code=400, detail="OTP गलत या expire हो चुका है। दोबारा जाँचें।")
+    with _PROFILE_OTP_LOCK:
+        _PROFILE_OTP_PENDING.pop(phone, None)
+    return {"status": "verified", "session_token": _issue_profile_session(phone, secret), "expires_in": 900}
+
 
 class KundliRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
@@ -1163,6 +1286,18 @@ def calculate_avkahada(payload: AvkahadaRequest) -> dict[str, Any]:
         }
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Avkahada calculation failed: {exc}") from exc
+
+@app.post("/api/profile/rashi")
+def calculate_profile_rashi(payload: AvkahadaRequest, request: FastAPIRequest) -> dict[str, Any]:
+    """Profile-only birth calculation; requires a short-lived verified Indian-phone session."""
+    _authkey, _template_id, secret = _profile_otp_config()
+    authorization = request.headers.get("authorization", "")
+    scheme, _, token = authorization.partition(" ")
+    phone = _verify_profile_session(token.strip(), secret) if scheme.lower() == "bearer" else None
+    if not phone:
+        raise HTTPException(status_code=401, detail="Profile session मान्य नहीं है। मोबाइल OTP दोबारा verify करें।")
+    return calculate_avkahada(payload)
+
 
 
 @app.post("/api/kundli")
