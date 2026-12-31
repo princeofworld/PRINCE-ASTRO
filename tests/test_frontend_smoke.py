@@ -35,6 +35,13 @@ class FrontendSmokeTests(unittest.TestCase):
 
 
 
+    def test_manual_location_supports_village_only_and_autofills_admin_fields(self):
+        self.assertIn('if(!village)throw new Error("गाँव या शहर का नाम भरें।")', self.html)
+        self.assertIn('function applyResolvedPlaceFields(prefix,data)', self.html)
+        self.assertIn('set("District",data.district)', self.html)
+        self.assertIn('set("State",data.state)', self.html)
+        self.assertNotIn('document.getElementById("choghadiyaManualPlace").value=place', self.html)
+
     def test_rashi_disclaimer_is_single_and_header_translation_is_clean(self):
         self.assertEqual(self.html.count('id="rashiDisclaimer"'), 1)
         self.assertEqual(self.html.count('भारतीय वैदिक निरयन पद्धति (लाहिड़ी अयनांश):'), 1)
