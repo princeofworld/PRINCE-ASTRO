@@ -55,6 +55,16 @@
 #matching-print-root .matching-pdf-table tr{break-inside:avoid;page-break-inside:avoid}
 #matching-print-root .pdf-chart-table-block h4{break-after:avoid;page-break-after:avoid}
 #matching-print-root .matching-pdf-disclaimer{break-inside:avoid;page-break-inside:avoid}
+#matching-print-root{background:#fbf7ed!important;border:1px solid #c9a45c!important;border-radius:12px;padding:7mm!important;color:#24201a!important}
+#matching-print-root .matching-pdf-person{background:#fffdf8!important;border:1px solid #d8c28f!important;border-radius:9px!important;padding:5mm!important;margin:0 0 6mm!important}
+#matching-print-root .matching-pdf-person[data-matching-role="female"]{break-before:page;page-break-before:always}
+#matching-print-root h3,#matching-print-root h4,#matching-print-root h5{break-after:avoid-page;page-break-after:avoid}
+#matching-print-root p{orphans:3;widows:3}
+#matching-print-root .pdf-remedy-block{background:#fffaf0!important;border:1px solid #d8c28f!important;border-radius:8px!important;padding:4mm!important}
+#matching-print-root .pdf-keep-block{background:#fffdf8!important;border-left:3px solid #c9a45c!important;padding:3mm!important}
+#matching-print-root .matching-pdf-table th{background:#eee4ce!important;color:#352b1b!important}
+#matching-print-root .matching-pdf-table td{background:#fffdf8!important}
+#matching-print-root hr{border:0!important;border-top:1px solid #c9a45c!important}
 </style><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9755949039782801"
      crossorigin="anonymous"></script></head>
 <body>
@@ -326,7 +336,7 @@ function addPdfButton(target){
     table.style.tableLayout="fixed";table.style.width="100%";table.style.borderCollapse="collapse";
    });
    clone.querySelectorAll(".matching-report-person").forEach(card=>card.classList.add("matching-pdf-person"));
-   clone.style.cssText="display:block;position:relative;width:186mm;max-width:186mm;min-height:20mm;margin:0;padding:0;background:#fff!important;color:#202124!important;font-family:'Noto Sans Devanagari','Noto Sans',Arial,sans-serif;font-size:10pt;line-height:1.48;visibility:visible;opacity:1;overflow:visible;break-inside:auto;page-break-inside:auto";
+   clone.style.cssText="display:block;position:relative;box-sizing:border-box;width:186mm;max-width:186mm;min-height:20mm;margin:0;padding:7mm;background:#fbf7ed!important;border:1px solid #c9a45c;border-radius:3mm;color:#24201a!important;font-family:'Noto Sans Devanagari','Noto Sans',Arial,sans-serif;font-size:9.5pt;line-height:1.45;visibility:visible;opacity:1;overflow:visible;break-inside:auto;page-break-inside:auto";
    pdfMount=document.createElement("div");
    pdfMount.style.cssText="position:absolute;left:0;top:0;width:186mm;max-width:186mm;z-index:2147483000;pointer-events:none;background:#fff;overflow:visible;display:block";
    pdfMount.appendChild(clone);document.body.appendChild(pdfMount);
@@ -354,12 +364,15 @@ function addPdfButton(target){
        el.style.setProperty("text-shadow","none","important");
        el.style.setProperty("border-color","#d2d5da","important");
       });
-      root.querySelectorAll("section,article,aside,header,footer,.bc-card,.pdf-keep-block,.pdf-remedy-item,.matching-pdf-disclaimer").forEach(el=>el.style.setProperty("background-color","#fff","important"));
+      root.querySelectorAll("section,article,aside,header,footer,.bc-card,.pdf-keep-block,.pdf-remedy-item,.matching-pdf-disclaimer").forEach(el=>el.style.setProperty("background-color","#fffdf8","important"));
+       root.style.setProperty("background-color","#fbf7ed","important");
+       root.querySelectorAll(".matching-pdf-person").forEach(el=>{el.style.setProperty("border","1px solid #d8c28f","important");el.style.setProperty("border-radius","9px","important");el.style.setProperty("padding","5mm","important");});
+       root.querySelectorAll(".pdf-remedy-block").forEach(el=>{el.style.setProperty("background-color","#fffaf0","important");el.style.setProperty("border","1px solid #d8c28f","important");});
       root.querySelectorAll("th,td").forEach(el=>{el.style.setProperty("background","#fff","important");el.style.setProperty("color","#202124","important");el.style.setProperty("border","1px solid #c9cdd3","important")});
      }
     }},
     jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
-    pagebreak:{mode:["css","legacy"],avoid:[".pdf-keep-block",".pdf-remedy-item",".matching-pdf-disclaimer","tr"]}
+    pagebreak:{mode:["css","legacy"],avoid:[".pdf-keep-block",".pdf-remedy-item",".matching-pdf-disclaimer",".matching-pdf-person h3",".matching-pdf-person h4",".pdf-chart-table-block h4","tr"]}
    }).from(clone).toCanvas();
    const canvas=await worker.get("canvas");
    if(!canvas||canvas.width<100||canvas.height<100)throw new Error("PDF render खाली है; डाउनलोड रोक दिया गया है।");
@@ -973,7 +986,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
     const d1MarsSummary=["लग्न से "+hindiOrdinalForReport(d1MarsPlacements["मंगल, लग्न से / Mars from Ascendant"]??manglik.mars_house_from_lagna)+" भाव","चंद्र से "+hindiOrdinalForReport(d1MarsPlacements["मंगल, चंद्र से / Mars from Moon"]??"—")+" भाव","शुक्र से "+hindiOrdinalForReport(d1MarsPlacements["मंगल, शुक्र से / Mars from Venus"]??"—")+" भाव"].join(" · ");
     addText("D1 मंगल स्थिति: "+(manglik.traditional_indicator?"पारंपरिक सूची में संकेत मिला":"पारंपरिक सूची में संकेत नहीं मिला")+" · "+d1MarsSummary+"। "+manglik.method_note);
    addText("गणना-पद्धति: "+person.system+" · "+person.calculation_note);
-   const profileCard=document.createElement("section");profileCard.className="card matching-report-person";profileCard.dataset.matchingRole=role;profileCard.style.cssText="margin:16px 0;padding:16px";
+   const profileCard=document.createElement("section");profileCard.className="card matching-report-person matching-pdf-person";profileCard.dataset.matchingRole=role;profileCard.style.cssText="margin:16px 0;padding:16px;border:1px solid #d8c28f;border-radius:12px;background:#fffdf8";
    Array.from(out.childNodes).slice(reportStart).forEach(node=>profileCard.appendChild(node));out.appendChild(profileCard);
   };
   addPersonReport(a,"male",data.manglik_comparison.male);
