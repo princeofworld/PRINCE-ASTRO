@@ -270,9 +270,11 @@ function normalizePdfText(value){
   .trim();
 }
 function reportTerm(value){
- const raw=String(value??"").normalize("NFC");
+ const raw=String(value??"").normalize("NFC").trim();
  if(!raw||raw==="—")return raw||"—";
- return readSiteLanguage()==="hi"?(Object.keys(EN).find(key=>EN[key]===raw)||raw):(EN[raw]||raw);
+ const reverseTerms=Object.fromEntries(Object.entries(EN).map(([hi,en])=>[String(en).normalize("NFC").toLowerCase(),hi]));
+ const normalized=raw.toLowerCase()==="आपको"?"कुंभ":raw;
+ return readSiteLanguage()==="hi"?(reverseTerms[normalized.toLowerCase()]||normalized):(EN[normalized]||normalized);
 }
 function d9LagnaLabel(chart){
  const names=["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुंभ","मीन"];
@@ -308,6 +310,9 @@ function addPdfButton(target){
    const html2pdf=await loadHtml2Pdf();
    const clone=target.cloneNode(true);
    clone.id="matching-print-root";
+   clone.setAttribute("translate","no");
+   clone.classList.add("notranslate");
+   clone.querySelectorAll("*").forEach(el=>{el.setAttribute("translate","no");el.classList.add("notranslate");});
    clone.querySelectorAll(".pdf-report-btn,button").forEach(x=>x.remove());
    // Export must be independent of the site's dark-screen theme. Reset every
    // descendant's inherited and inline colors/backgrounds before html2canvas.
@@ -388,7 +393,7 @@ function addPdfButton(target){
      }
     }},
     jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
-    pagebreak:{mode:["css","legacy"],avoid:[".pdf-keep-block",".pdf-remedy-item",".matching-pdf-disclaimer",".matching-pdf-person h3",".matching-pdf-person h4",".pdf-chart-table-block",".pdf-chart-table-block h4","tr"]}
+    pagebreak:{mode:["css"],avoid:[".pdf-keep-block",".pdf-remedy-item",".matching-pdf-disclaimer",".matching-pdf-person h3",".matching-pdf-person h4","tr"]}
    }).from(clone).toCanvas();
    const canvas=await worker.get("canvas");
    if(!canvas||canvas.width<100||canvas.height<100)throw new Error("PDF render खाली है; डाउनलोड रोक दिया गया है।");
@@ -968,7 +973,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   const addPersonReport=(person,role,manglik)=>{
    const reportStart=out.childNodes.length;
    addHeading(matchingRoleLabel(role)+" — "+person.name,"h3");
-   addText("जन्म तिथि: "+formatPdfDate(person.birth_date)+" · जन्म समय: "+person.birth_time+" · जन्म स्थान: "+person.resolved_place+" · समय क्षेत्र: "+person.timezone);
+   addText("जन्म तिथि: "+formatPdfDate(person.birth_date)+" | जन्म समय: "+person.birth_time+" | जन्म स्थान: "+person.resolved_place+" | समय क्षेत्र: "+person.timezone);
    addText((readSiteLanguage()==="hi"?"समय सत्यापन: स्थानीय जन्म समय ":"Time verification: local birth time ")+person.birth_time+(readSiteLanguage()==="hi"?" · UTC समय ":" · UTC time ")+formatPdfDateTime(person.utc_datetime)+(readSiteLanguage()==="hi"?" · स्थानीय UTC अंतर ":" · Local UTC offset ")+person.local_utc_offset_minutes+(readSiteLanguage()==="hi"?" मिनट · निर्देशांक ":" minutes · Coordinates ")+person.resolved_coordinates.latitude.toFixed(5)+", "+person.resolved_coordinates.longitude.toFixed(5)+".");
    if(person.birth_paya){
     addHeading("जन्म पाया — "+person.birth_paya.name+" ("+person.birth_paya.english+")","h4");
@@ -1040,7 +1045,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   renderChartDoshas(out,b,matchingRoleLabel("female"));
   // अतिरिक्त परंपरा-पैराग्राफ हटाया; अंत में केवल localized one-line disclaimer है।
   const endDisclaimer={
-   hi:"Lahiri / Muhurta Chintamani परंपरा पर आधारित; समय/स्थान की शुद्धता पर निर्भर, अंतिम निर्णय नहीं।",
+   hi:"लाहिड़ी अयनांश और मुहूर्त चिंतामणि परंपरा पर आधारित; समय और स्थान की शुद्धता पर निर्भर, अंतिम निर्णय नहीं।",
    en:"Based on Lahiri / Muhurta Chintamani rules; depends on birth details, not a final decision.",
    mr:"Lahiri / Muhurta Chintamani परंपरेवर आधारित; जन्मवेळ/स्थळाच्या अचूकतेवर अवलंबून, अंतिम निर्णय नाही.",
    ta:"Lahiri / Muhurta Chintamani விதிகளின் அடிப்படையில்; பிறந்த நேரம்/இடத் துல்லியத்தைச் சார்ந்தது, இறுதி முடிவு அல்ல.",
