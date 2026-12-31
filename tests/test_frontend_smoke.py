@@ -249,6 +249,16 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn("googleTranslateElementInit", self.html)
         self.assertIn("google_translate_element", self.html)
 
+    def test_pdf_export_uses_consistent_report_locale_and_natural_page_flow(self):
+        self.assertIn("function reportTerm(value)", self.html)
+        self.assertIn('return readSiteLanguage()==="hi"?', self.html)
+        self.assertIn("reportTerm(p.sign)", self.html)
+        self.assertIn("reportTerm(p.nakshatra?.name)", self.html)
+        self.assertIn("#matching-print-root .matching-pdf-person{break-before:auto!important", self.html)
+        self.assertNotIn('data-matching-role="female"]{break-before:page', self.html)
+        self.assertNotIn('el.style.setProperty("break-inside","auto","important")', self.html)
+        self.assertIn('pagebreak:{mode:["css","legacy"]', self.html)
+
     def test_birth_chart_manglik_labels_and_d9_claims_are_guarded(self):
         self.assertIn('मंगल, लग्न से / Mars from Ascendant', (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8"))
         self.assertIn('assessment.navamsa_review?.available && isCompleteD9Chart(chart.navamsa)', self.html)
