@@ -2436,8 +2436,17 @@ def resolve_tool_location(place: str = Query(min_length=2, max_length=180)) -> d
     timezone_name = resolve_timezone(latitude, longitude)
     if not timezone_name:
         raise HTTPException(status_code=422, detail="इस स्थान का स्थानीय समय क्षेत्र नहीं मिल पाया।")
+    address = item.get("address") if isinstance(item, dict) else {}
+    address = address if isinstance(address, dict) else {}
+    village = (address.get("village") or address.get("hamlet") or address.get("town")
+               or address.get("city") or address.get("municipality") or "")
+    district = address.get("county") or address.get("district") or address.get("state_district") or ""
+    state = address.get("state") or address.get("region") or ""
+    country = address.get("country") or ""
     return {
         "latitude": latitude, "longitude": longitude, "display_name": label,
+        "village": village, "district": district, "state": state, "country": country,
+        "address": address,
         "timezone": timezone_name, "resolution_type": resolution_type, "source": source,
     }
 
