@@ -50,6 +50,8 @@ class NavamsaRegressionTests(unittest.TestCase):
             moon_house=2, sun_longitude=10, rahu_longitude=15,
             moon_longitude=200, saturn_longitude=205
         )
+        # Vish Yoga now requires both the 8° orb and the same sidereal sign.
+        planets[1]["sign_index"] = planets[6]["sign_index"] = 6
         report = main.build_kundli_dosha_assessment(
             {"traditional_indicator": False, "placements": {}}, planets, 0
         )
