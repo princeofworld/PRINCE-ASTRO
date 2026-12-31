@@ -62,12 +62,13 @@ class AstrologyEnginePropertyTests(unittest.TestCase):
                 self.assertIn(p["name"], house["planets"])
                 self.assertEqual(p["sign"], main.SIGNS[p["sign_index"]])
 
-            d9_by_name = {p["name"]: p for p in d9["planets"]}
+            d1_by_name = {p["name"]: p for p in d1}
             self.assertAlmostEqual(
-                (d9_by_name["केतु"]["longitude"] -
-                 d9_by_name["राहु"]["longitude"]) % 360.0,
+                (d1_by_name["केतु"]["longitude"] -
+                 d1_by_name["राहु"]["longitude"]) % 360.0,
                 180.0, places=7
-            ) if "longitude" in d9_by_name["राहु"] else None
+            )
+            d9_by_name = {p["name"]: p for p in d9["planets"]}
             self.assertEqual(
                 d9_by_name["राहु"]["retrograde"],
                 d9_by_name["केतु"]["retrograde"],
@@ -116,7 +117,7 @@ class AstrologyEnginePropertyTests(unittest.TestCase):
 
     def test_api_exposes_exact_offset_seconds_and_d1_house_consistency(self):
         payload = main.KundliRequest(
-            name="Property Case", birth_date=date(1990, 1, 1),
+            name="Property Case", birth_date=date(1900, 1, 1),
             birth_time=time(12, 0), place="Historical test location",
             latitude=40.7128, longitude=-74.0060,
         )
