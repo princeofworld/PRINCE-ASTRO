@@ -53,6 +53,14 @@
 .matching-report-person h3,.matching-report-person h4,.matching-report-person h5,.matching-report-person strong,.matching-report-person th{color:#171717!important}
 .matching-report-person .bc-muted,.matching-report-person small{color:#4b4650!important}
 
+/* High-contrast live matching report and stable D9 PDF pagination. */
+#matchingResult .matching-report-person,#matchingResult .matching-report-person *{color:#24201a!important;opacity:1!important}
+#matchingResult .matching-report-person h3,#matchingResult .matching-report-person h4,#matchingResult .matching-report-person h5,#matchingResult .matching-report-person strong,#matchingResult .matching-report-person th{color:#171717!important}
+#matchingResult .matching-report-person small,#matchingResult .matching-report-person .bc-muted{color:#4b4650!important}
+#matching-print-root .pdf-chart-table-block,#matching-print-root .matching-pdf-table{break-inside:auto!important;page-break-inside:auto!important}
+#matching-print-root .matching-pdf-table tr{break-inside:avoid-page!important;page-break-inside:avoid!important}
+#matching-print-root .matching-pdf-table thead{display:table-header-group!important}
+#matching-print-root .matching-pdf-table th,#matching-print-root .matching-pdf-table td{color:#202124!important;opacity:1!important; -webkit-text-fill-color:#202124!important}
 /* PDF export layout: repeat table headers and keep chart sections readable. */
 #matching-print-root .matching-pdf-table{width:100%!important;table-layout:fixed;border-collapse:collapse}
 #matching-print-root .matching-pdf-table thead{display:table-header-group}
@@ -992,7 +1000,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
 
    addHeading("ग्रहों की स्थिति","h4");
    const pt=document.createElement("table");pt.className="matching-pdf-table";const ptHead=document.createElement("thead"),ptBody=document.createElement("tbody");pt.append(ptHead,ptBody);pt.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
-   const ph=document.createElement("tr");["ग्रह","राशि","अंश (D° M′ S″)","नक्षत्र","वक्री"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";ph.appendChild(th)});ptHead.appendChild(ph);
+   const ph=document.createElement("tr");["ग्रह","राशि","अंश (डिग्री-मिनट-सेकंड)","नक्षत्र","वक्री"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";ph.appendChild(th)});ptHead.appendChild(ph);
    person.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[reportTerm(p.name),reportTerm(p.sign),p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),reportTerm(p.nakshatra?.name)||"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});ptBody.appendChild(tr)});out.appendChild(pt);
    const d1Block=document.createElement("section");d1Block.className="pdf-chart-table-block";addHeading("D1 — 12 भाव राशि आधारित जन्म-कुंडली","h4",d1Block);
    const ht=document.createElement("table");ht.className="matching-pdf-table";const htHead=document.createElement("thead"),htBody=document.createElement("tbody");ht.append(htHead,htBody);ht.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
@@ -1026,7 +1034,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
   addPersonReport(b,"female",data.manglik_comparison.female);
   const sep2=document.createElement("hr");sep2.style.cssText="border:0;border-top:1px solid #80643c;margin:24px 0";out.appendChild(sep2);
   addHeading("अष्टकूट गुण-मिलान का सार","h3");
-  const total=document.createElement("p");total.innerHTML="<strong>Guna Milan: "+m.total+" / 36</strong>";out.appendChild(total);
+  const scoreState=m.score_state;if(!scoreState||Number(scoreState.total)!==Number(m.total)||Number(scoreState.maximum)!==36||Math.abs(m.kootas.reduce((sum,k)=>sum+Number(k.score),0)-Number(scoreState.total))>0.001)throw new Error("अष्टकूट अंक-सारांश असंगत है; रिपोर्ट रोक दी गई है।");\n  const total=document.createElement("p");total.innerHTML="<strong>Guna Milan: "+scoreState.total+" / "+scoreState.maximum+"</strong>";out.appendChild(total);
   addText(matchingRoleLabel("male")+" — "+a.name+": "+m.moon_signs.male+" राशि · "+m.nakshatras.male+" नक्षत्र | "+matchingRoleLabel("female")+" — "+b.name+": "+m.moon_signs.female+" राशि · "+m.nakshatras.female+" नक्षत्र");
   const table=document.createElement("table");table.className="matching-pdf-table";const matchHead=document.createElement("thead"),matchBody=document.createElement("tbody");table.append(matchHead,matchBody);table.style.cssText="width:100%;border-collapse:collapse;margin-top:12px";
   const head=document.createElement("tr");["कूट","प्राप्त अंक","अधिकतम अंक","विवरण"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";head.appendChild(th)});matchHead.appendChild(head);
