@@ -251,7 +251,9 @@ class FrontendSmokeTests(unittest.TestCase):
 
     def test_pdf_export_uses_consistent_report_locale_and_natural_page_flow(self):
         self.assertIn("function reportTerm(value)", self.html)
-        self.assertIn('return readSiteLanguage()==="hi"?', self.html)
+        self.assertIn('const PDF_HINDI_TERMS=Object.freeze({', self.html)
+        self.assertIn('Hindi PDF term is not mapped:', self.html)
+        self.assertNotIn('const localeAliases=', self.html)
         self.assertIn("reportTerm(p.sign)", self.html)
         self.assertIn("reportTerm(p.nakshatra?.name)", self.html)
         self.assertIn("#matching-print-root .matching-pdf-person{break-before:auto!important", self.html)
@@ -318,7 +320,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('await document.fonts?.ready', self.html)
         self.assertIn('Noto Sans Devanagari', self.html)
         self.assertIn('const endDisclaimer={', self.html)
-        self.assertIn('hi:"Lahiri / Muhurta Chintamani परंपरा पर आधारित; समय/स्थान की शुद्धता पर निर्भर, अंतिम निर्णय नहीं।"', self.html)
+        self.assertIn('hi:"लाहिड़ी अयनांश और मुहूर्त चिंतामणि परंपरा पर आधारित; समय और स्थान की शुद्धता पर निर्भर, अंतिम निर्णय नहीं।"', self.html)
         self.assertIn('en:"Based on Lahiri / Muhurta Chintamani rules; depends on birth details, not a final decision."', self.html)
         self.assertNotIn('D9 cross-check:', self.html)
         self.assertNotIn('अपवाद-जाँच:', self.html)
