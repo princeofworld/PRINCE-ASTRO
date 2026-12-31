@@ -132,7 +132,7 @@ def main():
         # Exercise the actual single-chart PDF button using the same three
         # distinct timezone/date/time inputs as the backend assertions.
         for name, dob, tob, place, lat, lon in cases:
-            page.locator('[data-open-tool="kundli"]').first.click()
+            page.locator('[data-open-tool="kundli"]:visible').first.click()
             day, month, year = dob.split("-")
             fields = {
                 "#fullname": name, "#dob": f"{day}/{month}/{year}",
@@ -144,7 +144,7 @@ def main():
             audit_pdf(pdf, name)
 
         # The two-person matching path is also exercised through its real UI.
-        page.locator('[data-open-tool="matching"]').first.click()
+        page.locator('[data-open-tool="matching"]:visible').first.click()
         fields = {
             "#maleName": "Sample Groom", "#maleDob": "15/06/1987",
             "#maleTob": "00:05", "#malePlace": "Hyderabad, Telangana, India",
