@@ -112,7 +112,13 @@ def audit_pdf(path, case_name):
     text = pdf_text(path)
     upper = text.upper()
     for token in BANNED:
-        assert token.upper() not in upper, f"{case_name}: banned token {token!r}"
+        # OCR can find a banned sign name inside an unrelated Hindi word
+        # (for example, "लियो" inside "कुंडलियों"). Match complete tokens only.
+        if re.search(r"[\\u0900-\\u097F]", token):
+            pattern = rf"(?<![\\u0900-\\u097F]){re.escape(token)}(?![\\u0900-\\u097F])"
+            assert not re.search(pattern, text), f"{case_name}: banned token {token!r}"
+        else:
+            assert token.upper() not in upper, f"{case_name}: banned token {token!r}"
     for line in text.splitlines():
         assert line.strip() != "।", f"{case_name}: stray danda-only line"
     for header in ENGLISH_HEADERS:
