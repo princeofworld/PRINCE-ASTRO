@@ -373,5 +373,17 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+    def test_chart_and_pdf_house_tables_keep_planet_motion_separate(self):
+        self.assertIn('const cleanHousePlanetName=value=>', self.html)
+        self.assertIn('housePlanetMotion=(name)=>', self.html)
+        self.assertIn('addTable(houseSection,["भाव / राशि","ग्रह","स्थिति","भाव / राशि","ग्रह","स्थिति"],houseRows)', self.html)
+        self.assertIn('["भाव संख्या","राशि","ग्रह","स्थिति"]', self.html)
+        self.assertIn('["भाव","D9 राशि","ग्रह","स्थिति"]', self.html)
+        self.assertIn('const d1MotionByName=new Map(', self.html)
+        self.assertIn('const d9MotionByName=new Map(', self.html)
+        self.assertNotIn('name+(planetByName.get(name)?.retrograde?" (वक्री)":"")', self.html)
+        self.assertNotIn('reportTerm(value)).join(", ")', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()
