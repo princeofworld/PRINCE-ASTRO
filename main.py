@@ -1536,7 +1536,31 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
         item["rule"] = rule
         item["exception_check"] = exception_check
         item["d9_note"] = "D9 केवल सहायक cross-check है; इस कूट के मूल अंक/अपवाद नहीं बदलता।"
+    # One canonical score/dosha state is returned for every consumer (UI, PDF, tests).
     total = round(sum(x["score"] for x in items), 1)
+    maximum = round(sum(x["maximum"] for x in items), 1)
+    score_state = {
+        "total": total,
+        "maximum": maximum,
+        "koot_scores": {item["name"]: {"score": item["score"], "maximum": item["maximum"]}
+                        for item in items},
+        "nadi": {
+            "score": 0.0 if nadi_same else 8.0, "maximum": 8.0,
+            "same_nadi": nadi_same, "dosha_present": nadi_same,
+            "dosha_active": nadi_dosha,
+            "exception_applied": bool(nadi_exception_reasons),
+            "exception_reasons": list(nadi_exception_reasons),
+        },
+        "bhakoot": {
+            "score": 0.0 if bhakoot_dosha_present else 7.0, "maximum": 7.0,
+            "dosha_present": bhakoot_dosha_present,
+            "dosha_active": bhakoot_dosha,
+            "exception_applied": bool(bhakoot_exception_reasons),
+            "exception_reasons": list(bhakoot_exception_reasons),
+        },
+    }
+    if maximum != 36 or total != round(sum(v["score"] for v in score_state["koot_scores"].values()), 1):
+        raise ValueError("अष्टकूट अंक-सारांश में आंतरिक असंगति मिली।")
     dosha_findings = []
     if yoni == 0:
         dosha_findings.append({"name":"योनि दोष का पारंपरिक संकेत",
@@ -1560,7 +1584,7 @@ def ashtakoota_match(male: dict[str, Any], female: dict[str, Any]) -> dict[str, 
             "remedy_levels":remedy_levels_for("gana")})
 
     return {
-        "total":total, "maximum":36, "kootas":items, "dosha_findings":dosha_findings,
+        "total":total, "maximum":maximum, "kootas":items, "score_state":score_state, "dosha_findings":dosha_findings,
         "interpretation":"यह Muhurta Chintamani / Maniprabha पर आधारित एक घोषित अष्टकूट परंपरा का स्कोर है। अन्य पंचांगों और ग्रंथ-परंपराओं में कुछ तालिकाएँ तथा दोष-भंग नियम अलग हो सकते हैं। कुल अंक किसी रिश्ते की सफलता या असफलता का निश्चित निर्णय नहीं हैं।",
         "method":"Muhurta Chintamani / Maniprabha Ashta Koota; Lahiri sidereal Moon positions; groom=male input, bride=female input; whole-sign Vashya classes.",
         "rule_set":"Muhurta Chintamani / Maniprabha Ashta Koota + Lahiri ayanamsha",
