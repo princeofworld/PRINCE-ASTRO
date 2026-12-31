@@ -55,6 +55,25 @@ class DoshaRuleBoundaryTests(unittest.TestCase):
             for item in report["items"]
         ))
 
+    def test_vish_requires_same_sign_as_well_as_eight_degree_orb(self):
+        planets = sample_planets(moon=29.0, saturn=31.0)
+        planets[1]["sign_index"] = 0
+        planets[6]["sign_index"] = 1
+        report = main.build_kundli_dosha_assessment(
+            {"traditional_indicator": False, "placements": {}}, planets, 0
+        )
+        self.assertFalse(any(item["name"] == "विष योग का संभावित संकेत"
+                             for item in report["items"]))
+
+    def test_vish_accepts_same_sign_conjunction_inside_eight_degree_orb(self):
+        planets = sample_planets(moon=205.0, saturn=210.0)
+        planets[1]["sign_index"] = planets[6]["sign_index"] = 6
+        report = main.build_kundli_dosha_assessment(
+            {"traditional_indicator": False, "placements": {}}, planets, 0
+        )
+        self.assertTrue(any(item["name"] == "विष योग का संभावित संकेत"
+                            for item in report["items"]))
+
     def test_conjunction_indicator_includes_exact_8_degree_boundary(self):
         planets = sample_planets(jupiter=140, rahu=148)
         report = main.build_kundli_dosha_assessment(
