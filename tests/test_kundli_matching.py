@@ -134,6 +134,30 @@ class AshtakootaRegressionTests(unittest.TestCase):
             "आदि","मध्य","अंत्य","अंत्य","मध्य","आदि","आदि","मध्य","अंत्य"
         ])
 
+    def test_canonical_score_state_matches_koot_rows_and_dosha_flags(self):
+        result = main.ashtakoota_match(chart(1, 0), chart(1, 0))
+        state = result["score_state"]
+        self.assertEqual(state["total"], result["total"])
+        self.assertEqual(state["maximum"], 36)
+        self.assertEqual(sum(row["score"] for row in result["kootas"]), state["total"])
+        self.assertEqual(state["nadi"]["score"], 0)
+        self.assertTrue(state["nadi"]["dosha_present"])
+        self.assertTrue(state["nadi"]["dosha_active"])
+        self.assertFalse(state["nadi"]["exception_applied"])
+        self.assertNotEqual(state["total"], 36)
+
+    def test_nadi_exception_is_explicit_without_restoring_points(self):
+        groom, bride = chart(1, 0), chart(1, 0)
+        groom["moon_nakshatra"]["pada"] = 1
+        bride["moon_nakshatra"]["pada"] = 2
+        result = main.ashtakoota_match(groom, bride)
+        nadi = result["score_state"]["nadi"]
+        self.assertEqual(nadi["score"], 0)
+        self.assertTrue(nadi["dosha_present"])
+        self.assertFalse(nadi["dosha_active"])
+        self.assertTrue(nadi["exception_applied"])
+        self.assertTrue(nadi["exception_reasons"])
+
     def test_nadi_exception_does_not_restore_the_eight_points(self):
         # Same Nadi and same Moon sign, but different Nakshatras: dosha is lifted;
         # the original zero points remain zero under this convention.
