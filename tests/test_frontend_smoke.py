@@ -259,7 +259,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn("#matching-print-root .matching-pdf-person{break-before:auto!important", self.html)
         self.assertNotIn('data-matching-role="female"]{break-before:page', self.html)
         self.assertNotIn('el.style.setProperty("break-inside","auto","important")', self.html)
-        self.assertIn('pagebreak:{mode:["css","legacy"]', self.html)
+        self.assertIn('pagebreak:{mode:["css"]', self.html)
 
     def test_birth_chart_manglik_labels_and_d9_claims_are_guarded(self):
         self.assertIn('मंगल, लग्न से / Mars from Ascendant', (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8"))
@@ -343,7 +343,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertNotIn('window.open', pdf_function)
         self.assertIn('matching-pdf-person', pdf_function)
         self.assertIn('matching-pdf-table', pdf_function)
-        self.assertIn('pagebreak:{mode:["css","legacy"]', pdf_function)
+        self.assertIn('pagebreak:{mode:["css"]', pdf_function)
         self.assertIn('clone.style.cssText="display:block;position:relative;width:186mm', pdf_function)
         self.assertIn('pdfMount.style.cssText="position:absolute;left:0;top:0;width:186mm', pdf_function)
         self.assertIn('document.body.appendChild(pdfMount)', pdf_function)
