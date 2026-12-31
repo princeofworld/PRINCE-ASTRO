@@ -273,8 +273,18 @@ function reportTerm(value){
  const raw=String(value??"").normalize("NFC").trim();
  if(!raw||raw==="—")return raw||"—";
  const reverseTerms=Object.fromEntries(Object.entries(EN).map(([hi,en])=>[String(en).normalize("NFC").toLowerCase(),hi]));
- const normalized=raw.toLowerCase()==="आपको"?"कुंभ":raw;
- return readSiteLanguage()==="hi"?(reverseTerms[normalized.toLowerCase()]||normalized):(EN[normalized]||normalized);
+ const localeAliases={
+  "आपको":"कुंभ","एआरआईएस":"मेष","एरिस":"मेष","एरीज":"मेष",
+  "टॉरस":"वृषभ","टौरस":"वृषभ","मिथुन राशि":"मिथुन",
+  "कैंसर":"कर्क","लियो":"सिंह","विर्गो":"कन्या",
+  "लिब्रा":"तुला","स्कॉर्पियो":"वृश्चिक","सैजिटेरियस":"धनु",
+  "कैप्रीकॉर्न":"मकर","एक्वेरियस":"कुंभ","पाइसीज़":"मीन"
+ };
+ const normalized=localeAliases[raw.toUpperCase()]||raw;
+ const key=normalized.toLowerCase();
+ return readSiteLanguage()==="hi"
+  ?(reverseTerms[key]||normalized)
+  :(EN[normalized]||normalized);
 }
 function d9LagnaLabel(chart){
  const names=["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुंभ","मीन"];
