@@ -115,7 +115,9 @@ def audit_pdf(path, case_name):
     for line in text.splitlines():
         assert line.strip() != "।", f"{case_name}: stray danda-only line"
     for header in ENGLISH_HEADERS:
-        assert header not in upper, f"{case_name}: English header {header!r}"
+        # Match complete header tokens only; SIGN must not match Whole-Sign.
+        import re
+        assert not re.search(rf"\b{re.escape(header)}\b", upper), f"{case_name}: English header {header!r}"
     assert "नवांश" in text or "D9" in upper, f"{case_name}: D9 section missing"
     return text
 
