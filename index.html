@@ -257,7 +257,7 @@ function normalizePdfText(value){
   .replace(/\b(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?\b/g,"$3/$2/$1 $4")
   .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g,"$3/$2/$1")
   .replaceAll("उवाँ भाव","भाव संख्या")
-  .replace(/[\u0A80-\u0AFF]{2,}/g,"")
+  
   .replace(/[ ˙·•]{2,}/g,"·")
   .replaceAll("3˙TRT","")
   .replaceAll("मिनट निर्देशांक","निर्देशांक")
@@ -270,7 +270,9 @@ function normalizePdfText(value){
 function d9LagnaLabel(chart){
  const names=["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुंभ","मीन"];
  const index=Number(chart?.ascendant?.sign_index);
- return Number.isInteger(index)&&index>=0&&index<12?names[index]:"—";
+ if(!Number.isInteger(index)||index<0||index>=12)return "—";
+ const hindi=names[index];
+ return readSiteLanguage()==="en"?(EN[hindi]||hindi):hindi;
 }
 function formatPdfDate(value){const m=String(value??"").match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+"/"+m[2]+"/"+m[1]:String(value??"");}
 function formatPdfDateTime(value){const raw=String(value??"").trim();const m=raw.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]+" "+m[4]+" UTC":raw.replace("T"," ").replace(/Z$/," UTC");}
