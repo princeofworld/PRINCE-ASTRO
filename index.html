@@ -48,6 +48,11 @@
 #result.birth-report .bc-report-footer{padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--gold2)}
 #result.birth-report .bc-report-footer a{color:var(--gold2)}
 @media(max-width:520px){#result.birth-report{padding:11px}#result.birth-report .bc-table{font-size:11px}#result.birth-report .bc-table th,#result.birth-report .bc-table td{padding:6px 4px;overflow-wrap:anywhere}}
+/* Keep live Kundli Matching person cards readable on their light report surface in Chrome. */
+.matching-report-person,.matching-report-person *{color:#24201a!important}
+.matching-report-person h3,.matching-report-person h4,.matching-report-person h5,.matching-report-person strong,.matching-report-person th{color:#171717!important}
+.matching-report-person .bc-muted,.matching-report-person small{color:#4b4650!important}
+
 /* PDF export layout: repeat table headers and keep chart sections readable. */
 #matching-print-root .matching-pdf-table{width:100%!important;table-layout:fixed;border-collapse:collapse}
 #matching-print-root .matching-pdf-table thead{display:table-header-group}
