@@ -147,6 +147,9 @@ def main():
 
     root = Path(os.environ.get('PDF_AUDIT_DIR', '/tmp/prince-astro-pdf-audit'))
     root.mkdir(parents=True, exist_ok=True)
+    diagnostics_dir = root / 'diagnostics'
+    diagnostics_dir.mkdir(parents=True, exist_ok=True)
+    browser_events = []
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(accept_downloads=True)
