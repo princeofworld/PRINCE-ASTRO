@@ -81,6 +81,20 @@
 #matching-print-root .matching-pdf-table td{background:#fffdf8!important}
 #matching-print-root hr{border:0!important;border-top:1px solid #c9a45c!important}
 
+/* Reference 261070: obsidian glass and gold mobile finish. */
+@media(max-width:760px){
+ body{background:radial-gradient(ellipse at 82% 42%,#1c1b3c 0,transparent 48%),#070914}
+ .top{background:rgba(7,9,20,.96);border-color:#c49b4a33}
+ .brand-logo{font-size:18px;color:#e8c879}
+ .brand-logo .crown{font-size:0;width:32px;height:32px;display:inline-block;position:relative}
+ .brand-logo .crown:before{content:"♧";font-size:28px;color:#e7c36b}
+ .hero .wrap{background:linear-gradient(115deg,rgba(24,27,44,.97),rgba(37,34,58,.94));border-color:#a98a4b;box-shadow:0 0 24px #d4a84b20}
+ .hero h1{color:#f0d28c}
+ #services .card{background:rgba(31,34,49,.88);backdrop-filter:blur(12px);border:1px solid #a58d573f;box-shadow:inset 0 1px #ffffff0d,0 5px 18px #0005}
+ .mobile-bottom-nav{background:rgba(24,26,42,.91);backdrop-filter:blur(18px);border:1px solid #b49a5b77;border-bottom:0;border-radius:18px 18px 0 0;margin:0 4.5%;width:91%;box-shadow:0 -5px 28px #0008}
+ .home-zodiac-row button{background:linear-gradient(145deg,#292a3d,#141725);box-shadow:0 0 10px #d5a84b22}
+ .my-rashi-banner{margin:5px 0 8px;padding:8px 11px;border:1px solid #d6b56b77;border-radius:10px;color:#f3d78e;background:#24243b;font-size:11px}
+}
 /* Mobile-first compact cosmic home layout; desktop styles and tool reports remain untouched. */
 :root{--mobile-gold:#ff9900;--mobile-navy:#0b0d1e;--mobile-indigo:#141738}
 @media(max-width:760px){
@@ -163,7 +177,7 @@
 <main id="home">
 <section class="hero"><div class="orb"></div><div class="orb r"></div><div class="wrap"><div class="eyebrow">✦ WELCOME TO THE WORLD OF ASTROLOGY ✦</div><h1>Understand the stars,<br><span>Discover your path.</span></h1><p>Birth charts, horoscopes and traditional astrological wisdom — in one simple, elegant experience.</p><div class="hero-actions"><button class="primary" type="button" data-open-tool="kundli">Create Your Birth Chart&nbsp; →</button><button class="secondary" type="button" data-open-tool="rashifal">View Today’s Horoscope</button></div></div></section>
 <section class="section" id="services"><div class="wrap"><div class="section-head"><div class="eyebrow">OUR SERVICES</div><h2>Astrological Guidance</h2><p>Explore the service you are interested in.</p></div><div class="grid"><article class="card"><div class="ico">☼</div><h3>Birth Chart</h3><p>Traditional birth chart details and planetary positions based on your birth information.</p><button class="service-launch" type="button" data-open-tool="kundli">Open Birth Chart →</button></article><article class="card"><div class="ico">☾</div><h3>Daily Horoscope</h3><p>A daily astrological overview for all 12 zodiac signs.</p><button class="service-launch" type="button" data-open-tool="rashifal">Open Horoscope →</button></article><article class="card"><div class="ico">♡</div><h3>Kundli Matching</h3><p>Traditional compatibility matching and its meaning.</p><button class="service-launch" type="button" data-open-tool="matching">Open Kundli Matching →</button></article><article class="card"><div class="ico">☀</div><h3>Panchang</h3><p>Local sunrise-based tithi, nakshatra, yoga and karana.</p><button class="service-launch" type="button" data-open-tool="panchang">Open Panchang →</button></article><article class="card"><div class="ico">✦</div><h3>Choghadiya</h3><p>Local sunrise and sunset based Choghadiya for your current location.</p><button class="service-launch" type="button" data-open-tool="choghadiya">Use My Location →</button></article><article class="card"><div class="ico">✧</div><h3>Avkahada Chakra</h3><p>Find traditional naming syllables from the Moon’s nakshatra and pada at birth.</p><button class="service-launch" type="button" data-open-tool="avkahada">Find Naming Letters →</button></article></div></div></section>
-<section class="section" id="home-zodiac"><div class="wrap"><div class="section-head"><h2>आज का राशिफल</h2><button class="service-launch" type="button" data-open-tool="rashifal">सभी देखें ›</button></div><div class="home-zodiac-row"><button type="button" data-open-tool="rashifal"><b>♈</b><span>मेष</span></button><button type="button" data-open-tool="rashifal"><b>♉</b><span>वृषभ</span></button><button type="button" data-open-tool="rashifal"><b>♊</b><span>मिथुन</span></button><button type="button" data-open-tool="rashifal"><b>♋</b><span>कर्क</span></button><button type="button" data-open-tool="rashifal"><b>♌</b><span>सिंह</span></button><button type="button" data-open-tool="rashifal"><b>♍</b><span>कन्या</span></button><button type="button" data-open-tool="rashifal"><b>♎</b><span>तुला</span></button><button type="button" data-open-tool="rashifal"><b>♏</b><span>वृश्चिक</span></button><button type="button" data-open-tool="rashifal"><b>♐</b><span>धनु</span></button><button type="button" data-open-tool="rashifal"><b>♑</b><span>मकर</span></button><button type="button" data-open-tool="rashifal"><b>♒</b><span>कुंभ</span></button><button type="button" data-open-tool="rashifal"><b>♓</b><span>मीन</span></button></div></div></section>
+<section class="section" id="home-zodiac"><div class="wrap"><div class="section-head"><h2>आज का राशिफल</h2><button class="service-launch" type="button" data-open-tool="rashifal">सभी देखें ›</button></div><div id="my-rashi-banner" class="my-rashi-banner" hidden></div><div class="home-zodiac-row"><button type="button" data-open-tool="rashifal"><b>♈</b><span>मेष</span></button><button type="button" data-open-tool="rashifal"><b>♉</b><span>वृषभ</span></button><button type="button" data-open-tool="rashifal"><b>♊</b><span>मिथुन</span></button><button type="button" data-open-tool="rashifal"><b>♋</b><span>कर्क</span></button><button type="button" data-open-tool="rashifal"><b>♌</b><span>सिंह</span></button><button type="button" data-open-tool="rashifal"><b>♍</b><span>कन्या</span></button><button type="button" data-open-tool="rashifal"><b>♎</b><span>तुला</span></button><button type="button" data-open-tool="rashifal"><b>♏</b><span>वृश्चिक</span></button><button type="button" data-open-tool="rashifal"><b>♐</b><span>धनु</span></button><button type="button" data-open-tool="rashifal"><b>♑</b><span>मकर</span></button><button type="button" data-open-tool="rashifal"><b>♒</b><span>कुंभ</span></button><button type="button" data-open-tool="rashifal"><b>♓</b><span>मीन</span></button></div></div></section>
 <section class="section tool-panel" id="kundli" data-tool-panel="kundli"><div class="wrap"><div class="section-head"><div class="eyebrow">YOUR DETAILS</div><h2>Enter Your Birth Details</h2><p>Generate a Vedic sidereal birth chart using your date, time and place of birth.</p></div><form class="form-card" id="birthForm"><div class="fields"><div class="field"><label for="fullname">Your Name</label><input id="fullname" name="fullname" placeholder="Enter your name" required></div><div class="field"><label for="gender">Gender (optional)</label><select id="gender"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></div><div class="field"><label for="dob">Date of Birth</label><input id="dob" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" title="Enter a valid date as DD/MM/YYYY" autocomplete="bday" required></div><div class="field"><label for="tob">Time of Birth</label><input id="tob" type="time" required></div><div class="field wide"><label for="place">Place of Birth (City / Region)</label><input id="place" placeholder="e.g. Medak, Telangana, India" required></div></div><button class="primary" type="submit">Generate My Birth Chart →</button><div class="result" id="result" aria-live="polite"></div></form><div class="card" style="max-width:760px;margin:16px auto 0;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><div><div class="ico">☀</div><h3>Today’s Choghadiya</h3><p>View auspicious and inauspicious periods based on sunrise and sunset at your current location.</p></div><button class="primary" type="button" data-open-tool="choghadiya">Open Choghadiya →</button></div><p class="notice">Birth details are sent for chart calculations. The website automatically resolves coordinates and the time zone for the birthplace and date. This version does not create an account or store a persistent profile.</p></div></section>
 
 <section class="section tool-panel" id="avkahada" data-tool-panel="avkahada"><div class="wrap"><div class="section-head"><div class="eyebrow">NAKSHATRA • PADA • NAMAKARAN</div><h2>Avkahada Chakra / Naming Letter Finder</h2><p>Find the traditional starting syllable from the Moon’s sidereal position at birth.</p></div><form class="form-card" id="avkahadaForm"><div class="fields"><div class="field"><label for="avDob">Date of Birth</label><input id="avDob" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" autocomplete="bday" required></div><div class="field"><label for="avTob">Exact Birth Time</label><input id="avTob" type="time" required><small style="display:block;color:var(--muted);margin-top:6px">सही पाद और नामकरण अक्षर के लिए जन्म का समय आवश्यक है।</small></div><div class="field wide"><label for="avPlace">Birth Place (Village / City)</label><input id="avPlace" placeholder="e.g. Medak, Telangana, India" autocomplete="off" required><small style="display:block;color:var(--muted);margin-top:6px">केवल गाँव / शहर, राज्य और देश लिखें। Latitude, Longitude और Timezone अपने आप खोजे जाएँगे।</small></div></div><label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:var(--muted);font-size:13px"><input id="avApprox" type="checkbox" style="width:auto;margin-top:4px"> Birth time is approximate (not exact)</label><button class="primary" type="submit">Find Nakshatra & Naming Letter →</button><div class="result" id="avkahadaResult" aria-live="polite"></div></form><p class="notice">If birth time is missing, local noon is used as an estimate. Moon pada and the suggested naming syllable can change near a pada boundary. Enter only the village or city name. The website looks up its coordinates and local timezone automatically.</p></div></section>
@@ -680,7 +694,7 @@ async function resolveManualToolLocation(place){
  if(!response.ok)throw new Error(data.detail||"City or district could not be resolved");
  const latitude=Number(data.latitude),longitude=Number(data.longitude);
  if(!Number.isFinite(latitude)||!Number.isFinite(longitude))throw new Error("The selected place did not return valid coordinates");
- return {latitude,longitude,label:data.display_name||place.trim(),timezone:data.timezone,source:data.source||"manual selection"};
+ return {latitude,longitude,label:data.display_name||place.trim(),village:data.village||"",district:data.district||"",state:data.state||"",country:data.country||"",timezone:data.timezone,source:data.source||"manual selection"};
 }
 async function fetchChoghadiyaForLocation(location,sourceLabel){
  while(chRequestBusy)await new Promise(resolve=>setTimeout(resolve,50));
@@ -699,15 +713,21 @@ function manualIndiaPlace(prefix){
  const village=document.getElementById(prefix+"Village").value.trim();
  const district=document.getElementById(prefix+"District").value.trim();
  const state=document.getElementById(prefix+"State").value.trim();
- if(!village||!district||!state)throw new Error("गाँव/शहर, जिला और राज्य—तीनों भरें।");
- return [village,district,state,"India"].join(", ");
+ if(!village)throw new Error("गाँव या शहर का नाम भरें।");
+ return [village,district,state,"India"].filter(Boolean).join(", ");
+}
+function applyResolvedPlaceFields(prefix,data){
+ const set=(suffix,value)=>{const el=document.getElementById(prefix+suffix);if(el&&value)el.value=value;};
+ set("Village",data.village);
+ set("District",data.district);
+ set("State",data.state);
 }
 async function applyManualChoghadiyaPlace(){
  let place;
  try{place=manualIndiaPlace("choghadiya");}catch(error){chStatus.textContent=error.message;return;}
  chManualLocation={pending:true};chStatus.textContent=place+" खोजा जा रहा है…";
  try{
-  const location=await resolveManualToolLocation(place);chManualLocation=location;
+  const location=await resolveManualToolLocation(place);applyResolvedPlaceFields("choghadiya",location);chManualLocation=location;
   if(princeAstroWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(princeAstroWatchId);princeAstroWatchId=null;}
   panchangManualLocation=location;
   await Promise.all([fetchChoghadiyaForLocation(location,"Manual: "+location.label),fetchPanchangForLocation(location,"Manual: "+location.label)]);
@@ -857,9 +877,8 @@ async function applyManualPanchangPlace(){
  try{place=manualIndiaPlace("panchang");}catch(error){panchangStatus.textContent=error.message;return;}
  panchangManualLocation={pending:true};panchangStatus.textContent=place+" खोजा जा रहा है…";
  try{
-  const location=await resolveManualToolLocation(place);panchangManualLocation=location;chManualLocation=location;
+  const location=await resolveManualToolLocation(place);applyResolvedPlaceFields("panchang",location);panchangManualLocation=location;chManualLocation=location;
   if(princeAstroWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(princeAstroWatchId);princeAstroWatchId=null;}
-  document.getElementById("choghadiyaManualPlace").value=place;
   await Promise.all([fetchPanchangForLocation(location,"Manual: "+location.label),fetchChoghadiyaForLocation(location,"Manual: "+location.label)]);
  }
  catch(error){panchangManualLocation=null;chManualLocation=null;panchangStatus.textContent="Location not found: "+error.message;}
