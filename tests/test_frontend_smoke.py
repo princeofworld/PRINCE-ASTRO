@@ -199,7 +199,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('id="applyChoghadiyaPlace"', self.html)
         self.assertIn('id="applyPanchangPlace"', self.html)
         self.assertIn('function manualIndiaPlace(prefix)', self.html)
-        self.assertIn('return [village,district,state,"India"].join(", ")', self.html)
+        self.assertIn('return [village,district,state,"India"].filter(Boolean).join(", ")', self.html)
         self.assertIn('fetch("/api/location/resolve?"+new URLSearchParams({place:place.trim()})', self.html)
         self.assertIn('/api/location/resolve?', self.html)
         self.assertIn('const hasUrlToolOverride=', self.html)
