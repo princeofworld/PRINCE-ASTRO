@@ -61,6 +61,8 @@ class AstrologyEnginePropertyTests(unittest.TestCase):
                 self.assertEqual(house["sign"], p["sign"])
                 self.assertIn(p["name"], house["planets"])
                 self.assertEqual(p["sign"], main.SIGNS[p["sign_index"]])
+                source = next(x for x in planets if x["name"] == p["name"])
+                self.assertAlmostEqual(p["degree"], main.navamsa_degree(source["longitude"]), places=6)
 
             d1_by_name = {p["name"]: p for p in d1}
             self.assertAlmostEqual(
@@ -181,10 +183,37 @@ class AstrologyEnginePropertyTests(unittest.TestCase):
                 result["yoni_animals"]["female"],
                 main._YONI[bride["moon_nakshatra"]["number"] - 1],
             )
+            gana_item = next(x for x in result["kootas"] if x["name"] == "गण / Gana")
+            self.assertIn(main._GANA[groom["moon_nakshatra"]["number"] - 1], gana_item["detail"])
+            self.assertIn(main._GANA[bride["moon_nakshatra"]["number"] - 1], gana_item["detail"])
             self.assertTrue(0.0 <= result["total"] <= 36.0)
             for item in result["kootas"]:
                 self.assertGreaterEqual(item["score"], 0.0)
                 self.assertLessEqual(item["score"], item["maximum"])
+
+
+    def test_single_and_match_chart_outputs_are_identical_for_same_birth_inputs(self):
+        adult = date(1990, 1, 1)
+        def request(name):
+            return main.KundliRequest(
+                name=name, birth_date=adult, birth_time=time(12, 0),
+                place="New York, USA", latitude=40.7128, longitude=-74.0060,
+            )
+        with patch("main.resolve_timezone", return_value="America/New_York"):
+            single = main.create_kundli(request("Single"))
+            matched = main.kundli_match(main.KundliMatchRequest(
+                male=request("Groom"), female=request("Bride")
+            ))
+        pair_chart = matched["male"]
+        self.assertEqual(single["utc_datetime"], pair_chart["utc_datetime"])
+        self.assertEqual(single["planets"], pair_chart["planets"])
+        self.assertEqual(single["house_planets"], pair_chart["house_planets"])
+        self.assertEqual(single["navamsa"], pair_chart["navamsa"])
+        self.assertEqual(single["manglik"], pair_chart["manglik"])
+        self.assertEqual(
+            single["dosha_assessment"]["d9_manglik_indicator"],
+            pair_chart["dosha_assessment"]["d9_manglik_indicator"],
+        )
 
     def test_vish_yoga_requires_same_sign_and_eight_degree_orb(self):
         base = [
