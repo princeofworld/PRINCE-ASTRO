@@ -281,7 +281,7 @@ function d9LagnaLabel(chart){
  return reportTerm(names[raw]);
 }
 function formatPdfDate(value){const m=String(value??"").match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+"/"+m[2]+"/"+m[1]:String(value??"");}
-function formatPdfDateTime(value){const raw=String(value??"").trim();const m=raw.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]+" "+m[4]+" UTC":raw.replace("T"," ").replace(/Z$/," UTC");}
+function formatPdfDateTime(value){const raw=String(value??"").trim();const m=raw.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]+" "+m[4]:raw.replace("T"," ").replace(/Z$/,"");}
 let pdfLibraryPromise=null;
 function loadHtml2Pdf(){
  if(window.html2pdf)return Promise.resolve(window.html2pdf);
@@ -388,7 +388,7 @@ function addPdfButton(target){
      }
     }},
     jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
-    pagebreak:{mode:["css","legacy"],avoid:[".pdf-keep-block",".pdf-remedy-item",".matching-pdf-disclaimer",".matching-pdf-person h3",".matching-pdf-person h4",".pdf-chart-table-block h4","tr"]}
+    pagebreak:{mode:["css","legacy"],avoid:[".pdf-keep-block",".pdf-remedy-item",".matching-pdf-disclaimer",".matching-pdf-person h3",".matching-pdf-person h4",".pdf-chart-table-block",".pdf-chart-table-block h4","tr"]}
    }).from(clone).toCanvas();
    const canvas=await worker.get("canvas");
    if(!canvas||canvas.width<100||canvas.height<100)throw new Error("PDF render खाली है; डाउनलोड रोक दिया गया है।");
@@ -939,7 +939,7 @@ if(highlights.length){highlights.forEach(item=>{highlightSection.appendChild(mak
 else{highlightSection.appendChild(make("p","मंगल दोष या ग्रहण योग का कोई सक्रिय/संभावित संकेत दर्ज नहीं हुआ।","bc-muted"));}
 
 // D9: display the exact backend placements; house values and cross-check share this object.
-if(isCompleteD9Chart(data.navamsa)){const d9=data.navamsa;const d9Section=section("नवांश D9 — पूरी ग्रह स्थिति");d9Section.appendChild(make("p","D9 लग्न: "+d9LagnaLabel(d9)+" · "+d9.ascendant.degree_dms.text+" · प्रथम भाव"));d9Section.appendChild(make("p","D9 चंद्र: "+d9.moon_sign+" · "+d9.moon_house+"वाँ भाव"));if(d9.rahu_ketu_axis?.opposite)d9Section.appendChild(make("p","राहु: "+d9.rahu_ketu_axis.rahu_house+"वाँ भाव · केतु: "+d9.rahu_ketu_axis.ketu_house+"वाँ भाव · परस्पर सप्तम (7 भाव दूर)","bc-muted"));addTable(d9Section,["ग्रह","D9 राशि","D9 अंश","भाव","स्थिति"],d9.planets.map(p=>[p.name,p.sign,p.degree_dms?.text||p.degree.toFixed(2)+"°",p.house,p.retrograde?"वक्री":"—"]));}
+if(isCompleteD9Chart(data.navamsa)){const d9=data.navamsa;const d9Section=section("नवांश D9 — पूरी ग्रह स्थिति");d9Section.appendChild(make("p","D9 लग्न: "+d9LagnaLabel(d9)+" · "+d9.ascendant.degree_dms.text+" · प्रथम भाव"));d9Section.appendChild(make("p","D9 चंद्र: "+d9.moon_sign+" · "+d9.moon_house+"वाँ भाव"));if(d9.rahu_ketu_axis?.opposite)d9Section.appendChild(make("p","राहु: "+d9.rahu_ketu_axis.rahu_house+"वाँ भाव · केतु: "+d9.rahu_ketu_axis.ketu_house+"वाँ भाव · परस्पर सप्तम (7 भाव दूर)","bc-muted"));addTable(d9Section,["ग्रह","D9 राशि","D9 अंश","भाव","स्थिति"],d9.planets.map(p=>[reportTerm(p.name),reportTerm(p.sign),p.degree_dms?.text||p.degree.toFixed(2)+"°",p.house,p.retrograde?"वक्री":"—"]));}
 
 // Dosha findings are already shown once in the Highlights section.
 
@@ -969,7 +969,7 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
    const reportStart=out.childNodes.length;
    addHeading(matchingRoleLabel(role)+" — "+person.name,"h3");
    addText("जन्म तिथि: "+formatPdfDate(person.birth_date)+" · जन्म समय: "+person.birth_time+" · जन्म स्थान: "+person.resolved_place+" · समय क्षेत्र: "+person.timezone);
-   addText("समय सत्यापन: स्थानीय जन्म समय "+person.birth_time+" · UTC समय "+formatPdfDateTime(person.utc_datetime)+" · UTC offset "+person.local_utc_offset_minutes+" मिनट · निर्देशांक "+person.resolved_coordinates.latitude.toFixed(5)+", "+person.resolved_coordinates.longitude.toFixed(5)+".");
+   addText((readSiteLanguage()==="hi"?"समय सत्यापन: स्थानीय जन्म समय ":"Time verification: local birth time ")+person.birth_time+(readSiteLanguage()==="hi"?" · UTC समय ":" · UTC time ")+formatPdfDateTime(person.utc_datetime)+(readSiteLanguage()==="hi"?" · स्थानीय UTC अंतर ":" · Local UTC offset ")+person.local_utc_offset_minutes+(readSiteLanguage()==="hi"?" मिनट · निर्देशांक ":" minutes · Coordinates ")+person.resolved_coordinates.latitude.toFixed(5)+", "+person.resolved_coordinates.longitude.toFixed(5)+".");
    if(person.birth_paya){
     addHeading("जन्म पाया — "+person.birth_paya.name+" ("+person.birth_paya.english+")","h4");
     addText("धातु: "+person.birth_paya.metal+" · लग्न: "+person.birth_paya.lagna_sign+" · चंद्र राशि: "+person.birth_paya.moon_sign+" · लग्न से चंद्र: "+person.birth_paya.moon_house_from_lagna+"वाँ भाव। "+person.birth_paya.method+" "+person.birth_paya.note);
@@ -990,12 +990,12 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
     addText("D9 लग्न: "+d9LagnaLabel(person.navamsa)+" "+person.navamsa.ascendant.degree_dms.text+" · चंद्र राशि: "+person.navamsa.moon_sign+" · सातवाँ भाव: "+person.navamsa.seventh_house.sign);
     const d9table=document.createElement("table");d9table.className="matching-pdf-table";const d9Head=document.createElement("thead"),d9Body=document.createElement("tbody");d9table.append(d9Head,d9Body);d9table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
     const d9head=document.createElement("tr");(readSiteLanguage()==="hi"?["ग्रह","D9 राशि","D9 अंश","भाव","स्थिति"]:["Planet","D9 Sign","D9 Degree","House","Retrograde"]).forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9head.appendChild(th)});d9Head.appendChild(d9head);
-    person.navamsa.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),p.house??"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});d9Body.appendChild(tr)});out.appendChild(d9table);
+    person.navamsa.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[reportTerm(p.name),reportTerm(p.sign),p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),p.house??"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});d9Body.appendChild(tr)});out.appendChild(d9table);
     const d9Block=document.createElement("section");d9Block.className="pdf-chart-table-block";addHeading("D9 — 12 भाव तालिका","h4",d9Block);
     const d9HouseTable=document.createElement("table");d9HouseTable.className="matching-pdf-table";const d9HouseHeadBody=document.createElement("thead"),d9HouseRows=document.createElement("tbody");d9HouseTable.append(d9HouseHeadBody,d9HouseRows);d9HouseTable.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
     const d9HouseHead=document.createElement("tr");(readSiteLanguage()==="hi"?["भाव","D9 राशि","ग्रह"]:["House","D9 Sign","Planets"]).forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9HouseHead.appendChild(th)});d9HouseHeadBody.appendChild(d9HouseHead);
     const d9Houses=Array.from({length:12},(_,index)=>person.navamsa.houses?.find(h=>Number(h.house)===index+1)||{house:index+1,sign:"—",planets:[]});
-    d9Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});d9HouseRows.appendChild(tr)});d9Block.appendChild(d9HouseTable);out.appendChild(d9Block);
+    d9Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,reportTerm(h.sign)||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(reportTerm).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});d9HouseRows.appendChild(tr)});d9Block.appendChild(d9HouseTable);out.appendChild(d9Block);
    }
    addHeading("मंगल दोष की पारंपरिक जाँच (D1)","h4");
     const d1MarsPlacements=manglik.placements||{};
