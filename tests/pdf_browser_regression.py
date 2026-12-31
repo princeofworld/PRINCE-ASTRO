@@ -42,7 +42,7 @@ def audit_chart(chart):
     )
 
 
-def export_report(page, form_id, fields, output):
+def export_report(page, form_id, fields, output, diagnostics_dir):
     page.locator(form_id).scroll_into_view_if_needed()
     for selector, value in fields.items():
         if selector == "__coords__":
@@ -53,12 +53,35 @@ def export_report(page, form_id, fields, output):
             "(el, p) => {el.dataset.geoLat=String(p[0]);el.dataset.geoLon=String(p[1]);}",
             [lat, lon]
         )
-    page.locator(form_id + ' button[type="submit"]').click()
+
     result_id = "#result" if form_id == "#birthForm" else "#matchingResult"
-    page.locator(result_id + " .pdf-report-btn").wait_for(timeout=120000)
+    submit = page.locator(form_id + ' button[type="submit"]')
+    assert submit.count() == 1, f"Submit selector mismatch: {form_id}"
+    print(f"Submitting {form_id}; panel visible={page.locator(form_id).is_visible()}", flush=True)
+    submit.click()
+
+    try:
+        page.locator(result_id + " .pdf-report-btn").wait_for(state="attached", timeout=120000)
+        page.locator(result_id + " .pdf-report-btn").wait_for(state="visible", timeout=15000)
+    except Exception:
+        diagnostics_dir.mkdir(parents=True, exist_ok=True)
+        stem = output.stem
+        screenshot = diagnostics_dir / f"{stem}-failure.png"
+        dom_file = diagnostics_dir / f"{stem}-failure.html"
+        page.screenshot(path=str(screenshot), full_page=True)
+        dom_file.write_text(page.content(), encoding="utf-8")
+        result = page.locator(result_id)
+        print("PDF BUTTON FAILURE DIAGNOSTICS", flush=True)
+        print("URL:", page.url, flush=True)
+        print("RESULT visible:", result.is_visible(), flush=True)
+        print("RESULT text:", result.inner_text() if result.count() else "<missing>", flush=True)
+        print("RESULT innerHTML:", result.inner_html() if result.count() else "<missing>", flush=True)
+        print("FORM validity:", page.locator(form_id).evaluate("(f) => ({valid:f.checkValidity(), fields:[...f.elements].map(e=>({id:e.id,value:e.value,valid:e.checkValidity(),message:e.validationMessage}))})"), flush=True)
+        print("Failure screenshot:", screenshot, "DOM:", dom_file, flush=True)
+        raise
+
     with page.expect_download(timeout=120000) as download_info:
         page.locator(result_id + " .pdf-report-btn").click()
-        page.wait_for_timeout(1200)
     download_info.value.save_as(str(output))
     assert output.exists() and output.stat().st_size > 8000
 
@@ -140,7 +163,7 @@ def main():
                 "__coords__": [("#place", lat, lon)],
             }
             pdf = root / f"{name}.pdf"
-            export_report(page, "#birthForm", fields, pdf)
+            export_report(page, "#birthForm", fields, pdf, diagnostics_dir)
             audit_pdf(pdf, name)
 
         # The two-person matching path is also exercised through its real UI.
@@ -157,7 +180,7 @@ def main():
         }
         page.locator("#bothAdults").check()
         pdf = root / "matching.pdf"
-        export_report(page, "#matchingForm", fields, pdf)
+        export_report(page, "#matchingForm", fields, pdf, diagnostics_dir)
         audit_pdf(pdf, "matching")
         browser.close()
     print("PDF_BROWSER_REGRESSION: 3 single-chart PDFs + 1 matching PDF audited; all assertions passed.")
