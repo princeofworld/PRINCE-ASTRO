@@ -85,6 +85,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: prince-astro-hindi-pdf-audit
-          path: /tmp/prince-astro-pdf-audit/*.pdf
+          path: /tmp/prince-astro-pdf-audit/
           if-no-files-found: warn
           retention-days: 14
