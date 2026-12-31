@@ -184,10 +184,16 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('fetch("/api/panchang?"+query.toString()', self.html)
 
     def test_panchang_and_choghadiya_support_manual_and_url_location_overrides(self):
-        self.assertIn('id="choghadiyaManualPlace"', self.html)
-        self.assertIn('id="panchangManualPlace"', self.html)
+        # Manual India entry is split into village/city, district and state fields.
+        for prefix in ("choghadiya", "panchang"):
+            self.assertIn(f'id="{prefix}Village"', self.html)
+            self.assertIn(f'id="{prefix}District"', self.html)
+            self.assertIn(f'id="{prefix}State"', self.html)
         self.assertIn('id="applyChoghadiyaPlace"', self.html)
         self.assertIn('id="applyPanchangPlace"', self.html)
+        self.assertIn('function manualIndiaPlace(prefix)', self.html)
+        self.assertIn('return [village,district,state,"India"].join(", ")', self.html)
+        self.assertIn('fetch("/api/location/resolve?"+new URLSearchParams({place:place.trim()})', self.html)
         self.assertIn('/api/location/resolve?', self.html)
         self.assertIn('const hasUrlToolOverride=', self.html)
         self.assertIn('toolUrlParams.get("lat")', self.html)
@@ -195,11 +201,8 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('if(chManualLocation)return;', self.html)
         self.assertIn('function makeToolLocationKey(location)', self.html)
         self.assertIn('target_date', self.html)
-        self.assertIn('Ahmedabad, Gujarat, India', self.html)
-        self.assertIn('Bhopal, Madhya Pradesh, India', self.html)
-        self.assertIn('Kochi, Kerala, India', self.html)
-        self.assertIn('Kolkata, West Bengal, India', self.html)
         self.assertIn('cache:"no-store"', self.html)
+        self.assertIn('Promise.all([fetchChoghadiyaForLocation(location,"Manual: "+location.label),fetchPanchangForLocation(location,"Manual: "+location.label)])', self.html)
 
     def test_each_matching_person_report_shows_own_birth_paya_and_timezone_audit(self):
         self.assertIn("person.birth_paya", self.html)
