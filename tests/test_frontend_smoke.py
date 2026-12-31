@@ -223,7 +223,7 @@ class FrontendSmokeTests(unittest.TestCase):
         birth_handler = self.html[self.html.index('document.getElementById("birthForm")'):self.html.index('function hindiOrdinalForReport')]
         self.assertIn('const addReportHeading=(text)=>', birth_handler)
         self.assertIn('const addReportText=(text)=>', birth_handler)
-        self.assertIn('12 भाव / Twelve Houses (D1 Whole-Sign Chart)', self.html)
+        self.assertIn('12 भाव (D1 पूर्ण राशि पद्धति)', self.html)
         self.assertIn('नवांश D9 — पूरी ग्रह स्थिति', self.html)
         self.assertIn('ग्रह गणना सत्यापन', self.html)
         self.assertIn('जन्म-समय सत्यापन', self.html)
