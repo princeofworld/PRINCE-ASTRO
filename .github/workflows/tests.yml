@@ -78,4 +78,13 @@ jobs:
       - name: Export and audit real Hindi PDFs through app UI
         env:
           PRINCE_ASTRO_URL: http://127.0.0.1:8000
+          PDF_AUDIT_DIR: /tmp/prince-astro-pdf-audit
         run: python tests/pdf_browser_regression.py
+      - name: Upload audited sample PDFs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prince-astro-hindi-pdf-audit
+          path: /tmp/prince-astro-pdf-audit/*.pdf
+          if-no-files-found: warn
+          retention-days: 14
