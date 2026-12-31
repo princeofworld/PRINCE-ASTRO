@@ -336,7 +336,7 @@ function addPdfButton(target){
     table.style.tableLayout="fixed";table.style.width="100%";table.style.borderCollapse="collapse";
    });
    clone.querySelectorAll(".matching-report-person").forEach(card=>card.classList.add("matching-pdf-person"));
-   clone.style.cssText="display:block;position:relative;box-sizing:border-box;width:186mm;max-width:186mm;min-height:20mm;margin:0;padding:7mm;background:#fbf7ed!important;border:1px solid #c9a45c;border-radius:3mm;color:#24201a!important;font-family:'Noto Sans Devanagari','Noto Sans',Arial,sans-serif;font-size:9.5pt;line-height:1.45;visibility:visible;opacity:1;overflow:visible;break-inside:auto;page-break-inside:auto";
+   clone.style.cssText="display:block;position:relative;width:186mm;max-width:186mm;min-height:20mm;margin:0;padding:7mm;background:#fbf7ed!important;border:1px solid #c9a45c;border-radius:3mm;color:#24201a!important;font-family:'Noto Sans Devanagari','Noto Sans',Arial,sans-serif;font-size:9.5pt;line-height:1.45;visibility:visible;opacity:1;overflow:visible;break-inside:auto;page-break-inside:auto";
    pdfMount=document.createElement("div");
    pdfMount.style.cssText="position:absolute;left:0;top:0;width:186mm;max-width:186mm;z-index:2147483000;pointer-events:none;background:#fff;overflow:visible;display:block";
    pdfMount.appendChild(clone);document.body.appendChild(pdfMount);
