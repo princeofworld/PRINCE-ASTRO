@@ -117,8 +117,8 @@ def audit_pdf(path, case_name):
     for token in BANNED:
         # OCR can find a banned sign name inside an unrelated Hindi word
         # (for example, "लियो" inside "कुंडलियों"). Match complete tokens only.
-        if re.search(r"[\\u0900-\\u097F]", token):
-            pattern = rf"(?<![\\u0900-\\u097F]){re.escape(token)}(?![\\u0900-\\u097F])"
+        if re.search(r"[ऀ-ॿ]", token):
+            pattern = rf"(?<![ऀ-ॿ]){re.escape(token)}(?![ऀ-ॿ])"
             assert not re.search(pattern, text), f"{case_name}: banned token {token!r}"
         else:
             assert token.upper() not in upper, f"{case_name}: banned token {token!r}"
@@ -126,7 +126,7 @@ def audit_pdf(path, case_name):
         assert line.strip() != "।", f"{case_name}: stray danda-only line"
     for header in ENGLISH_HEADERS:
         # Exclude hyphenated compounds such as Whole-Sign while catching standalone labels.
-        assert not re.search(rf"(?<![\\w-]){re.escape(header)}(?![\\w-])", upper), f"{case_name}: English header {header!r}"
+        assert not re.search(rf"(?<![\w-]){re.escape(header)}(?![\w-])", upper), f"{case_name}: English header {header!r}"
     assert "नवांश" in text or "D9" in upper, f"{case_name}: D9 section missing"
     return text
 
