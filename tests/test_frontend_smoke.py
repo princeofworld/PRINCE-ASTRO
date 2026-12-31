@@ -55,7 +55,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('localStorage.setItem(SITE_LANGUAGE_KEY,code)', self.html)
         self.assertIn('location.reload()', self.html)
         self.assertIn('function isHindiSelected(){return readSiteLanguage()==="hi";}', self.html)
-        self.assertLess(self.html.index('class="language-menu-section"'), self.html.index('data-open-tool="kundli"'))
+        self.assertLess(self.html.index('class="language-menu-section"'), self.html.index('<button type="button" data-open-tool="kundli"'))
         self.assertNotIn('<div id="google_translate_element" aria-label="Select language" title="Select language"></div>', self.html)
         self.assertIn('.goog-te-gadget{font:0 Inter,Arial,sans-serif!important;', self.html)
 
