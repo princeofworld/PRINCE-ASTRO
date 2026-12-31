@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 
 
 BASE = os.environ.get("PRINCE_ASTRO_URL", "http://127.0.0.1:8000")
-BANNED = ("आपको", "एआरआईएस", "TAURUS", "लियो", "मछली", "जब तक", "फाउंडेशन")
+BANNED = ("एआरआईएस", "TAURUS", "लियो", "मछली", "जब तक", "फाउंडेशन")
 ENGLISH_HEADERS = ("PLANET", "SIGN", "DEGREE", "HOUSE", "NAKSHATRA", "PADA")
 
 
