@@ -224,8 +224,7 @@ class AstrologyEnginePropertyTests(unittest.TestCase):
                          {"स्वर्ण", "रजत", "ताम्र", "लौह"})
         for key, expected in main.PDF_HINDI_TERMS.items():
             self.assertEqual(main.strict_hindi_pdf_term(key), expected)
-        self.assertEqual(main.strict_hindi_pdf_term("TAURUS"), "वृषभ")
-        for forbidden in ("आपको", "एआरआईएस", "लियो",
+        for forbidden in ("TAURUS", "आपको", "एआरआईएस", "लियो",
                           "मछली", "जब तक", "फाउंडेशन", "unknown-token"):
             with self.assertRaises(ValueError):
                 main.strict_hindi_pdf_term(forbidden)
