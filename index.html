@@ -458,9 +458,13 @@ function renderChartDoshas(parent,chart,label){
   review.textContent="D9 नवांश मंगल-जाँच: "+(d9.manglik_indicator_in_d9===null?"उपलब्ध नहीं":d9.manglik_indicator_in_d9?"सूचीबद्ध भाव-संकेत मिला":"सूचीबद्ध भाव-संकेत नहीं मिला")+". संभावित शमन-संकेत: "+(d9.manglik_cancellation_candidates||[]).join("। ")+". "+d9.note;
   parent.appendChild(review);
  }
- const note=document.createElement("p");
- note.textContent=(assessment.note||"").trim();
- if(note.textContent)parent.appendChild(note);
+ const noteText=(assessment.note||"").trim();
+ if(noteText&&!Array.from(parent.querySelectorAll(".pdf-dosha-note")).some(node=>node.textContent===noteText)){
+  const note=document.createElement("p");
+  note.className="pdf-dosha-note";
+  note.textContent=noteText;
+  parent.appendChild(note);
+ }
 }
 function renderRemedyLevels(parent,levels){
  if(!levels)return;
