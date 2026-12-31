@@ -257,6 +257,26 @@ class KundliRequest(BaseModel):
     longitude: float | None = Field(default=None, ge=-180, le=180)
 
 
+MANGlik_CONSIDERED_HOUSES = frozenset({1, 2, 4, 7, 8, 12})
+
+
+def _manglik_house_placements(mars_sign_index: int,
+                              reference_signs: dict[str, int]) -> dict[str, int]:
+    """One house-placement implementation shared by D1 and D9 Manglik checks."""
+    return {
+        label: ((mars_sign_index - reference_sign_index) % 12) + 1
+        for label, reference_sign_index in reference_signs.items()
+    }
+
+
+def _manglik_house_flags(placements: dict[str, int]) -> dict[str, bool]:
+    """Return per-reference Manglik flags using the single canonical house set."""
+    return {
+        label: house in MANGlik_CONSIDERED_HOUSES
+        for label, house in placements.items()
+    }
+
+
 def manglik_assessment(planets: list[dict[str, Any]], asc_sign_index: int) -> dict[str, Any]:
     """Report Mars houses from each reference, naming Mars as the placed planet."""
     mars = next(p for p in planets if p["name"] == "मंगल")
@@ -266,10 +286,8 @@ def manglik_assessment(planets: list[dict[str, Any]], asc_sign_index: int) -> di
         "मंगल, चंद्र से / Mars from Moon": next(p["sign_index"] for p in planets if p["name"] == "चंद्र"),
         "मंगल, शुक्र से / Mars from Venus": next(p["sign_index"] for p in planets if p["name"] == "शुक्र"),
     }
-    considered = {1, 2, 4, 7, 8, 12}
-    placements = {label: ((mars_sign - sign_index) % 12) + 1
-                  for label, sign_index in references.items()}
-    flags = {label: house in considered for label, house in placements.items()}
+    placements = _manglik_house_placements(mars_sign, references)
+    flags = _manglik_house_flags(placements)
     return {
         "mars_house_from_lagna": placements["मंगल, लग्न से / Mars from Ascendant"],
         "placements": placements,
@@ -342,13 +360,16 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
     d9_manglik_placements = {}
     if d9_mars and d9_moon and d9_venus:
         d9_lagna = navamsa["ascendant"]["sign_index"]
-        d9_manglik_placements = {
-            "मंगल, नवांश लग्न से / Mars from D9 Ascendant": ((d9_mars["sign_index"] - d9_lagna) % 12) + 1,
-            "मंगल, D9 चंद्र से / Mars from D9 Moon": ((d9_mars["sign_index"] - d9_moon["sign_index"]) % 12) + 1,
-            "मंगल, D9 शुक्र से / Mars from D9 Venus": ((d9_mars["sign_index"] - d9_venus["sign_index"]) % 12) + 1,
-        }
-    d9_manglik = any(house in {1, 2, 4, 7, 8, 12}
-                     for house in d9_manglik_placements.values())
+        d9_manglik_placements = _manglik_house_placements(
+            d9_mars["sign_index"],
+            {
+                "मंगल, नवांश लग्न से / Mars from D9 Ascendant": d9_lagna,
+                "मंगल, D9 चंद्र से / Mars from D9 Moon": d9_moon["sign_index"],
+                "मंगल, D9 शुक्र से / Mars from D9 Venus": d9_venus["sign_index"],
+            },
+        )
+    d9_manglik_flags = _manglik_house_flags(d9_manglik_placements)
+    d9_manglik = any(d9_manglik_flags.values())
     mars_sign = by_name["मंगल"]["sign_index"]
     jupiter_sign = by_name["गुरु"]["sign_index"]
     jupiter_to_mars_house = ((mars_sign - jupiter_sign) % 12) + 1
@@ -447,7 +468,8 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
             add(title, f"{first} और {second} के बीच लगभग {gap:.1f}° की युति (सरल 8° सीमा)।", key)
 
     moon_saturn_gap = _angle_distance(by_name["चंद्र"]["longitude"], by_name["शनि"]["longitude"])
-    if moon_saturn_gap <= 8:
+    moon_saturn_same_sign = by_name["चंद्र"]["sign_index"] == by_name["शनि"]["sign_index"]
+    if moon_saturn_same_sign and moon_saturn_gap <= 8:
         add("विष योग का संभावित संकेत",
             f"चंद्रमा और शनि के बीच लगभग {moon_saturn_gap:.1f}° की युति (सरल 8° सीमा)।",
             "vish")
@@ -544,11 +566,17 @@ def build_kundli_dosha_assessment(manglik: dict[str, Any], planets: list[dict[st
         },
         "not_assessed": ["पितृ दोष का अंतिम निर्णय (एक सार्वभौमिक गणितीय नियम नहीं)",
                          "दशा-आधारित दोष", "विभिन्न क्षेत्रीय/परंपरागत दोष और अपवाद"],
+        "d9_manglik_indicator": d9_manglik if d9_is_complete else None,
+        "d9_manglik_flags": d9_manglik_flags if d9_is_complete else {},
         "navamsa_review": {
             "available": d9_is_complete,
             "manglik_placements": d9_manglik_placements,
-            "manglik_indicator_in_d9": d9_manglik if d9_manglik_placements else None,
-            "manglik_d1_and_d9_both_indicated": bool(manglik["traditional_indicator"] and d9_manglik),
+            "manglik_indicator_in_d9": d9_manglik if d9_is_complete else None,
+            "manglik_flags_in_d9": d9_manglik_flags if d9_is_complete else {},
+            "manglik_d1_and_d9_both_indicated": (
+                bool(manglik["traditional_indicator"] and d9_manglik)
+                if d9_is_complete else None
+            ),
             "manglik_cancellation_candidates": manglik_cancellation_candidates,
             "note": ("D9 केवल सहायक cross-check है। D9 में संकेत न मिलना D1 दोष को अपने-आप रद्द नहीं करता; सूचीबद्ध शमन-संकेत अंतिम दोष-भंग निर्णय नहीं हैं।" if d9_is_complete else "D9 डेटा इस रिपोर्ट में उपलब्ध/पूर्ण नहीं है; निष्कर्ष केवल D1 के आधार पर है।")
         },
