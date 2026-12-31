@@ -919,16 +919,16 @@ verify.appendChild(make("p","ग्रह स्रोत: "+Object.entries(data
 verify.appendChild(make("p","UTC: "+data.utc_datetime+" · UTC offset: "+data.local_utc_offset_minutes+" मिनट · Julian Day UT: "+data.julian_day_ut+" · Julian Day TT: "+data.julian_day_tt+" · Delta T: "+data.delta_t_seconds+" सेकंड"));
 if(data.ascendant_geometric_cross_check){const g=data.ascendant_geometric_cross_check;verify.appendChild(make("p","लग्न geometry cross-check: "+g.longitude.toFixed(8)+"° · अंतर "+g.difference_degrees.toFixed(8)+"° · "+(g.within_0_02_degree?"0.02° सीमा के भीतर":"0.02° सीमा से बाहर")+" · "+g.method));}
 if(!data.ephemeris_verification.all_planets_use_swiss_ephemeris){verify.appendChild(make("p","कुछ गणनाओं में Swiss Ephemeris का built-in Moshier fallback उपयोग हुआ है; external .se1 डेटा फ़ाइल उपलब्ध होना आवश्यक नहीं है।"));}
-if(data.house_cusps?.length){const cuspDetails=document.createElement("details");cuspDetails.className="bc-cusps";cuspDetails.appendChild(make("summary","वैकल्पिक: भाव-संधि संदर्भ देखें"));cuspDetails.appendChild(make("p","मुख्य D1 भाव Whole-Sign पद्धति से दिखाए गए हैं। यह अतिरिक्त cusp संदर्भ है: "+data.house_cusps_system));addTable(cuspDetails,["भाव","राशि","अंश"],data.house_cusps.map(h=>[h.house,h.sign,h.degree_dms?.text||h.degree.toFixed(2)+"°"]));verify.appendChild(cuspDetails);}
+if(data.house_cusps?.length){const cuspDetails=document.createElement("details");cuspDetails.className="bc-cusps";cuspDetails.appendChild(make("summary","वैकल्पिक: भाव-संधि संदर्भ देखें"));cuspDetails.appendChild(make("p","मुख्य D1 भाव पूर्ण राशि पद्धति से दिखाए गए हैं। यह अतिरिक्त भाव-संधि संदर्भ है: "+data.house_cusps_system));addTable(cuspDetails,["भाव","राशि","अंश"],data.house_cusps.map(h=>[h.house,h.sign,h.degree_dms?.text||h.degree.toFixed(2)+"°"]));verify.appendChild(cuspDetails);}
 engine.appendChild(verify);summary.appendChild(engine);
 
 // Sidereal planetary positions
-const planetSection=section("ग्रह स्थिति · Sidereal Lahiri · Whole-Sign");
+const planetSection=section("ग्रह स्थिति · निरयन लाहिड़ी · पूर्ण राशि पद्धति");
 const planetMotionLabel=p=>p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";
 addTable(planetSection,["ग्रह","राशि","अंश","नक्षत्र","स्थिति"],data.planets.map(p=>[reportTerm(p.name),reportTerm(p.sign),p.degree_dms?.text||p.degree.toFixed(2)+"°",reportTerm(p.nakshatra.name),planetMotionLabel(p)]));
 
 // Twelve D1 houses in two columns
-const houseSection=section("12 भाव / Twelve Houses (D1 Whole-Sign Chart)");
+const houseSection=section("12 भाव (D1 पूर्ण राशि पद्धति)");
 const houseRows=[];
 const planetByName=new Map(data.planets.map(p=>[p.name,p]));
 const cleanHousePlanetName=value=>String(value??"").replace(/\s*\((?:वक्री|मार्गी)\)\s*$/u,"").trim();
