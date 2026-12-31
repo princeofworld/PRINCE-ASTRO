@@ -1204,6 +1204,7 @@ def create_kundli(payload: KundliRequest) -> dict[str, Any]:
             "julian_day_tt": round(jd + swe.deltat(jd), 8),
             "delta_t_seconds": round(delta_t_seconds, 3),
             "local_utc_offset_minutes": int(local_dt.utcoffset().total_seconds() // 60),
+            "local_utc_offset_seconds": int(local_dt.utcoffset().total_seconds()),
             "ayanamsha_degrees": round(ayanamsha, 8),
             "ayanamsha_source": ephemeris_source(ayanamsha_flags),
             "dst_ambiguous_local_time": dst_ambiguous,
