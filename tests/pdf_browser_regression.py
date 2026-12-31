@@ -163,6 +163,8 @@ def main():
         page.on("pageerror", lambda error: browser_events.append(f"pageerror: {error}"))
         page.on("requestfailed", lambda request: browser_events.append(f"requestfailed: {request.method} {request.url} :: {request.failure}"))
         page.on("response", lambda response: browser_events.append(f"bad-response: {response.status} {response.url}") if response.status >= 400 else None)
+        page.on("request", lambda request: browser_events.append(f"API REQUEST {request.method} {request.url} body={request.post_data}") if "/api/" in request.url and request.method == "POST" else None)
+        page.on("response", lambda response: browser_events.append(f"API RESPONSE {response.status} {response.url} body={response.text()[:2500]}") if "/api/" in response.url and response.request.method == "POST" else None)
         page.goto(BASE, wait_until="domcontentloaded", timeout=120000)
         page.evaluate("localStorage.setItem('princeAstroLanguage','hi')")
         page.reload(wait_until="domcontentloaded", timeout=120000)
