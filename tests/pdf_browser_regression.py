@@ -1,7 +1,6 @@
 import json
 import os
 import subprocess
-import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -122,44 +121,44 @@ def main():
     for role in ("male", "female"):
         assert matching["manglik_comparison"][role]["traditional_indicator"] == matching[role]["manglik"]["traditional_indicator"]
 
+    root = Path(os.environ.get('PDF_AUDIT_DIR', '/tmp/prince-astro-pdf-audit'))
+    root.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(accept_downloads=True)
         page.goto(BASE, wait_until="domcontentloaded", timeout=120000)
         page.evaluate("localStorage.setItem('princeAstroLanguage','hi')")
         page.reload(wait_until="domcontentloaded", timeout=120000)
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            # Exercise the actual single-chart PDF button using the same three
-            # distinct timezone/date/time inputs as the backend assertions.
-            for name, dob, tob, place, lat, lon in cases:
-                page.locator('[data-open-tool="kundli"]').first.click()
-                day, month, year = dob.split("-")
-                fields = {
-                    "#fullname": name, "#dob": f"{day}/{month}/{year}",
-                    "#tob": tob, "#place": place,
-                    "__coords__": [("#place", lat, lon)],
-                }
-                pdf = root / f"{name}.pdf"
-                export_report(page, "#birthForm", fields, pdf)
-                audit_pdf(pdf, name)
-
-            # The two-person matching path is also exercised through its real UI.
-            page.locator('[data-open-tool="matching"]').first.click()
+        # Exercise the actual single-chart PDF button using the same three
+        # distinct timezone/date/time inputs as the backend assertions.
+        for name, dob, tob, place, lat, lon in cases:
+            page.locator('[data-open-tool="kundli"]').first.click()
+            day, month, year = dob.split("-")
             fields = {
-                "#maleName": "Sample Groom", "#maleDob": "15/06/1987",
-                "#maleTob": "00:05", "#malePlace": "Hyderabad, Telangana, India",
-                "#femaleName": "Sample Bride", "#femaleDob": "22/03/1991",
-                "#femaleTob": "08:20", "#femalePlace": "London, England, UK",
-                "__coords__": [
-                    ("#malePlace", 17.3850, 78.4867),
-                    ("#femalePlace", 51.5072, -0.1276),
-                ],
+                "#fullname": name, "#dob": f"{day}/{month}/{year}",
+                "#tob": tob, "#place": place,
+                "__coords__": [("#place", lat, lon)],
             }
-            page.locator("#bothAdults").check()
-            pdf = root / "matching.pdf"
-            export_report(page, "#matchingForm", fields, pdf)
-            audit_pdf(pdf, "matching")
+            pdf = root / f"{name}.pdf"
+            export_report(page, "#birthForm", fields, pdf)
+            audit_pdf(pdf, name)
+
+        # The two-person matching path is also exercised through its real UI.
+        page.locator('[data-open-tool="matching"]').first.click()
+        fields = {
+            "#maleName": "Sample Groom", "#maleDob": "15/06/1987",
+            "#maleTob": "00:05", "#malePlace": "Hyderabad, Telangana, India",
+            "#femaleName": "Sample Bride", "#femaleDob": "22/03/1991",
+            "#femaleTob": "08:20", "#femalePlace": "London, England, UK",
+            "__coords__": [
+                ("#malePlace", 17.3850, 78.4867),
+                ("#femalePlace", 51.5072, -0.1276),
+            ],
+        }
+        page.locator("#bothAdults").check()
+        pdf = root / "matching.pdf"
+        export_report(page, "#matchingForm", fields, pdf)
+        audit_pdf(pdf, "matching")
         browser.close()
     print("PDF_BROWSER_REGRESSION: 3 single-chart PDFs + 1 matching PDF audited; all assertions passed.")
 
