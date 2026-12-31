@@ -42,7 +42,7 @@ def audit_chart(chart):
     )
 
 
-def export_report(page, form_id, fields, output, diagnostics_dir):
+def export_report(page, form_id, fields, output, diagnostics_dir, browser_events):
     page.locator(form_id).scroll_into_view_if_needed()
     for selector, value in fields.items():
         if selector == "__coords__":
@@ -72,6 +72,7 @@ def export_report(page, form_id, fields, output, diagnostics_dir):
         dom_file.write_text(page.content(), encoding="utf-8")
         result = page.locator(result_id)
         print("PDF BUTTON FAILURE DIAGNOSTICS", flush=True)
+        print("BROWSER ERRORS / FAILED RESPONSES:", *browser_events, sep="\\n", flush=True)
         print("URL:", page.url, flush=True)
         print("RESULT visible:", result.is_visible(), flush=True)
         print("RESULT text:", result.inner_text() if result.count() else "<missing>", flush=True)
@@ -163,7 +164,7 @@ def main():
                 "__coords__": [("#place", lat, lon)],
             }
             pdf = root / f"{name}.pdf"
-            export_report(page, "#birthForm", fields, pdf, diagnostics_dir)
+            export_report(page, "#birthForm", fields, pdf, diagnostics_dir, browser_events)
             audit_pdf(pdf, name)
 
         # The two-person matching path is also exercised through its real UI.
@@ -180,7 +181,7 @@ def main():
         }
         page.locator("#bothAdults").check()
         pdf = root / "matching.pdf"
-        export_report(page, "#matchingForm", fields, pdf, diagnostics_dir)
+        export_report(page, "#matchingForm", fields, pdf, diagnostics_dir, browser_events)
         audit_pdf(pdf, "matching")
         browser.close()
     print("PDF_BROWSER_REGRESSION: 3 single-chart PDFs + 1 matching PDF audited; all assertions passed.")
