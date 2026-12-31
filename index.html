@@ -269,22 +269,33 @@ function normalizePdfText(value){
   .replace(/[ \t]{2,}/g," ")
   .trim();
 }
+const PDF_HINDI_TERMS=Object.freeze({
+ "aries":"मेष","taurus":"वृषभ","gemini":"मिथुन","cancer":"कर्क",
+ "leo":"सिंह","virgo":"कन्या","libra":"तुला","scorpio":"वृश्चिक",
+ "sagittarius":"धनु","capricorn":"मकर","aquarius":"कुंभ","pisces":"मीन",
+ "sun":"सूर्य","moon":"चंद्र","mars":"मंगल","mercury":"बुध",
+ "jupiter":"गुरु","venus":"शुक्र","saturn":"शनि","rahu":"राहु","ketu":"केतु",
+ "ashwini":"अश्विनी","bharani":"भरणी","krittika":"कृत्तिका","rohini":"रोहिणी",
+ "mrigashira":"मृगशिरा","ardra":"आर्द्रा","punarvasu":"पुनर्वसु","pushya":"पुष्य",
+ "ashlesha":"आश्लेषा","magha":"मघा","purva phalguni":"पूर्वा फाल्गुनी",
+ "uttara phalguni":"उत्तरा फाल्गुनी","hasta":"हस्त","chitra":"चित्रा",
+ "swati":"स्वाती","vishakha":"विशाखा","anuradha":"अनुराधा","jyeshtha":"ज्येष्ठा",
+ "mula":"मूल","purva ashadha":"पूर्वाषाढ़ा","uttara ashadha":"उत्तराषाढ़ा",
+ "shravana":"श्रवण","dhanishta":"धनिष्ठा","shatabhisha":"शतभिषा",
+ "purva bhadrapada":"पूर्वा भाद्रपद","uttara bhadrapada":"उत्तरा भाद्रपद",
+ "revati":"रेवती"
+});
+const PDF_HINDI_ALLOWED=new Set(Object.values(PDF_HINDI_TERMS));
 function reportTerm(value){
  const raw=String(value??"").normalize("NFC").trim();
  if(!raw||raw==="—")return raw||"—";
- const reverseTerms=Object.fromEntries(Object.entries(EN).map(([hi,en])=>[String(en).normalize("NFC").toLowerCase(),hi]));
- const localeAliases={
-  "आपको":"कुंभ","एआरआईएस":"मेष","एरिस":"मेष","एरीज":"मेष",
-  "टॉरस":"वृषभ","टौरस":"वृषभ","मिथुन राशि":"मिथुन",
-  "कैंसर":"कर्क","लियो":"सिंह","विर्गो":"कन्या",
-  "लिब्रा":"तुला","स्कॉर्पियो":"वृश्चिक","सैजिटेरियस":"धनु",
-  "कैप्रीकॉर्न":"मकर","एक्वेरियस":"कुंभ","पाइसीज़":"मीन"
- };
- const normalized=localeAliases[raw.toUpperCase()]||raw;
- const key=normalized.toLowerCase();
- return readSiteLanguage()==="hi"
-  ?(reverseTerms[key]||normalized)
-  :(EN[normalized]||normalized);
+ if(readSiteLanguage()==="hi"){
+  if(PDF_HINDI_ALLOWED.has(raw))return raw;
+  const mapped=PDF_HINDI_TERMS[raw.toLowerCase()];
+  if(!mapped)throw new Error("Hindi PDF term is not mapped: "+raw);
+  return mapped;
+ }
+ return EN[raw]||raw;
 }
 function d9LagnaLabel(chart){
  const names=["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुंभ","मीन"];
