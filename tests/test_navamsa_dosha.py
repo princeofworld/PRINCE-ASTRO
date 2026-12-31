@@ -171,6 +171,18 @@ class NavamsaRegressionTests(unittest.TestCase):
         report = main.build_kundli_dosha_assessment(manglik, planets, 0, d9)
         self.assertTrue(report["navamsa_review"]["available"])
         self.assertIn("manglik_indicator_in_d9", report["navamsa_review"])
+        self.assertEqual(
+            report["d9_manglik_indicator"],
+            report["navamsa_review"]["manglik_indicator_in_d9"],
+        )
+        self.assertEqual(
+            report["d9_manglik_flags"],
+            report["navamsa_review"]["manglik_flags_in_d9"],
+        )
+        self.assertEqual(
+            report["d9_manglik_indicator"],
+            any(report["d9_manglik_flags"].values()),
+        )
         self.assertIn("D9", report["items"][0]["reason"])
         self.assertTrue(any("D9 में गुरु" in item
                             for item in report["navamsa_review"]["manglik_cancellation_candidates"]))
