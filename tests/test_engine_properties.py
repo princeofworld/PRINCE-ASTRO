@@ -215,6 +215,20 @@ class AstrologyEnginePropertyTests(unittest.TestCase):
             pair_chart["dosha_assessment"]["d9_manglik_indicator"],
         )
 
+
+    def test_strict_hindi_pdf_dictionary_is_complete_and_fails_closed(self):
+        self.assertEqual(len(main.PDF_HINDI_RASHIS), 12)
+        self.assertEqual(len(main.PDF_HINDI_PLANETS), 9)
+        self.assertEqual(len(main.PDF_HINDI_NAKSHATRAS), 27)
+        self.assertEqual(set(main.PDF_HINDI_PAYA.values()),
+                         {"स्वर्ण", "रजत", "ताम्र", "लौह"})
+        for key, expected in main.PDF_HINDI_TERMS.items():
+            self.assertEqual(main.strict_hindi_pdf_term(key), expected)
+        for forbidden in ("आपको", "एआरआईएस", "TAURUS", "लियो",
+                          "मछली", "जब तक", "फाउंडेशन", "unknown-token"):
+            with self.assertRaises(ValueError):
+                main.strict_hindi_pdf_term(forbidden)
+
     def test_vish_yoga_requires_same_sign_and_eight_degree_orb(self):
         base = [
             ("सूर्य", 10.0, 0), ("चंद्र", 200.0, 6),
