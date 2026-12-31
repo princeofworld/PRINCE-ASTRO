@@ -53,6 +53,12 @@ def export_report(page, form_id, fields, output, diagnostics_dir, browser_events
             "(el, p) => {el.dataset.geoLat=String(p[0]);el.dataset.geoLon=String(p[1]);}",
             [lat, lon]
         )
+        coords = page.locator(selector).evaluate(
+            "(el) => ({value:el.value, latitude:el.dataset.geoLat, longitude:el.dataset.geoLon})"
+        )
+        assert float(coords["latitude"]) == float(lat), f"{selector}: latitude not retained: {coords}"
+        assert float(coords["longitude"]) == float(lon), f"{selector}: longitude not retained: {coords}"
+        print(f"Verified browser coordinates for {selector}: {coords}", flush=True)
 
     result_id = "#result" if form_id == "#birthForm" else "#matchingResult"
     submit = page.locator(form_id + ' button[type="submit"]')
