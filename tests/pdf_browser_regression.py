@@ -153,6 +153,10 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(accept_downloads=True)
+        page.on("console", lambda message: browser_events.append(f"console[{message.type}]: {message.text}") if message.type == "error" else None)
+        page.on("pageerror", lambda error: browser_events.append(f"pageerror: {error}"))
+        page.on("requestfailed", lambda request: browser_events.append(f"requestfailed: {request.method} {request.url} :: {request.failure}"))
+        page.on("response", lambda response: browser_events.append(f"bad-response: {response.status} {response.url}") if response.status >= 400 else None)
         page.goto(BASE, wait_until="domcontentloaded", timeout=120000)
         page.evaluate("localStorage.setItem('princeAstroLanguage','hi')")
         page.reload(wait_until="domcontentloaded", timeout=120000)
@@ -187,6 +191,8 @@ def main():
         export_report(page, "#matchingForm", fields, pdf, diagnostics_dir, browser_events)
         audit_pdf(pdf, "matching")
         browser.close()
+    if browser_events:
+        print("BROWSER ERRORS / FAILED RESPONSES:", *browser_events, sep="\\n", flush=True)
     print("PDF_BROWSER_REGRESSION: 3 single-chart PDFs + 1 matching PDF audited; all assertions passed.")
 
 
