@@ -259,8 +259,18 @@ function normalizePdfText(value){
   .replaceAll("उवाँ भाव","भाव संख्या")
   .replace(/[\u0A80-\u0AFF]{2,}/g,"")
   .replace(/[ ˙·•]{2,}/g,"·")
+  .replaceAll("3˙TRT","")
+  .replaceAll("मिनट निर्देशांक","निर्देशांक")
+  .replaceAll("लग्न चंद और शक","लग्न, चंद्र और शुक्र")
+  .replaceAll("सरलीकत","सरलीकृत")
+  .replace(/^\s*।\s*$/gm,"")
   .replace(/[ \t]{2,}/g," ")
   .trim();
+}
+function d9LagnaLabel(chart){
+ const names=["मेष","वृषभ","मिथुन","कर्क","सिंह","कन्या","तुला","वृश्चिक","धनु","मकर","कुंभ","मीन"];
+ const index=Number(chart?.ascendant?.sign_index);
+ return Number.isInteger(index)&&index>=0&&index<12?names[index]:"—";
 }
 function formatPdfDate(value){const m=String(value??"").match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+"/"+m[2]+"/"+m[1]:String(value??"");}
 function formatPdfDateTime(value){const raw=String(value??"").trim();const m=raw.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/);return m?m[3]+"/"+m[2]+"/"+m[1]+" "+m[4]+" UTC":raw.replace("T"," ").replace(/Z$/," UTC");}
@@ -923,7 +933,7 @@ if(highlights.length){highlights.forEach(item=>{highlightSection.appendChild(mak
 else{highlightSection.appendChild(make("p","मंगल दोष या ग्रहण योग का कोई सक्रिय/संभावित संकेत दर्ज नहीं हुआ।","bc-muted"));}
 
 // D9: display the exact backend placements; house values and cross-check share this object.
-if(isCompleteD9Chart(data.navamsa)){const d9=data.navamsa;const d9Section=section("नवांश D9 — पूरी ग्रह स्थिति");d9Section.appendChild(make("p","D9 लग्न: "+d9.ascendant.sign+" · "+d9.ascendant.degree_dms.text+" · प्रथम भाव"));d9Section.appendChild(make("p","D9 चंद्र: "+d9.moon_sign+" · "+d9.moon_house+"वाँ भाव"));if(d9.rahu_ketu_axis?.opposite)d9Section.appendChild(make("p","राहु: "+d9.rahu_ketu_axis.rahu_house+"वाँ भाव · केतु: "+d9.rahu_ketu_axis.ketu_house+"वाँ भाव · परस्पर सप्तम (7 भाव दूर)","bc-muted"));addTable(d9Section,["ग्रह","D9 राशि","D9 अंश","भाव","स्थिति"],d9.planets.map(p=>[p.name,p.sign,p.degree_dms?.text||p.degree.toFixed(2)+"°",p.house,p.retrograde?"वक्री":"—"]));}
+if(isCompleteD9Chart(data.navamsa)){const d9=data.navamsa;const d9Section=section("नवांश D9 — पूरी ग्रह स्थिति");d9Section.appendChild(make("p","D9 लग्न: "+d9LagnaLabel(d9)+" · "+d9.ascendant.degree_dms.text+" · प्रथम भाव"));d9Section.appendChild(make("p","D9 चंद्र: "+d9.moon_sign+" · "+d9.moon_house+"वाँ भाव"));if(d9.rahu_ketu_axis?.opposite)d9Section.appendChild(make("p","राहु: "+d9.rahu_ketu_axis.rahu_house+"वाँ भाव · केतु: "+d9.rahu_ketu_axis.ketu_house+"वाँ भाव · परस्पर सप्तम (7 भाव दूर)","bc-muted"));addTable(d9Section,["ग्रह","D9 राशि","D9 अंश","भाव","स्थिति"],d9.planets.map(p=>[p.name,p.sign,p.degree_dms?.text||p.degree.toFixed(2)+"°",p.house,p.retrograde?"वक्री":"—"]));}
 
 // Dosha findings are already shown once in the Highlights section.
 
@@ -971,13 +981,13 @@ document.getElementById("matchingForm").addEventListener("submit",async e=>{
    d1Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});htBody.appendChild(tr)});d1Block.appendChild(ht);out.appendChild(d1Block);
    if(isCompleteD9Chart(person.navamsa)){
     addHeading("D9 नवांश चार्ट","h4");
-    addText("D9 लग्न: "+person.navamsa.ascendant.sign+" "+person.navamsa.ascendant.degree_dms.text+" · चंद्र राशि: "+person.navamsa.moon_sign+" · सातवाँ भाव: "+person.navamsa.seventh_house.sign);
+    addText("D9 लग्न: "+d9LagnaLabel(person.navamsa)+" "+person.navamsa.ascendant.degree_dms.text+" · चंद्र राशि: "+person.navamsa.moon_sign+" · सातवाँ भाव: "+person.navamsa.seventh_house.sign);
     const d9table=document.createElement("table");d9table.className="matching-pdf-table";const d9Head=document.createElement("thead"),d9Body=document.createElement("tbody");d9table.append(d9Head,d9Body);d9table.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
-    const d9head=document.createElement("tr");["Planet","D9 Sign","D9 Degree","House","Retrograde"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9head.appendChild(th)});d9Head.appendChild(d9head);
+    const d9head=document.createElement("tr");(readSiteLanguage()==="hi"?["ग्रह","D9 राशि","D9 अंश","भाव","स्थिति"]:["Planet","D9 Sign","D9 Degree","House","Retrograde"]).forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9head.appendChild(th)});d9Head.appendChild(d9head);
     person.navamsa.planets.filter(p=>p&&p.name).forEach(p=>{const tr=document.createElement("tr");const retro=p.retrograde===true||String(p.retrograde).toLowerCase()==="true"?"वक्री":p.retrograde===false||String(p.retrograde).toLowerCase()==="false"?"मार्गी":"—";[EN[p.name]||p.name,EN[p.sign]||p.sign,p.degree_dms?.text||(Number.isFinite(Number(p.degree))?Number(p.degree).toFixed(4)+"°":"—"),p.house??"—",retro].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:6px;border-bottom:1px solid #51445e;vertical-align:middle;text-align:left";tr.appendChild(td)});d9Body.appendChild(tr)});out.appendChild(d9table);
     const d9Block=document.createElement("section");d9Block.className="pdf-chart-table-block";addHeading("D9 — 12 भाव तालिका","h4",d9Block);
     const d9HouseTable=document.createElement("table");d9HouseTable.className="matching-pdf-table";const d9HouseHeadBody=document.createElement("thead"),d9HouseRows=document.createElement("tbody");d9HouseTable.append(d9HouseHeadBody,d9HouseRows);d9HouseTable.style.cssText="width:100%;border-collapse:collapse;margin:8px 0 16px";
-    const d9HouseHead=document.createElement("tr");["House","D9 Sign","Planets"].forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9HouseHead.appendChild(th)});d9HouseHeadBody.appendChild(d9HouseHead);
+    const d9HouseHead=document.createElement("tr");(readSiteLanguage()==="hi"?["भाव","D9 राशि","ग्रह"]:["House","D9 Sign","Planets"]).forEach(x=>{const th=document.createElement("th");th.textContent=x;th.style.cssText="text-align:left;padding:8px;border-bottom:1px solid #80643c";d9HouseHead.appendChild(th)});d9HouseHeadBody.appendChild(d9HouseHead);
     const d9Houses=Array.from({length:12},(_,index)=>person.navamsa.houses?.find(h=>Number(h.house)===index+1)||{house:index+1,sign:"—",planets:[]});
     d9Houses.forEach(h=>{const tr=document.createElement("tr");[h.house,EN[h.sign]||h.sign||"—",Array.isArray(h.planets)&&h.planets.length?h.planets.map(x=>EN[x]||x).join(", "):"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.cssText="padding:8px;border-bottom:1px solid #51445e;vertical-align:top";tr.appendChild(td)});d9HouseRows.appendChild(tr)});d9Block.appendChild(d9HouseTable);out.appendChild(d9Block);
    }
