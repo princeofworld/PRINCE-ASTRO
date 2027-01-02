@@ -334,13 +334,19 @@ def _normalize_indian_mobile(value: str) -> str:
         raise HTTPException(status_code=422, detail="मान्य भारतीय मोबाइल नंबर दर्ज करें।")
     return "91" + national
 
+def _profile_session_secret() -> str:
+    secret = os.getenv("PROFILE_SESSION_SECRET", "").strip()
+    if len(secret) < 32:
+        raise HTTPException(status_code=503, detail="Profile login configure नहीं है। Render में कम-से-कम 32 अक्षरों का PROFILE_SESSION_SECRET जोड़ें।")
+    return secret
+
 def _profile_otp_config() -> tuple[str, str, str]:
     authkey = os.getenv("MSG91_AUTHKEY", "").strip()
     template_id = os.getenv("MSG91_OTP_TEMPLATE_ID", "").strip()
-    session_secret = os.getenv("PROFILE_SESSION_SECRET", "").strip()
-    if not authkey or not template_id or len(session_secret) < 32:
-        raise HTTPException(status_code=503, detail="Profile OTP सेवा अभी configure नहीं है। Render में MSG91_AUTHKEY, MSG91_OTP_TEMPLATE_ID और कम-से-कम 32 अक्षरों का PROFILE_SESSION_SECRET जोड़ें।")
-    return authkey, template_id, session_secret
+    secret = _profile_session_secret()
+    if not authkey or not template_id:
+        raise HTTPException(status_code=503, detail="SMS OTP सेवा configure नहीं है।")
+    return authkey, template_id, secret
 
 def _profile_rate_limit(key: str, limit: int, window_seconds: int) -> bool:
     now = _time.time()
@@ -392,9 +398,43 @@ def _verify_profile_session(token: str, secret: str) -> str | None:
         phone, expires, _nonce = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8").split(".", 2)
         if int(expires) < int(_time.time()):
             return None
-        return phone if re.fullmatch(r"91[6-9][0-9]{9}", phone) else None
+        return phone if (re.fullmatch(r"91[6-9][0-9]{9}", phone) or re.fullmatch(r"google:[^\\s@]+@[^\\s@]+", phone)) else None
     except Exception:
         return None
+
+class GoogleProfileLoginRequest(BaseModel):
+    credential: str = Field(min_length=20, max_length=8192)
+
+@app.get("/api/profile/google/config")
+def profile_google_config() -> dict[str, str]:
+    client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    if not client_id:
+        raise HTTPException(status_code=503, detail="Google login अभी configure नहीं है।")
+    return {"client_id": client_id}
+
+@app.post("/api/profile/google/login")
+def profile_google_login(payload: GoogleProfileLoginRequest) -> dict[str, Any]:
+    client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    secret = _profile_session_secret()
+    if not client_id:
+        raise HTTPException(status_code=503, detail="Google login अभी configure नहीं है।")
+    try:
+        query = urlencode({"id_token": payload.credential})
+        req = Request("https://oauth2.googleapis.com/tokeninfo?" + query, headers={"Accept": "application/json"})
+        with urlopen(req, timeout=10) as response:
+            claims = json.loads(response.read().decode("utf-8"))
+    except Exception:
+        raise HTTPException(status_code=401, detail="Google credential verify नहीं हुआ। दोबारा login करें।")
+    if claims.get("aud") != client_id or claims.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}:
+        raise HTTPException(status_code=401, detail="Google credential इस वेबसाइट के लिए मान्य नहीं है।")
+    if claims.get("email_verified") not in {"true", True}:
+        raise HTTPException(status_code=401, detail="Google account का verified email आवश्यक है।")
+    email = str(claims.get("email", "")).strip().lower()
+    if not re.fullmatch(r"[^\\s@]+@[^\\s@]+", email):
+        raise HTTPException(status_code=401, detail="Google account email मान्य नहीं है।")
+    return {"status": "verified", "email": email, "name": str(claims.get("name", ""))[:120],
+            "session_token": _issue_profile_session("google:" + email, secret), "expires_in": 900}
+
 
 @app.post("/api/profile/otp/send")
 def send_profile_otp(payload: ProfileOtpSendRequest, request: FastAPIRequest) -> dict[str, Any]:
@@ -1290,7 +1330,7 @@ def calculate_avkahada(payload: AvkahadaRequest) -> dict[str, Any]:
 @app.post("/api/profile/rashi")
 def calculate_profile_rashi(payload: AvkahadaRequest, request: FastAPIRequest) -> dict[str, Any]:
     """Profile-only birth calculation; requires a short-lived verified Indian-phone session."""
-    _authkey, _template_id, secret = _profile_otp_config()
+    secret = _profile_session_secret()
     authorization = request.headers.get("authorization", "")
     scheme, _, token = authorization.partition(" ")
     phone = _verify_profile_session(token.strip(), secret) if scheme.lower() == "bearer" else None
