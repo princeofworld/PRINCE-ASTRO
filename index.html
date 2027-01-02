@@ -338,27 +338,30 @@ async function initializeGoogleProfileLogin(){
   if(!configResponse.ok||!config.client_id)throw new Error(config.detail||"Google login अभी configure नहीं है।");
   googleProfileClientId=config.client_id;
   const loadGoogle=()=>new Promise((resolve,reject)=>{
-   if(window.google?.accounts?.id)return resolve();
-   const existing=document.querySelector('script[data-google-identity]');
-   if(existing){existing.addEventListener("load",resolve,{once:true});existing.addEventListener("error",reject,{once:true});return;}
-   const script=document.createElement("script");script.src="https://accounts.google.com/gsi/client";script.async=true;script.defer=true;script.dataset.googleIdentity="true";script.onload=resolve;script.onerror=reject;document.head.appendChild(script);
+   if(window.google?.accounts?.oauth2)return resolve();
+   const script=document.createElement("script");script.src="https://accounts.google.com/gsi/client";script.async=true;script.defer=true;script.onload=resolve;script.onerror=reject;document.head.appendChild(script);
   });
   await loadGoogle();
-  google.accounts.id.initialize({client_id:googleProfileClientId,callback:async response=>{
-   if(!response.credential){status.textContent="Google login पूरा नहीं हुआ।";return;}
-   status.textContent="Google account verify हो रहा है…";
-   try{
-    const login=await fetch("/api/profile/google/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:response.credential})});
-    const data=await login.json().catch(()=>({}));
-    if(!login.ok)throw new Error(data.detail||"Google login असफल रहा।");
-    profileSessionToken=data.session_token;
-    document.getElementById("profileGoogleArea").hidden=true;
-    document.getElementById("profileBirthForm").hidden=false;
-    status.textContent="Google account सफलतापूर्वक verify हो गया।";
-   }catch(error){status.textContent=error.message;}
-  }});
-  google.accounts.id.renderButton(document.getElementById("googleSignInButton"),{theme:"outline",size:"large",text:"continue_with",shape:"rectangular",width:280});
- }catch(error){status.textContent=error.message+" Render में GOOGLE_CLIENT_ID और PROFILE_SESSION_SECRET configure करना होगा।";}
+  const codeClient=google.accounts.oauth2.initCodeClient({
+   client_id:googleProfileClientId,scope:"openid email profile",ux_mode:"popup",
+   callback:async response=>{
+    if(response.error||!response.code){status.textContent="Google login पूरा नहीं हुआ।";return;}
+    status.textContent="Google account सुरक्षित रूप से verify हो रहा है…";
+    try{
+     const login=await fetch("/api/profile/google/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:response.code})});
+     const data=await login.json().catch(()=>({}));
+     if(!login.ok)throw new Error(data.detail||"Google login असफल रहा।");
+     profileSessionToken=data.session_token;
+     document.getElementById("profileGoogleArea").hidden=true;
+     document.getElementById("profileBirthForm").hidden=false;
+     const name=document.getElementById("profileName");if(name&&!name.value&&data.name)name.value=data.name;
+     status.textContent="Google account सफलतापूर्वक verify हो गया।";
+    }catch(error){status.textContent=error.message;}
+   }
+  });
+  const button=document.createElement("button");button.type="button";button.className="primary";button.textContent="Continue with Google";
+  button.addEventListener("click",()=>codeClient.requestCode());document.getElementById("googleSignInButton").replaceChildren(button);
+ }catch(error){status.textContent=error.message+" Render में GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET और PROFILE_SESSION_SECRET configure करें।";}
 }
 initializeGoogleProfileLogin();
 
