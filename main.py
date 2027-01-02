@@ -381,9 +381,10 @@ def _msg91_verify_otp(phone: str, otp: str, authkey: str) -> bool:
     except Exception:
         return False
 
-def _issue_profile_session(phone: str, secret: str) -> str:
+def _issue_profile_session(identity: str, secret: str) -> str:
     expires = int(_time.time()) + 900
-    payload = f"{phone}.{expires}.{secrets.token_urlsafe(12)}"
+    subject = base64.urlsafe_b64encode(identity.encode("utf-8")).decode("ascii").rstrip("=")
+    payload = f"{subject}.{expires}.{secrets.token_urlsafe(12)}"
     encoded = base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii").rstrip("=")
     signature = hmac.new(secret.encode("utf-8"), encoded.encode("ascii"), hashlib.sha256).hexdigest()
     return encoded + "." + signature
@@ -395,10 +396,14 @@ def _verify_profile_session(token: str, secret: str) -> str | None:
         if not hmac.compare_digest(supplied_signature, expected):
             return None
         padded = encoded + "=" * (-len(encoded) % 4)
-        phone, expires, _nonce = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8").split(".", 2)
+        subject, expires, _nonce = base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8").split(".", 2)
         if int(expires) < int(_time.time()):
             return None
-        return phone if (re.fullmatch(r"91[6-9][0-9]{9}", phone) or re.fullmatch(r"google:[^\\s@]+@[^\\s@]+", phone)) else None
+        subject += "=" * (-len(subject) % 4)
+        identity = base64.urlsafe_b64decode(subject.encode("ascii")).decode("utf-8")
+        valid_phone = bool(re.fullmatch(r"91[6-9][0-9]{9}", identity))
+        valid_google = bool(re.fullmatch(r"google:[^\s@]+@[^\s@]+", identity))
+        return identity if (valid_phone or valid_google) else None
     except Exception:
         return None
 
@@ -430,7 +435,7 @@ def profile_google_login(payload: GoogleProfileLoginRequest) -> dict[str, Any]:
     if claims.get("email_verified") not in {"true", True}:
         raise HTTPException(status_code=401, detail="Google account का verified email आवश्यक है।")
     email = str(claims.get("email", "")).strip().lower()
-    if not re.fullmatch(r"[^\\s@]+@[^\\s@]+", email):
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+", email):
         raise HTTPException(status_code=401, detail="Google account email मान्य नहीं है।")
     return {"status": "verified", "email": email, "name": str(claims.get("name", ""))[:120],
             "session_token": _issue_profile_session("google:" + email, secret), "expires_in": 900}
