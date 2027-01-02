@@ -365,18 +365,7 @@ async function initializeGoogleProfileLogin(){
 }
 initializeGoogleProfileLogin();
 
- event.preventDefault();const phone=document.getElementById("profilePhone").value.trim();const status=document.getElementById("profileOtpStatus");const sendButton=document.getElementById("sendProfileOtp");
- sendButton.disabled=true;status.textContent="OTP भेजा जा रहा है…";
- try{const response=await fetch("/api/profile/otp/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"OTP भेजा नहीं जा सका।");document.getElementById("profileOtpVerify").hidden=false;document.getElementById("profileOtpCode").focus();status.textContent=data.message||"OTP भेज दिया गया है।";}
- catch(error){status.textContent=error.message;}finally{sendButton.disabled=false;}
-});
-document.getElementById("verifyProfileOtp")?.addEventListener("click",async()=>{
- const phone=document.getElementById("profilePhone").value.trim();const otp=document.getElementById("profileOtpCode").value.trim();const status=document.getElementById("profileOtpStatus");const button=document.getElementById("verifyProfileOtp");
- if(!/^[0-9]{6}$/.test(otp)){status.textContent="6 अंकों का OTP दर्ज करें।";return;}
- button.disabled=true;status.textContent="OTP verify हो रहा है…";
- try{const response=await fetch("/api/profile/otp/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone,otp})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"OTP verify नहीं हुआ।");profileSessionToken=data.session_token;document.getElementById("profileOtpForm").hidden=true;document.getElementById("profileBirthForm").hidden=false;status.textContent="मोबाइल नंबर सफलतापूर्वक verify हो गया।";}
- catch(error){status.textContent=error.message;}finally{button.disabled=false;}
-});
+
 document.getElementById("profileBirthForm")?.addEventListener("submit",async event=>{event.preventDefault();const out=document.getElementById("profileRashiResult");out.className="result show";out.textContent="जन्म राशि की गणना हो रही है…";try{if(!profileSessionToken)throw new Error("पहले Google से login करें।");const dob=document.getElementById("profileDob").value;const [year,month,day]=dob.split("-");const birthTime=document.getElementById("profileTime").value;const payload={birth_date:year+"-"+month+"-"+day,birth_time:birthTime||null,place:document.getElementById("profilePlace").value.trim(),time_is_approximate:!birthTime};const response=await fetch("/api/profile/rashi",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+profileSessionToken},body:JSON.stringify(payload)});const data=await response.json().catch(()=>({}));if(!response.ok){if(response.status===401){profileSessionToken=null;document.getElementById("profileOtpForm").hidden=false;document.getElementById("profileBirthForm").hidden=true;}throw new Error(data.detail||"Moon Rashi calculation failed");}out.textContent="जन्म चंद्र राशि: "+data.janma_rashi+" · नक्षत्र: "+data.nakshatra+" · चरण: "+data.pada+(birthTime?"":" · जन्म समय नहीं दिया गया है; परिणाम अनुमानित हो सकता है।");}catch(error){out.textContent="गणना पूरी नहीं हुई: "+error.message;}});
 function openAstroTool(tool){
  const panel=document.querySelector('[data-tool-panel="'+tool+'"]');
