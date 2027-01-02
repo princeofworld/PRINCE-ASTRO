@@ -408,7 +408,7 @@ def _verify_profile_session(token: str, secret: str) -> str | None:
         return None
 
 class GoogleProfileLoginRequest(BaseModel):
-    credential: str = Field(min_length=20, max_length=8192)
+    code: str = Field(min_length=10, max_length=4096)
 
 @app.get("/api/profile/google/config")
 def profile_google_config() -> dict[str, str]:
@@ -420,16 +420,30 @@ def profile_google_config() -> dict[str, str]:
 @app.post("/api/profile/google/login")
 def profile_google_login(payload: GoogleProfileLoginRequest) -> dict[str, Any]:
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
     secret = _profile_session_secret()
-    if not client_id:
-        raise HTTPException(status_code=503, detail="Google login अभी configure नहीं है।")
+    if not client_id or not client_secret:
+        raise HTTPException(status_code=503, detail="Google OAuth Client ID और Client Secret Render में configure करें।")
+    # Google Identity Services popup authorization-code model uses postmessage.
+    form = urlencode({"code": payload.code, "client_id": client_id,
+                      "client_secret": client_secret, "redirect_uri": "postmessage",
+                      "grant_type": "authorization_code"}).encode("utf-8")
+    req = Request("https://oauth2.googleapis.com/token", data=form,
+                  headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
+                  method="POST")
     try:
-        query = urlencode({"id_token": payload.credential})
-        req = Request("https://oauth2.googleapis.com/tokeninfo?" + query, headers={"Accept": "application/json"})
-        with urlopen(req, timeout=10) as response:
+        with urlopen(req, timeout=12) as response:
+            tokens = json.loads(response.read().decode("utf-8"))
+        id_token = str(tokens.get("id_token", ""))
+        if not id_token:
+            raise ValueError("Google did not return an ID token")
+        query = urlencode({"id_token": id_token})
+        verify_req = Request("https://oauth2.googleapis.com/tokeninfo?" + query,
+                             headers={"Accept": "application/json"})
+        with urlopen(verify_req, timeout=10) as response:
             claims = json.loads(response.read().decode("utf-8"))
     except Exception:
-        raise HTTPException(status_code=401, detail="Google credential verify नहीं हुआ। दोबारा login करें।")
+        raise HTTPException(status_code=401, detail="Google authorization code verify नहीं हुआ। दोबारा login करें।")
     if claims.get("aud") != client_id or claims.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}:
         raise HTTPException(status_code=401, detail="Google credential इस वेबसाइट के लिए मान्य नहीं है।")
     if claims.get("email_verified") not in {"true", True}:
